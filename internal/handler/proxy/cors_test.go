@@ -7,15 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testconstants"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -26,7 +23,7 @@ func TestProxyHandlerCors(t *testing.T) {
 	serve := func(t *testing.T, request *http.Request, upstream http.Header) http.Header {
 		t.Helper()
 
-		handler := proxy.NewHandler(
+		handler := premiumProxy(t,
 			proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
 				return &http.Response{
 					Status:     "200 OK",
@@ -36,9 +33,6 @@ func TestProxyHandlerCors(t *testing.T) {
 					Request:    req,
 				}
 			})),
-			proxy.WithURLReplacerFactory(lo.Must(urlreplacer.NewURLReplacerFactory(config.Mappings{
-				{From: hosts.Parse("http://premium.local.com"), To: hosts.Parse("https://premium.api.com")},
-			}))),
 		)
 
 		recorder := httptest.NewRecorder()

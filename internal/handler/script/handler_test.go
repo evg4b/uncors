@@ -7,12 +7,11 @@ import (
 	"testing"
 
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/handler/script"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
-	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testconstants"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -43,7 +42,6 @@ func serveScript(
 	handler := script.NewHandler(
 		script.WithScript(scriptConfig),
 		script.WithFileSystem(fs),
-		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	recorder := httptest.NewRecorder()
@@ -462,7 +460,6 @@ func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
 	handler := script.NewHandler(
 		script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")}),
 		script.WithFileSystem(fs),
-		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	serve := func() string {
@@ -482,37 +479,43 @@ func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
 }
 
 func TestScriptHandlerReplaceURL(t *testing.T) {
-	replacers, err := urlreplacer.NewURLReplacerFactory(config.Mappings{{
-		From: hosts.Parse("http://localhost:3000"),
-		To:   hosts.Parse("https://api.example.com"),
-	}})
-	require.NoError(t, err)
-
 	tests := []struct {
-		name     string
-		script   string
-		expected string
+		name      string
+		script    string
+		replacers bool
+		expected  string
 	}{
 		{
-			name:     "upstream url",
-			script:   `response:WriteString(request:ReplaceURL("https://api.example.com/users/1?x=1"))`,
-			expected: "http://localhost:3000/users/1?x=1",
+			name:      "upstream url",
+			script:    `response:WriteString(request:ReplaceURL("https://api.example.com/users/1?x=1"))`,
+			replacers: true,
+			expected:  "http://localhost:3000/users/1?x=1",
 		},
 		{
 			name: "unknown url",
 			script: `local url, err = request:ReplaceURL("https://other.example.com/a")
 response:WriteString(tostring(url) .. " " .. err)`,
-			expected: "nil url 'https://other.example.com/a' is not matched",
+			replacers: true,
+			expected:  "nil url 'https://other.example.com/a' is not matched",
+		},
+		{
+			name: "no replacers for the request",
+			script: `local url, err = request:ReplaceURL("https://api.example.com/a")
+response:WriteString(tostring(url) .. " " .. err)`,
+			expected: "nil no url replacers for the request",
 		},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
-			handler := script.NewHandler(
+			var handler contracts.Handler = script.NewHandler(
 				script.WithScript(&config.Script{Script: config.InlineScript(testCase.script)}),
 				script.WithFileSystem(afero.NewMemMapFs()),
-				script.WithURLReplacerFactory(replacers),
 			)
+
+			if testCase.replacers {
+				handler = testutils.WithReplacers(t, "http://localhost:3000", "https://api.example.com", handler)
+			}
 
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost:3000/", nil)
 			recorder := httptest.NewRecorder()

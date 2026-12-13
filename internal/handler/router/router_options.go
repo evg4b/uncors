@@ -19,7 +19,7 @@ func WithCacheMiddlewareFactory(factory CacheMiddlewareFactory) Option {
 	}
 }
 
-func WithURLReplacerFactory(replacers urlreplacer.ReplacerFactory) Option {
+func WithReplacers(replacers []*urlreplacer.Replacers) Option {
 	return func(r *Router) {
 		r.replacers = replacers
 	}

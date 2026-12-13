@@ -7,12 +7,14 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tracking"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/gorilla/mux"
 	"go.opentelemetry.io/otel/attribute"
@@ -21,10 +23,13 @@ import (
 
 type Middleware struct {
 	rewrite *config.RewritingOption
+
+	mu        sync.Mutex
+	replacers map[string]*urlreplacer.Replacers
 }
 
 func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{}, options)
+	middleware := helpers.ApplyOptions(&Middleware{replacers: map[string]*urlreplacer.Replacers{}}, options)
 
 	helpers.AssertIsDefined(middleware.rewrite, "RewriteMiddleware: Rewriting options are not configured")
 
@@ -56,7 +61,14 @@ func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 			slog.String("pattern", m.rewrite.From), slog.String("from", from), slog.String("to", to))
 	}
 
-	return next(writer, m.rewriteRequest(request))
+	request, err := m.rewriteRequest(request)
+	if err != nil {
+		telemetry.Fail(span, err)
+
+		return err
+	}
+
+	return next(writer, request)
 }
 
 func (m *Middleware) annotate(span trace.Span, request *contracts.Request, from, to string) {
@@ -94,14 +106,41 @@ func (m *Middleware) rewriteURL(request *contracts.Request) {
 	request.URL = urlt.URL_ResolveReference(request.URL, clonedURL)
 }
 
-func (m *Middleware) rewriteRequest(request *contracts.Request) *contracts.Request {
+func (m *Middleware) rewriteRequest(request *contracts.Request) (*contracts.Request, error) {
 	if m.rewrite.Host == (urlt.Host{}) {
-		return request
+		return request, nil
 	}
 
-	return request.WithContext(
-		context.WithValue(request.Context(), RewriteHostKey, m.rewrite.Host.String()),
-	)
+	rewriteHost := m.rewrite.Host.String()
+
+	replacers, err := m.replacersFor(request.URL.Scheme+"://"+request.URL.Host, rewriteHost)
+	if err != nil {
+		return nil, err
+	}
+
+	ctx := context.WithValue(request.Context(), RewriteHostKey, rewriteHost)
+
+	return request.WithContext(urlreplacer.WithReplacers(ctx, replacers)), nil
+}
+
+// replacersFor caches the replacers per request origin: building them
+// compiles regular expressions.
+func (m *Middleware) replacersFor(origin, rewriteHost string) (*urlreplacer.Replacers, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if cached, ok := m.replacers[origin]; ok {
+		return cached, nil
+	}
+
+	replacers, err := urlreplacer.NewReplacers(origin, rewriteHost)
+	if err != nil {
+		return nil, err
+	}
+
+	m.replacers[origin] = replacers
+
+	return replacers, nil
 }
 
 func replace(template string, data map[string]string) string {

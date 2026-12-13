@@ -26,14 +26,12 @@ import (
 )
 
 type Handler struct {
-	replacers urlreplacer.ReplacerFactory
-	http      contracts.HTTPClient
+	http contracts.HTTPClient
 }
 
 func NewHandler(options ...HandlerOption) *Handler {
 	middleware := helpers.ApplyOptions(&Handler{}, options)
 
-	helpers.AssertIsDefined(middleware.replacers, "ProxyHandler: ReplacerFactory is not configured")
 	helpers.AssertIsDefined(middleware.http, "ProxyHandler: Http client is not configured")
 
 	return middleware
@@ -58,12 +56,12 @@ func (h *Handler) ServeHTTP(response contracts.ResponseWriter, request *contract
 }
 
 func (h *Handler) handle(resp http.ResponseWriter, req *http.Request) error {
-	targetReplacer, sourceReplacer, err := h.createReplacers(req)
+	replacers, err := urlreplacer.FromContext(req.Context())
 	if err != nil {
 		return err
 	}
 
-	originalRequest, err := h.makeOriginalRequest(req, targetReplacer)
+	originalRequest, err := h.makeOriginalRequest(req, replacers.Target)
 	if err != nil {
 		return fmt.Errorf("failed to create request to original source: %w", err)
 	}
@@ -81,12 +79,12 @@ func (h *Handler) handle(resp http.ResponseWriter, req *http.Request) error {
 	}
 
 	if isProtocolSwitch(req, originalResponse) {
-		return h.switchProtocols(originalResponse, resp, sourceReplacer, req)
+		return h.switchProtocols(originalResponse, resp, replacers.Source, req)
 	}
 
 	defer helpers.CloseSafe(originalResponse.Body)
 
-	err = h.makeUncorsResponse(originalResponse, resp, sourceReplacer, req)
+	err = h.makeUncorsResponse(originalResponse, resp, replacers.Source, req)
 	if err != nil {
 		return fmt.Errorf("failed to make uncors response: %w", err)
 	}
@@ -228,31 +226,6 @@ func copyBody(ctx context.Context, target io.Writer, body io.Reader) error {
 	return nil
 }
 
-func (h *Handler) createReplacers(req *http.Request) (*urlreplacer.Replacer, *urlreplacer.Replacer, error) {
-	rewriteHost := rewrite.GetRewriteHost(req)
-
-	if rewriteHost == "" {
-		targetReplacer, sourceReplacer, err := h.replacers.Make(req.URL)
-		if err != nil {
-			return nil, nil, fmt.Errorf("failed to transform general url: %w", err)
-		}
-
-		return targetReplacer, sourceReplacer, nil
-	}
-
-	target, err := urlreplacer.NewReplacer(req.URL.Host, rewriteHost)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	source, err := urlreplacer.NewReplacer(rewriteHost, req.URL.Scheme+"://"+req.URL.Host)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	return target, source, nil
-}
-
 // executeQuery sends the request upstream. The request carries the
 // proxy.forward span, so the HTTP client's span nests under it.
 func (h *Handler) executeQuery(request *http.Request, target string) (*http.Response, error) {
@@ -312,12 +285,6 @@ func recordUpstreamResponse(ctx context.Context, target string, response *http.R
 }
 
 type HandlerOption = func(*Handler)
-
-func WithURLReplacerFactory(replacerFactory urlreplacer.ReplacerFactory) HandlerOption {
-	return func(m *Handler) {
-		m.replacers = replacerFactory
-	}
-}
 
 func WithHTTPClient(client contracts.HTTPClient) HandlerOption {
 	return func(m *Handler) {

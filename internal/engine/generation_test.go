@@ -10,7 +10,6 @@ import (
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/evg4b/uncors/testing/hosts"
-	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
@@ -136,10 +135,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.MockHandler(&config.Response{Code: 200, Raw: "mock"}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.ScriptHandler(
-			&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)},
-			mocks.NewReplacerFactoryMock(t),
-		))
+		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
 
 	ended := spans.Ended()
 	require.Len(t, ended, 1)
@@ -190,4 +186,26 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 			assert.Nil(t, generation)
 		})
 	}
+}
+
+func TestMappingReplacers(t *testing.T) {
+	t.Run("builds replacers in mapping order", func(t *testing.T) {
+		replacers, err := engine.MappingReplacers(config.Mappings{
+			{From: hosts.Parse("http://one.local"), To: hosts.Parse("https://one.com")},
+			{From: hosts.Parse("http://two.local"), To: hosts.Parse("https://two.com")},
+		})
+		require.NoError(t, err)
+		require.Len(t, replacers, 2)
+
+		actual, err := replacers[1].Target.Replace("http://two.local/a")
+		require.NoError(t, err)
+		assert.Equal(t, "https://two.com/a", actual)
+	})
+
+	t.Run("rejects an invalid mapping", func(t *testing.T) {
+		_, err := engine.MappingReplacers(config.Mappings{
+			{From: hosts.Localhost.Host(), To: urlt.Host{Hostname: string(rune(0x7f))}},
+		})
+		require.Error(t, err)
+	})
 }

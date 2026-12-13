@@ -87,27 +87,11 @@ func createPathParamsTable(luaState *lua.LState, request *contracts.Request) *lu
 	return pathVarsTable
 }
 
-func addReplaceURLMethod(
-	luaState *lua.LState,
-	reqTable *lua.LTable,
-	replacers urlreplacer.ReplacerFactory,
-	request *contracts.Request,
-) {
-	var source *urlreplacer.Replacer
-
+func addReplaceURLMethod(luaState *lua.LState, reqTable *lua.LTable, request *contracts.Request) {
 	reqTable.RawSetString("ReplaceURL", luaState.NewFunction(func(state *lua.LState) int {
 		rawURL := state.CheckString(luaArgKey)
 
-		var err error
-		if source == nil {
-			_, source, err = replacers.Make(request.URL)
-		}
-
-		replaced := ""
-		if err == nil {
-			replaced, err = source.Replace(rawURL)
-		}
-
+		replaced, err := replaceURL(request, rawURL)
 		if err != nil {
 			state.Push(lua.LNil)
 			state.Push(lua.LString(err.Error()))
@@ -119,4 +103,13 @@ func addReplaceURLMethod(
 
 		return luaReturnOne
 	}))
+}
+
+func replaceURL(request *contracts.Request, rawURL string) (string, error) {
+	replacers, err := urlreplacer.FromContext(request.Context())
+	if err != nil {
+		return "", err
+	}
+
+	return replacers.Source.Replace(rawURL)
 }

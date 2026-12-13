@@ -11,13 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
-	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -35,7 +32,7 @@ func (r *hijackableRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 }
 
 type tunnelCase struct {
-	handler   *proxy.Handler
+	handler   contracts.Handler
 	request   *http.Request
 	recorder  *hijackableRecorder
 	writer    *server.ResponseRecorder
@@ -57,8 +54,14 @@ func upgradeRequest(t *testing.T) *http.Request {
 	return request
 }
 
-func upgradeHandler(response func(*http.Request) *http.Response, forwarded **http.Request) *proxy.Handler {
-	return proxy.NewHandler(
+func upgradeHandler(
+	t *testing.T,
+	response func(*http.Request) *http.Response,
+	forwarded **http.Request,
+) contracts.Handler {
+	t.Helper()
+
+	return premiumProxy(t,
 		proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
 			*forwarded = req
 			upstreamResponse := response(req)
@@ -66,9 +69,6 @@ func upgradeHandler(response func(*http.Request) *http.Response, forwarded **htt
 
 			return upstreamResponse
 		})),
-		proxy.WithURLReplacerFactory(lo.Must(urlreplacer.NewURLReplacerFactory(config.Mappings{
-			{From: hosts.Parse("http://premium.local.com"), To: hosts.Parse("https://premium.api.com")},
-		}))),
 	)
 }
 
@@ -95,7 +95,7 @@ func startTunnel(t *testing.T, request *http.Request) *tunnelCase {
 		done:     make(chan error, 1),
 	}
 
-	testCase.handler = upgradeHandler(func(*http.Request) *http.Response {
+	testCase.handler = upgradeHandler(t, func(*http.Request) *http.Response {
 		return &http.Response{
 			StatusCode: http.StatusSwitchingProtocols,
 			Header: http.Header{
@@ -225,7 +225,7 @@ func TestProxyHandlerUpgrade(t *testing.T) {
 	t.Run("returns a refusal as a regular response", func(t *testing.T) {
 		var forwarded *http.Request
 
-		handler := upgradeHandler(func(*http.Request) *http.Response {
+		handler := upgradeHandler(t, func(*http.Request) *http.Response {
 			return &http.Response{
 				StatusCode: http.StatusForbidden,
 				Header:     http.Header{"Content-Type": {"text/plain"}},
@@ -245,7 +245,7 @@ func TestProxyHandlerUpgrade(t *testing.T) {
 	t.Run("fails when the upstream connection is not writable", func(t *testing.T) {
 		var forwarded *http.Request
 
-		handler := upgradeHandler(func(*http.Request) *http.Response {
+		handler := upgradeHandler(t, func(*http.Request) *http.Response {
 			return &http.Response{
 				StatusCode: http.StatusSwitchingProtocols,
 				Header:     http.Header{"Connection": {"Upgrade"}, "Upgrade": {"echo"}},
@@ -265,7 +265,7 @@ func TestProxyHandlerUpgrade(t *testing.T) {
 		proxyUpstream, upstream := net.Pipe()
 		require.NoError(t, upstream.SetDeadline(time.Now().Add(tunnelWait)))
 
-		handler := upgradeHandler(func(*http.Request) *http.Response {
+		handler := upgradeHandler(t, func(*http.Request) *http.Response {
 			return &http.Response{
 				StatusCode: http.StatusSwitchingProtocols,
 				Header:     http.Header{"Connection": {"Upgrade"}, "Upgrade": {"echo"}},

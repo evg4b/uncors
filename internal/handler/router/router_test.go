@@ -18,7 +18,6 @@ import (
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -71,21 +70,14 @@ func cacheFactory() router.CacheMiddlewareFactory {
 	}
 }
 
-func proxyFactory(
-	t *testing.T,
-	replacerFactory urlreplacer.ReplacerFactory,
-	httpClient contracts.HTTPClient,
-) contracts.Handler {
+func proxyFactory(t *testing.T, httpClient contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
 	if httpClient == nil {
 		httpClient = mocks.NewHTTPClientMock(t)
 	}
 
-	return proxy.NewHandler(
-		proxy.WithURLReplacerFactory(replacerFactory),
-		proxy.WithHTTPClient(httpClient),
-	)
+	return proxy.NewHandler(proxy.WithHTTPClient(httpClient))
 }
 
 func serveHTTP(_ *testing.T, handler http.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {
@@ -126,11 +118,9 @@ func newRouter(
 ) http.Handler {
 	t.Helper()
 
-	replacerFactory := lo.Must(urlreplacer.NewURLReplacerFactory(mappings))
-
 	options = append([]router.Option{
-		router.WithDefaultHandler(proxyFactory(t, replacerFactory, httpClient)),
-		router.WithURLReplacerFactory(replacerFactory),
+		router.WithDefaultHandler(proxyFactory(t, httpClient)),
+		router.WithReplacers(lo.Must(engine.MappingReplacers(mappings))),
 		router.WithCacheMiddlewareFactory(cacheFactory()),
 		router.WithFactory(newGeneration(t, fs)),
 	}, options...)
@@ -698,4 +688,10 @@ func TestRouterStaticAtRoot(t *testing.T) {
 			assert.Equal(t, testCase.body, testutils.ReadBody(t, recorder))
 		})
 	}
+}
+
+func TestNewRouterRequiresReplacersForEveryMapping(t *testing.T) {
+	assert.PanicsWithValue(t, "Router: got URL replacers for 0 of 1 mappings", func() {
+		router.NewRouter(config.Mappings{{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()}})
+	})
 }

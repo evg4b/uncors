@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -139,20 +140,15 @@ func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
 	)
 }
 
-func (g *Generation) ScriptHandler(
-	scriptConfig *config.Script,
-	replacers urlreplacer.ReplacerFactory,
-) contracts.Handler {
+func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handler {
 	return script.NewHandler(
 		script.WithScript(scriptConfig),
 		script.WithFileSystem(g.fs),
-		script.WithURLReplacerFactory(replacers),
 	)
 }
 
-func (g *Generation) ProxyHandler(replacers urlreplacer.ReplacerFactory) contracts.Handler {
+func (g *Generation) ProxyHandler() contracts.Handler {
 	return proxy.NewHandler(
-		proxy.WithURLReplacerFactory(replacers),
 		proxy.WithHTTPClient(g.client),
 	)
 }
@@ -218,7 +214,7 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 	targets := make([]server.Target, 0, len(groupedMappings))
 
 	for _, group := range groupedMappings {
-		replacers, err := urlreplacer.NewURLReplacerFactory(group.Mappings)
+		replacers, err := MappingReplacers(group.Mappings)
 		if err != nil {
 			return nil, err
 		}
@@ -228,8 +224,8 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 			Handler: router.NewRouter(
 				group.Mappings,
 				router.WithFactory(g),
-				router.WithDefaultHandler(g.ProxyHandler(replacers)),
-				router.WithURLReplacerFactory(replacers),
+				router.WithDefaultHandler(g.ProxyHandler()),
+				router.WithReplacers(replacers),
 				router.WithCacheMiddlewareFactory(g.CacheMiddleware),
 			),
 			EnableTLS: group.Scheme == "https",
@@ -278,4 +274,20 @@ func (g *Generation) release(discard bool) error {
 	g.client = nil
 
 	return errors.Join(errs...)
+}
+
+// MappingReplacers builds the URL replacers of each mapping, in order.
+func MappingReplacers(mappings config.Mappings) ([]*urlreplacer.Replacers, error) {
+	result := make([]*urlreplacer.Replacers, 0, len(mappings))
+
+	for _, mapping := range mappings {
+		replacers, err := urlreplacer.NewReplacers(mapping.From.String(), mapping.To.String())
+		if err != nil {
+			return nil, fmt.Errorf("failed to configure url mappings: %w", err)
+		}
+
+		result = append(result, replacers)
+	}
+
+	return result, nil
 }
