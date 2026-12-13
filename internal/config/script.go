@@ -11,13 +11,28 @@ import (
 )
 
 type ScriptSource interface {
+	fmt.Stringer
 	Load(fs afero.Fs) (string, error)
+	validate(field string, fs afero.Fs) error
+	toYaml(raw *scriptYaml)
 }
 
 type InlineScript string
 
 func (s InlineScript) Load(afero.Fs) (string, error) {
 	return string(s), nil
+}
+
+func (s InlineScript) String() string {
+	return "inline"
+}
+
+func (s InlineScript) validate(string, afero.Fs) error {
+	return nil
+}
+
+func (s InlineScript) toYaml(raw *scriptYaml) {
+	raw.Script = string(s)
 }
 
 type ScriptFile string
@@ -28,30 +43,48 @@ func (f ScriptFile) Load(fs afero.Fs) (string, error) {
 	return string(content), err
 }
 
-type Script struct {
-	Matcher     RequestMatcher
-	Script      ScriptSource
-	Timeout     time.Duration
-	MaxBodySize int64
+func (f ScriptFile) String() string {
+	return "file: " + string(f)
 }
 
-type scriptYAML struct {
-	Matcher     RequestMatcher `yaml:",inline"`
-	Script      string         `yaml:"script"`
-	File        string         `yaml:"file"`
-	Timeout     time.Duration  `yaml:"timeout"`
-	MaxBodySize int64          `yaml:"max-body-size"`
+func (f ScriptFile) validate(field string, fs afero.Fs) error {
+	return ValidateFile(joinPath(field, "file"), string(f), fs)
+}
+
+func (f ScriptFile) toYaml(raw *scriptYaml) {
+	raw.File = string(f)
+}
+
+type Script struct {
+	Matcher RequestMatcher
+	Script  ScriptSource
+	Config  ScriptConfig
+}
+
+type ScriptConfig struct {
+	Timeout     time.Duration `yaml:"timeout"`
+	MaxBodySize int64         `yaml:"max-body-size"`
+}
+
+type scriptYaml struct {
+	Matcher RequestMatcher `yaml:",inline"`
+	Config  ScriptConfig   `yaml:"config,omitempty"`
+	Script  string         `yaml:"script,omitempty"`
+	File    string         `yaml:"file,omitempty"`
 }
 
 func (s *Script) UnmarshalYAML(node *yaml.Node) error {
-	var raw scriptYAML
+	var raw scriptYaml
 
 	err := node.Decode(&raw)
 	if err != nil {
 		return err
 	}
 
-	*s = Script{Matcher: raw.Matcher, Timeout: raw.Timeout, MaxBodySize: raw.MaxBodySize}
+	*s = Script{
+		Matcher: raw.Matcher,
+		Config:  raw.Config,
+	}
 
 	switch {
 	case raw.Script != "" && raw.File != "":
@@ -66,20 +99,12 @@ func (s *Script) UnmarshalYAML(node *yaml.Node) error {
 }
 
 func (s Script) MarshalYAML() (any, error) {
-	raw := scriptYAML{Matcher: s.Matcher, Timeout: s.Timeout, MaxBodySize: s.MaxBodySize}
-
-	switch source := s.Script.(type) {
-	case InlineScript:
-		raw.Script = string(source)
-	case ScriptFile:
-		raw.File = string(source)
+	raw := scriptYaml{Matcher: s.Matcher, Config: s.Config}
+	if s.Script != nil {
+		s.Script.toYaml(&raw)
 	}
 
 	return raw, nil
-}
-
-func (s *Script) checkKnownFields(field string, node *yaml.Node) error {
-	return expectKind(field, node, yaml.MappingNode, checkStructFields(field, node, reflect.TypeFor[scriptYAML]()))
 }
 
 func (s *Script) String() string {
@@ -88,12 +113,7 @@ func (s *Script) String() string {
 		method = s.Matcher.Method
 	}
 
-	scriptType := "inline"
-	if file, ok := s.Script.(ScriptFile); ok {
-		scriptType = "file: " + string(file)
-	}
-
-	return fmt.Sprintf("[%s script:%s] %s", method, scriptType, s.Matcher.Path)
+	return fmt.Sprintf("[%s script:%s] %s", method, s.Script, s.Matcher.Path)
 }
 
 type Scripts []Script
@@ -102,22 +122,25 @@ func (s *Script) Validate(field string, fs afero.Fs) error {
 	var errs []error
 
 	errs = append(errs, s.Matcher.Validate(field))
-	errs = append(errs, ValidateDuration(joinPath(field, "timeout"), s.Timeout, true))
+	errs = append(errs, ValidateDuration(joinPath(field, "config", "timeout"), s.Config.Timeout, true))
 
-	if s.MaxBodySize < 0 {
-		msg := fmt.Sprintf("%s must be greater than or equal to 0", joinPath(field, "max-body-size"))
+	if s.Config.MaxBodySize < 0 {
+		msg := fmt.Sprintf("%s must be greater than or equal to 0", joinPath(field, "config", "max-body-size"))
 		errs = append(errs, &ValidationError{msg})
 	}
 
-	switch source := s.Script.(type) {
-	case nil:
+	if s.Script == nil {
 		const neitherMsg = ": either 'script' or 'file' must be provided"
 
 		errs = append(errs, &ValidationError{joinPath(field, "script") + neitherMsg})
 		errs = append(errs, &ValidationError{joinPath(field, "file") + neitherMsg})
-	case ScriptFile:
-		errs = append(errs, ValidateFile(joinPath(field, "file"), string(source), fs))
+	} else {
+		errs = append(errs, s.Script.validate(field, fs))
 	}
 
 	return errors.Join(errs...)
+}
+
+func (s *Script) checkKnownFields(field string, node *yaml.Node) error {
+	return expectKind(field, node, yaml.MappingNode, checkStructFields(field, node, reflect.TypeFor[scriptYaml]()))
 }

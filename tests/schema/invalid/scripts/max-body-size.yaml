@@ -4,4 +4,5 @@ mappings:
     scripts:
       - path: /upload
         script: response:WriteString("Hello")
-        max-body-size: 10MB
+        config:
+          max-body-size: 10MB

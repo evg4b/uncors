@@ -121,12 +121,12 @@ func TestScriptFailures(t *testing.T) {
 				{
 					Matcher: config.RequestMatcher{Path: "/loop"},
 					Script:  config.InlineScript(`while true do end`),
-					Timeout: 200 * time.Millisecond,
+					Config:  config.ScriptConfig{Timeout: 200 * time.Millisecond},
 				},
 				{
-					Matcher:     config.RequestMatcher{Path: "/upload"},
-					Script:      config.InlineScript(`response:WriteString(request.body)`),
-					MaxBodySize: 3,
+					Matcher: config.RequestMatcher{Path: "/upload"},
+					Script:  config.InlineScript(`response:WriteString(request.body)`),
+					Config:  config.ScriptConfig{MaxBodySize: 3},
 				},
 				{Matcher: config.RequestMatcher{Path: "/missing"}, Script: config.ScriptFile("/scripts/missing.lua")},
 				{Matcher: config.RequestMatcher{Path: "/silent"}, Script: config.InlineScript(`local unused = 1`)},

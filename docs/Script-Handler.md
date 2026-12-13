@@ -206,22 +206,23 @@ end
 
 ## Limits
 
-| Limit             | Option          | Default    | What happens                                              |
-| ----------------- | --------------- | ---------- | --------------------------------------------------------- |
-| Running time      | `timeout`       | 30 seconds | The script is stopped with a `script timed out` error.    |
-| Request body size | `max-body-size` | 10 MiB     | The script does not run; the request fails with an error. |
+| Limit             | Option                 | Default    | What happens                                              |
+| ----------------- | ---------------------- | ---------- | --------------------------------------------------------- |
+| Running time      | `config.timeout`       | 30 seconds | The script is stopped with a `script timed out` error.    |
+| Request body size | `config.max-body-size` | 10 MiB     | The script does not run; the request fails with an error. |
 
-Set the options on a script to raise or lower its limits. `timeout` uses Go
-duration syntax without spaces, such as `90s` or `2m30s`, like a mock's
-[`delay`](Response-Mocking#response). `max-body-size` is a number of bytes. `0` or
-no value means the default:
+To raise or lower the limits, set them under `config` on the script.
+`timeout` uses Go duration syntax without spaces, such as `90s` or `2m30s`, like
+a mock's [`delay`](Response-Mocking#response). `max-body-size` is a number of
+bytes. `0` or no value means the default:
 
 ```yaml
 scripts:
   - path: /api/upload
     file: ./scripts/upload.lua
-    timeout: 2m
-    max-body-size: 52428800 # 50 MiB
+    config:
+      timeout: 2m
+      max-body-size: 52428800 # 50 MiB
 ```
 
 A script is also stopped when its client disconnects or UNCORS shuts down. To

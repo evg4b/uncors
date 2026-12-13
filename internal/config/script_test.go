@@ -17,15 +17,16 @@ func TestScriptUnmarshalYAML(t *testing.T) {
 		const input = `
 path: /api/slow
 script: response:WriteString("ok")
-timeout: 2m30s
-max-body-size: 52428800
+config:
+  timeout: 2m30s
+  max-body-size: 52428800
 `
 
 		var actual config.Script
 
 		require.NoError(t, yaml.Unmarshal([]byte(input), &actual))
-		assert.Equal(t, 150*time.Second, actual.Timeout)
-		assert.Equal(t, int64(52428800), actual.MaxBodySize)
+		assert.Equal(t, 150*time.Second, actual.Config.Timeout)
+		assert.Equal(t, int64(52428800), actual.Config.MaxBodySize)
 	})
 
 	t.Run("zero limits when fields are absent", func(t *testing.T) {
@@ -34,12 +35,12 @@ max-body-size: 52428800
 		var actual config.Script
 
 		require.NoError(t, yaml.Unmarshal([]byte(input), &actual))
-		assert.Zero(t, actual.Timeout)
-		assert.Zero(t, actual.MaxBodySize)
+		assert.Zero(t, actual.Config.Timeout)
+		assert.Zero(t, actual.Config.MaxBodySize)
 	})
 
 	t.Run("returns error for invalid max-body-size", func(t *testing.T) {
-		const input = `max-body-size: 10MB`
+		const input = "config:\n  max-body-size: 10MB"
 
 		var actual config.Script
 
@@ -66,7 +67,7 @@ max-body-size: 52428800
 	})
 
 	t.Run("returns error for invalid timeout", func(t *testing.T) {
-		const input = `timeout: not-a-duration`
+		const input = "config:\n  timeout: not-a-duration"
 
 		var actual config.Script
 
@@ -232,7 +233,7 @@ func TestScriptValidator(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath},
 			Script:  config.InlineScript(testScriptContent),
-			Timeout: 2 * time.Minute,
+			Config:  config.ScriptConfig{Timeout: 2 * time.Minute},
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
@@ -241,29 +242,29 @@ func TestScriptValidator(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath},
 			Script:  config.InlineScript(testScriptContent),
-			Timeout: -time.Second,
+			Config:  config.ScriptConfig{Timeout: -time.Second},
 		}).Validate("script", noFS)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "script.timeout must be greater than or equal to 0")
+		assert.Contains(t, err.Error(), "script.config.timeout must be greater than or equal to 0")
 	})
 
 	t.Run("valid max-body-size", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher:     config.RequestMatcher{Path: testAPIPath},
-			Script:      config.InlineScript(testScriptContent),
-			MaxBodySize: 1024,
+			Matcher: config.RequestMatcher{Path: testAPIPath},
+			Script:  config.InlineScript(testScriptContent),
+			Config:  config.ScriptConfig{MaxBodySize: 1024},
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
 
 	t.Run("negative max-body-size", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher:     config.RequestMatcher{Path: testAPIPath},
-			Script:      config.InlineScript(testScriptContent),
-			MaxBodySize: -1,
+			Matcher: config.RequestMatcher{Path: testAPIPath},
+			Script:  config.InlineScript(testScriptContent),
+			Config:  config.ScriptConfig{MaxBodySize: -1},
 		}).Validate("script", noFS)
 		require.Error(t, err)
-		assert.Contains(t, err.Error(), "script.max-body-size must be greater than or equal to 0")
+		assert.Contains(t, err.Error(), "script.config.max-body-size must be greater than or equal to 0")
 	})
 
 	t.Run("multiple errors", func(t *testing.T) {

@@ -26,7 +26,7 @@ func serveWithTimeout(t *testing.T, source string, timeout time.Duration, reques
 	t.Helper()
 
 	handler := script.NewHandler(
-		script.WithScript(&config.Script{Script: config.InlineScript(source), Timeout: timeout}),
+		script.WithScript(&config.Script{Script: config.InlineScript(source), Config: config.ScriptConfig{Timeout: timeout}}),
 		script.WithFileSystem(afero.NewMemMapFs()),
 	)
 
@@ -111,8 +111,8 @@ func serveBody(t *testing.T, maxBodySize int64, body io.Reader) (*httptest.Respo
 
 	handler := script.NewHandler(
 		script.WithScript(&config.Script{
-			Script:      config.InlineScript("response:WriteString(tostring(#request.body))"),
-			MaxBodySize: maxBodySize,
+			Script: config.InlineScript("response:WriteString(tostring(#request.body))"),
+			Config: config.ScriptConfig{MaxBodySize: maxBodySize},
 		}),
 		script.WithFileSystem(afero.NewMemMapFs()),
 	)

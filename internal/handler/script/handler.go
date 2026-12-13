@@ -83,27 +83,11 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 }
 
 func (h *Handler) source() slog.Attr {
-	if file, ok := h.script.Script.(config.ScriptFile); ok {
-		return slog.String("script", string(file))
-	}
-
-	return slog.String("script", "inline")
+	return slog.String("script", h.script.Script.String())
 }
 
 func (h *Handler) attributes() []attribute.KeyValue {
-	if file, ok := h.script.Script.(config.ScriptFile); ok {
-		return []attribute.KeyValue{
-			attribute.String("uncors.script.source", "file"),
-			attribute.String("uncors.script.file", string(file)),
-		}
-	}
-
-	inline, _ := h.script.Script.(config.InlineScript)
-
-	return []attribute.KeyValue{
-		attribute.String("uncors.script.source", "inline"),
-		attribute.Int("uncors.script.bytes", len(inline)),
-	}
+	return []attribute.KeyValue{attribute.String("uncors.script.source", h.script.Script.String())}
 }
 
 func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -143,16 +127,16 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 }
 
 func (h *Handler) timeout() time.Duration {
-	if h.script.Timeout > 0 {
-		return h.script.Timeout
+	if h.script.Config.Timeout > 0 {
+		return h.script.Config.Timeout
 	}
 
 	return DefaultTimeout
 }
 
 func (h *Handler) maxBodySize() int64 {
-	if h.script.MaxBodySize > 0 {
-		return h.script.MaxBodySize
+	if h.script.Config.MaxBodySize > 0 {
+		return h.script.Config.MaxBodySize
 	}
 
 	return DefaultMaxBodySize
@@ -198,10 +182,6 @@ func (h *Handler) recordStackTrace(ctx context.Context, span trace.Span, err err
 func (h *Handler) compile(ctx context.Context, luaState *lua.LState) (*lua.LFunction, error) {
 	_, span := telemetry.Start(ctx, "script.lua.compile")
 	defer span.End()
-
-	if file, ok := h.script.Script.(config.ScriptFile); ok && span.IsRecording() {
-		span.SetAttributes(attribute.String("uncors.script.file", string(file)))
-	}
 
 	source, err := h.script.Script.Load(h.fs)
 	if err != nil {

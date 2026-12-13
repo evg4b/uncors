@@ -121,8 +121,8 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ `require("json")` — `script/request_test.go`
 - ✅ `method` filter, mismatch proxied — `script/request_test.go`
 - ✅ Runtime and syntax errors → 500 with the reason — `script/request_test.go`
-- ✅ `timeout` — `script/request_test.go`
-- ✅ `max-body-size` — `script/request_test.go`
+- ✅ `config.timeout` — `script/request_test.go`
+- ✅ `config.max-body-size` — `script/request_test.go`
 - ✅ `os.exit` refused — `script/request_test.go`
 - ✅ Error after the status line aborts the response — `script/request_test.go`
 - ❌ `queries` / `headers` filters
