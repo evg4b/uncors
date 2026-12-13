@@ -183,7 +183,7 @@
               "oneOf": [
                 {
                   "items": {
-                    "$ref": "#/definitions/StaticDirectory"
+                    "$ref": "#/definitions/Static"
                   },
                   "minItems": 1,
                   "type": "array"
@@ -434,7 +434,7 @@
       ],
       "type": "object"
     },
-    "StaticDirectory": {
+    "Static": {
       "additionalProperties": false,
       "description": "Static serving directory definition",
       "properties": {
@@ -472,38 +472,45 @@
   },
   "description": "Configuration file for uncors reverse proxy",
   "properties": {
-    "cache-config": {
+    "config": {
       "additionalProperties": false,
-      "description": "Global cache configuration",
+      "description": "Application-wide settings",
       "properties": {
-        "expiration-time": {
-          "$ref": "#/definitions/Duration",
-          "description": "How long a cached response is kept (default: 30m)"
-        },
-        "max-size": {
-          "description": "Maximum total size of cached responses in bytes (default: 104857600, 100 MB)",
-          "minimum": 1,
-          "type": "integer"
-        },
-        "methods": {
-          "default": [
-            "GET"
-          ],
-          "description": "HTTP methods whose responses can be cached",
-          "items": {
-            "enum": [
-              "GET",
-              "HEAD",
-              "POST",
-              "PUT",
-              "DELETE",
-              "OPTIONS",
-              "TRACE",
-              "PATCH"
-            ],
-            "type": "string"
+        "cache": {
+          "additionalProperties": false,
+          "description": "Response cache settings shared by all mappings",
+          "properties": {
+            "expiration-time": {
+              "$ref": "#/definitions/Duration",
+              "description": "How long a cached response is kept (default: 30m)"
+            },
+            "max-size": {
+              "description": "Maximum total size of cached responses in bytes (default: 104857600, 100 MB)",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "methods": {
+              "default": [
+                "GET"
+              ],
+              "description": "HTTP methods whose responses can be cached",
+              "items": {
+                "enum": [
+                  "GET",
+                  "HEAD",
+                  "POST",
+                  "PUT",
+                  "DELETE",
+                  "OPTIONS",
+                  "TRACE",
+                  "PATCH"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
           },
-          "type": "array"
+          "type": "object"
         }
       },
       "type": "object"

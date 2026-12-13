@@ -25,7 +25,10 @@ func BenchmarkHistoryView(b *testing.B) {
 		history.AppendLine(fmt.Sprintf("\x1b[48;2;84;90;201m PROXY \x1b[m 200 GET https://api.local/users/%d", index))
 	}
 
-	history.Update(tea.WindowSizeMsg{Width: benchWidth, Height: benchHeight})
+	history.Update(tea.WindowSizeMsg{
+		Width:  benchWidth,
+		Height: benchHeight,
+	})
 	history.SetHeight(benchHeight)
 
 	b.ReportAllocs()
@@ -40,7 +43,12 @@ func BenchmarkTrackerView(b *testing.B) {
 	reqURL, _ := url.Parse("https://api.local/users")
 
 	for id := range uint64(benchPending) {
-		tracker.pending[id] = events.RequestStarted{ID: id, Method: "GET", URL: reqURL, Handler: events.HandlerProxy}
+		tracker.pending[id] = events.RequestStarted{
+			ID:      id,
+			Method:  "GET",
+			URL:     reqURL,
+			Handler: events.HandlerProxy,
+		}
 	}
 
 	b.ReportAllocs()

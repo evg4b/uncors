@@ -36,12 +36,21 @@ func TestPreflightOnMocksAndScripts(t *testing.T) {
 				AllowedOrigins: config.AllowedOrigins{"http://localhost:*"},
 				Mocks: config.Mocks{
 					{
-						Matcher:  config.RequestMatcher{Path: "/mock"},
-						Response: config.Response{Code: http.StatusCreated, Raw: "mock"},
+						Matcher: config.RequestMatcher{Path: "/mock"},
+						Response: config.Response{
+							Code: http.StatusCreated,
+							Raw:  "mock",
+						},
 					},
 					{
-						Matcher:  config.RequestMatcher{Path: "/options-mock", Method: http.MethodOptions},
-						Response: config.Response{Code: http.StatusAccepted, Raw: "options mock"},
+						Matcher: config.RequestMatcher{
+							Path:   "/options-mock",
+							Method: http.MethodOptions,
+						},
+						Response: config.Response{
+							Code: http.StatusAccepted,
+							Raw:  "options mock",
+						},
 					},
 				},
 				Scripts: config.Scripts{{
@@ -54,8 +63,11 @@ func TestPreflightOnMocksAndScripts(t *testing.T) {
 				To:              backend.AsHost(),
 				OptionsHandling: config.OptionsHandling{Disabled: true},
 				Mocks: config.Mocks{{
-					Matcher:  config.RequestMatcher{Path: "/mock"},
-					Response: config.Response{Code: http.StatusCreated, Raw: "mock"},
+					Matcher: config.RequestMatcher{Path: "/mock"},
+					Response: config.Response{
+						Code: http.StatusCreated,
+						Raw:  "mock",
+					},
 				}},
 			},
 		},

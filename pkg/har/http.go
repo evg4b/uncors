@@ -23,7 +23,7 @@ var secureHeaderNames = map[string]bool{
 	"Cookie":              true,
 	"Set-Cookie":          true,
 	"Authorization":       true,
-	"Www-Authenticate":    true, // Go canonicalises header names
+	"Www-Authenticate":    true, // Go canonicalizes header names
 	"Proxy-Authorization": true,
 	"Proxy-Authenticate":  true,
 	"Api-Key":             true,
@@ -125,7 +125,10 @@ func NewHeaders(header http.Header, opts ...Option) []NameValue {
 		}
 
 		for _, value := range values {
-			result = append(result, NameValue{Name: name, Value: value})
+			result = append(result, NameValue{
+				Name:  name,
+				Value: value,
+			})
 		}
 	}
 
@@ -141,7 +144,10 @@ func NewQueryString(rawQuery string) []NameValue {
 		}
 
 		name, value, _ := strings.Cut(pair, "=")
-		result = append(result, NameValue{Name: unescapeQuery(name), Value: unescapeQuery(value)})
+		result = append(result, NameValue{
+			Name:  unescapeQuery(name),
+			Value: unescapeQuery(value),
+		})
 	}
 
 	return result
@@ -180,7 +186,10 @@ func NewPostData(body []byte, mimeType string) *PostData {
 	switch {
 	case isURLEncodedForm(mimeType):
 		for _, pair := range NewQueryString(string(body)) {
-			postData.Params = append(postData.Params, Param{Name: pair.Name, Value: pair.Value})
+			postData.Params = append(postData.Params, Param{
+				Name:  pair.Name,
+				Value: pair.Value,
+			})
 		}
 	case utf8.Valid(body):
 		postData.Text = string(body)

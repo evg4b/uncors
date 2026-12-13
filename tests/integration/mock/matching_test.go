@@ -25,23 +25,41 @@ func TestMockMatching(t *testing.T) {
 			To:   backend.AsHost(),
 			Mocks: config.Mocks{
 				{
-					Matcher:  config.RequestMatcher{Path: "/users/{id}"},
-					Response: config.Response{Code: http.StatusOK, Raw: "any user"},
+					Matcher: config.RequestMatcher{Path: "/users/{id}"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						Raw:  "any user",
+					},
 				},
 				{
-					Matcher:  config.RequestMatcher{Path: "/users/{id}", Method: http.MethodDelete},
-					Response: config.Response{Code: http.StatusForbidden, Raw: "forbidden"},
+					Matcher: config.RequestMatcher{
+						Path:   "/users/{id}",
+						Method: http.MethodDelete,
+					},
+					Response: config.Response{
+						Code: http.StatusForbidden,
+						Raw:  "forbidden",
+					},
 				},
 				{
-					Matcher:  config.RequestMatcher{Path: "/search", Queries: map[string]string{"page": "1"}},
-					Response: config.Response{Code: http.StatusOK, Raw: "first page"},
+					Matcher: config.RequestMatcher{
+						Path:    "/search",
+						Queries: map[string]string{"page": "1"},
+					},
+					Response: config.Response{
+						Code: http.StatusOK,
+						Raw:  "first page",
+					},
 				},
 				{
 					Matcher: config.RequestMatcher{
 						Path:    "/private",
 						Headers: map[string]string{"Authorization": "Bearer token123"},
 					},
-					Response: config.Response{Code: http.StatusOK, Raw: "secret"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						Raw:  "secret",
+					},
 				},
 				{
 					Matcher: config.RequestMatcher{Path: "/typed"},
@@ -52,8 +70,12 @@ func TestMockMatching(t *testing.T) {
 					},
 				},
 				{
-					Matcher:  config.RequestMatcher{Path: "/slow"},
-					Response: config.Response{Code: http.StatusOK, Raw: "slow", Delay: mockDelay},
+					Matcher: config.RequestMatcher{Path: "/slow"},
+					Response: config.Response{
+						Code:  http.StatusOK,
+						Raw:   "slow",
+						Delay: mockDelay,
+					},
 				},
 			},
 		}},
@@ -130,8 +152,11 @@ func TestMockFileRemovedAfterStart(t *testing.T) {
 			From: hosts.Parse("https://mock.local"),
 			To:   backend.AsHost(),
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/file"},
-				Response: config.Response{Code: http.StatusOK, File: "/responses/data.json"},
+				Matcher: config.RequestMatcher{Path: "/file"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					File: "/responses/data.json",
+				},
 			}},
 		}},
 	}, integration.WithFile("/responses/data.json", `{}`))

@@ -48,12 +48,13 @@ mappings:
             Accept-Encoding: deflate
           raw: demo
 proxy: http://localhost:8080
-cache-config:
-  expiration-time: 1h
-  max-size: 52428800
-  methods:
-    - GET
-    - POST
+config:
+  cache:
+    expiration-time: 1h
+    max-size: 52428800
+    methods:
+      - GET
+      - POST
 `
 )
 
@@ -86,7 +87,10 @@ func makeTestFs(t *testing.T) afero.Fs {
 func fullConfigExpected(proxy string) *config.UncorsConfig {
 	return &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
+			{
+				From: hosts.Localhost.HTTPPort(8080),
+				To:   hosts.Github.HTTPS(),
+			},
 			{
 				From:           hosts.Localhost2.HTTPPort(8080),
 				To:             hosts.Stackoverflow.HTTPS(),
@@ -109,10 +113,12 @@ func fullConfigExpected(proxy string) *config.UncorsConfig {
 			},
 		},
 		Proxy: proxy,
-		CacheConfig: config.CacheConfig{
-			ExpirationTime: time.Hour,
-			MaxSize:        52428800,
-			Methods:        []string{http.MethodGet, http.MethodPost},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				ExpirationTime: time.Hour,
+				MaxSize:        52428800,
+				Methods:        []string{http.MethodGet, http.MethodPost},
+			},
 		},
 		Interactive: true,
 	}
@@ -132,12 +138,17 @@ func TestLoadConfiguration(t *testing.T) {
 				args: []string{params.Config, minimalConfigPath},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(8080),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						ExpirationTime: config.DefaultExpirationTime,
-						MaxSize:        config.DefaultMaxSize,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							ExpirationTime: config.DefaultExpirationTime,
+							MaxSize:        config.DefaultMaxSize,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 					Interactive: true,
 				},
@@ -155,13 +166,21 @@ func TestLoadConfiguration(t *testing.T) {
 				},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
-						{From: hosts.Localhost1.HTTP(), To: hosts.Github.Host()},
-						{From: hosts.Localhost2.HTTPPort(9090), To: hosts.Stackoverflow.Host()},
+						{
+							From: hosts.Localhost1.HTTP(),
+							To:   hosts.Github.Host(),
+						},
+						{
+							From: hosts.Localhost2.HTTPPort(9090),
+							To:   hosts.Stackoverflow.Host(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						ExpirationTime: config.DefaultExpirationTime,
-						MaxSize:        config.DefaultMaxSize,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							ExpirationTime: config.DefaultExpirationTime,
+							MaxSize:        config.DefaultMaxSize,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 					Interactive: true,
 				},
@@ -174,12 +193,17 @@ func TestLoadConfiguration(t *testing.T) {
 				},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
-						{From: hosts.Localhost1.HTTP(), To: hosts.Github.Host()},
+						{
+							From: hosts.Localhost1.HTTP(),
+							To:   hosts.Github.Host(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						ExpirationTime: config.DefaultExpirationTime,
-						MaxSize:        config.DefaultMaxSize,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							ExpirationTime: config.DefaultExpirationTime,
+							MaxSize:        config.DefaultMaxSize,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 					Interactive: false,
 				},
@@ -200,12 +224,17 @@ func TestLoadConfiguration(t *testing.T) {
 				},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(8080), To: hosts.Stackoverflow.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(8080),
+							To:   hosts.Stackoverflow.HTTPS(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						ExpirationTime: config.DefaultExpirationTime,
-						MaxSize:        config.DefaultMaxSize,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							ExpirationTime: config.DefaultExpirationTime,
+							MaxSize:        config.DefaultMaxSize,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 					Interactive: true,
 				},
@@ -218,12 +247,17 @@ func TestLoadConfiguration(t *testing.T) {
 				},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(8080), To: hosts.Stackoverflow.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(8080),
+							To:   hosts.Stackoverflow.HTTPS(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						ExpirationTime: config.DefaultExpirationTime,
-						MaxSize:        config.DefaultMaxSize,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							ExpirationTime: config.DefaultExpirationTime,
+							MaxSize:        config.DefaultMaxSize,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 					Interactive: true,
 				},
@@ -258,12 +292,17 @@ func TestLoadConfiguration(t *testing.T) {
 	t.Run("default config file", func(t *testing.T) {
 		minimalExpected := &config.UncorsConfig{
 			Mappings: config.Mappings{
-				{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTPPort(8080),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
-			CacheConfig: config.CacheConfig{
-				ExpirationTime: config.DefaultExpirationTime,
-				MaxSize:        config.DefaultMaxSize,
-				Methods:        []string{http.MethodGet},
+			Config: config.AppConfig{
+				Cache: config.CacheConfig{
+					ExpirationTime: config.DefaultExpirationTime,
+					MaxSize:        config.DefaultMaxSize,
+					Methods:        []string{http.MethodGet},
+				},
 			},
 			Interactive: true,
 		}
@@ -322,8 +361,14 @@ func TestLoadConfiguration(t *testing.T) {
 			require.NoError(t, err)
 
 			assert.Equal(t, config.Mappings{
-				{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
-				{From: hosts.Localhost1.HTTP(), To: hosts.Github.Host()},
+				{
+					From: hosts.Localhost.HTTPPort(8080),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost1.HTTP(),
+					To:   hosts.Github.Host(),
+				},
 			}, actual.Mappings)
 		})
 
@@ -428,13 +473,21 @@ func TestUncorsConfigValidator(t *testing.T) {
 							To:   hosts.Github.HTTPS(),
 							HAR:  config.HARConfig{File: "./recordings/auth.har"},
 						},
-						{From: hosts.Localhost.Port(8082), To: hosts.Github.HTTPS()},
-						{From: hosts.Localhost.Port(8083), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.Port(8082),
+							To:   hosts.Github.HTTPS(),
+						},
+						{
+							From: hosts.Localhost.Port(8083),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						MaxSize:        100 * 1024 * 1024,
-						ExpirationTime: 10 * time.Minute,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							MaxSize:        100 * 1024 * 1024,
+							ExpirationTime: 10 * time.Minute,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 				},
 			},
@@ -442,12 +495,17 @@ func TestUncorsConfigValidator(t *testing.T) {
 				name: "minimal config",
 				value: &config.UncorsConfig{
 					Mappings: []config.Mapping{
-						{From: hosts.Localhost.Port(8080), To: hosts.Localhost.HTTPSPort(8443)},
+						{
+							From: hosts.Localhost.Port(8080),
+							To:   hosts.Localhost.HTTPSPort(8443),
+						},
 					},
-					CacheConfig: config.CacheConfig{
-						MaxSize:        100 * 1024 * 1024,
-						ExpirationTime: 10 * time.Minute,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							MaxSize:        100 * 1024 * 1024,
+							ExpirationTime: 10 * time.Minute,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 				},
 			},
@@ -471,10 +529,12 @@ func TestUncorsConfigValidator(t *testing.T) {
 				name: "invalid mapping",
 				value: &config.UncorsConfig{
 					Mappings: []config.Mapping{},
-					CacheConfig: config.CacheConfig{
-						MaxSize:        100 * 1024 * 1024,
-						ExpirationTime: 10 * time.Minute,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							MaxSize:        100 * 1024 * 1024,
+							ExpirationTime: 10 * time.Minute,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 				},
 				error: "mappings must not be empty",
@@ -504,10 +564,12 @@ func TestUncorsConfigValidator(t *testing.T) {
 							HAR:  config.HARConfig{File: harAbsPath(t, "other.har")},
 						},
 					},
-					CacheConfig: config.CacheConfig{
-						MaxSize:        100 * 1024 * 1024,
-						ExpirationTime: 10 * time.Minute,
-						Methods:        []string{http.MethodGet},
+					Config: config.AppConfig{
+						Cache: config.CacheConfig{
+							MaxSize:        100 * 1024 * 1024,
+							ExpirationTime: 10 * time.Minute,
+							Methods:        []string{http.MethodGet},
+						},
 					},
 				},
 				error: "mappings[2].har: HAR file \"recordings/../recordings/./api.har\" is already used by mappings[0].har\n" +
@@ -559,15 +621,20 @@ func TestUncorsConfigValidateListeners(t *testing.T) {
 	makeConfig := func(from ...string) *config.UncorsConfig {
 		mappings := make(config.Mappings, 0, len(from))
 		for _, host := range from {
-			mappings = append(mappings, config.Mapping{From: hosts.Parse(host), To: hosts.Github.HTTPS()})
+			mappings = append(mappings, config.Mapping{
+				From: hosts.Parse(host),
+				To:   hosts.Github.HTTPS(),
+			})
 		}
 
 		return &config.UncorsConfig{
-			Mappings: config.NormaliseMappings(mappings),
-			CacheConfig: config.CacheConfig{
-				MaxSize:        100 * 1024 * 1024,
-				ExpirationTime: 10 * time.Minute,
-				Methods:        []string{http.MethodGet},
+			Mappings: config.NormalizeMappings(mappings),
+			Config: config.AppConfig{
+				Cache: config.CacheConfig{
+					MaxSize:        100 * 1024 * 1024,
+					ExpirationTime: 10 * time.Minute,
+					Methods:        []string{http.MethodGet},
+				},
 			},
 		}
 	}
@@ -650,11 +717,16 @@ func TestUncorsConfigValidateListeners(t *testing.T) {
 func TestUncorsConfigValidateListenAddress(t *testing.T) {
 	makeConfig := func(from string) *config.UncorsConfig {
 		return &config.UncorsConfig{
-			Mappings: config.Mappings{{From: hosts.Parse(from), To: hosts.Github.HTTPS()}},
-			CacheConfig: config.CacheConfig{
-				MaxSize:        100 * 1024 * 1024,
-				ExpirationTime: 10 * time.Minute,
-				Methods:        []string{http.MethodGet},
+			Mappings: config.Mappings{{
+				From: hosts.Parse(from),
+				To:   hosts.Github.HTTPS(),
+			}},
+			Config: config.AppConfig{
+				Cache: config.CacheConfig{
+					MaxSize:        100 * 1024 * 1024,
+					ExpirationTime: 10 * time.Minute,
+					Methods:        []string{http.MethodGet},
+				},
 			},
 		}
 	}

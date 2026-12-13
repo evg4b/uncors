@@ -57,19 +57,19 @@ func (m *Middleware) ServeHTTP(resp contracts.ResponseWriter, req *contracts.Req
 
 func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) int {
 	if tracking.OriginRejected(req.Context()) {
-		infra.WithholdCorsHeaders(resp.Header())
+		infra.WithholdCORSHeaders(resp.Header())
 		resp.WriteHeader(http.StatusForbidden)
 
 		return http.StatusForbidden
 	}
 
-	infra.WriteCorsHeadersForOptions(resp.Header(), req.Header)
+	infra.WriteCORSHeadersForOptions(resp.Header(), req.Header)
 
 	for key, value := range m.headers {
 		resp.Header().Set(key, value)
 	}
 
-	status := helpers.NormaliseStatusCode(m.code)
+	status := helpers.NormalizeStatusCode(m.code)
 	resp.WriteHeader(status)
 
 	return status

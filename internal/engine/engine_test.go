@@ -27,7 +27,12 @@ import (
 
 func proxyConfiguration(port int) *config.UncorsConfig {
 	return &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
 		Mappings: config.Mappings{
 			{
 				From: hosts.Localhost.HTTPPort(port),
@@ -304,7 +309,12 @@ func TestEnginePublishesLifecycleEvents(t *testing.T) {
 
 func httpsConfiguration(host string, port int) *config.UncorsConfig {
 	return &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
 		Mappings: config.Mappings{
 			{
 				From: hosts.Parse("https://" + net.JoinHostPort(host, strconv.Itoa(port))),

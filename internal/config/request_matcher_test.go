@@ -16,7 +16,10 @@ func TestRequestMatcherIsPathOnly(t *testing.T) {
 	})
 
 	t.Run("returns false when method is set", func(t *testing.T) {
-		m := &config.RequestMatcher{Path: "/api", Method: "GET"}
+		m := &config.RequestMatcher{
+			Path:   "/api",
+			Method: "GET",
+		}
 		assert.False(t, m.IsPathOnly())
 	})
 
@@ -66,19 +69,28 @@ func TestRequestMatcherValidator(t *testing.T) {
 	})
 
 	t.Run("should register error for invalid path", func(t *testing.T) {
-		err := (&config.RequestMatcher{Path: "", Method: "GET"}).Validate("test")
+		err := (&config.RequestMatcher{
+			Path:   "",
+			Method: "GET",
+		}).Validate("test")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "path must not be empty")
 	})
 
 	t.Run("should register error for invalid method", func(t *testing.T) {
-		err := (&config.RequestMatcher{Path: requestMatcherTestPath, Method: "INVALID"}).Validate("test")
+		err := (&config.RequestMatcher{
+			Path:   requestMatcherTestPath,
+			Method: "INVALID",
+		}).Validate("test")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "method must be one of")
 	})
 
 	t.Run("should register multiple validation errors", func(t *testing.T) {
-		err := (&config.RequestMatcher{Path: "", Method: "INVALID"}).Validate("test")
+		err := (&config.RequestMatcher{
+			Path:   "",
+			Method: "INVALID",
+		}).Validate("test")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "path must not be empty")
 		assert.Contains(t, err.Error(), "method must be one of")

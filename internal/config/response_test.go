@@ -75,11 +75,37 @@ func TestResponseValidator(t *testing.T) {
 			name  string
 			value config.Response
 		}{
-			{name: "with file", value: config.Response{Code: 200, File: file, Delay: 3 * time.Second}},
-			{name: "with raw", value: config.Response{Code: 200, Raw: `{ "test": "test" }`, Delay: 3 * time.Second}},
-			{name: "without delay", value: config.Response{Code: 200, Raw: `{ "test": "test" }`}},
-			{name: "204 without body", value: config.Response{Code: 204}},
-			{name: "304 without body", value: config.Response{Code: 304}},
+			{
+				name: "with file",
+				value: config.Response{
+					Code:  200,
+					File:  file,
+					Delay: 3 * time.Second,
+				},
+			},
+			{
+				name: "with raw",
+				value: config.Response{
+					Code:  200,
+					Raw:   `{ "test": "test" }`,
+					Delay: 3 * time.Second,
+				},
+			},
+			{
+				name: "without delay",
+				value: config.Response{
+					Code: 200,
+					Raw:  `{ "test": "test" }`,
+				},
+			},
+			{
+				name:  "204 without body",
+				value: config.Response{Code: 204},
+			},
+			{
+				name:  "304 without body",
+				value: config.Response{Code: 304},
+			},
 		}
 		for _, test := range tests {
 			t.Run(test.name, func(t *testing.T) {
@@ -95,28 +121,48 @@ func TestResponseValidator(t *testing.T) {
 			error string
 		}{
 			{
-				name:  "code",
-				value: config.Response{Code: 0, File: file, Delay: 3 * time.Second},
+				name: "code",
+				value: config.Response{
+					Code:  0,
+					File:  file,
+					Delay: 3 * time.Second,
+				},
 				error: "test.code must be in range 200-599",
 			},
 			{
-				name:  "file",
-				value: config.Response{Code: 200, File: "testdata/unknown.txt", Delay: 3 * time.Second},
+				name: "file",
+				value: config.Response{
+					Code:  200,
+					File:  "testdata/unknown.txt",
+					Delay: 3 * time.Second,
+				},
 				error: "test.file testdata/unknown.txt does not exist",
 			},
 			{
-				name:  "delay",
-				value: config.Response{Code: 200, File: file, Delay: -1 * time.Second},
+				name: "delay",
+				value: config.Response{
+					Code:  200,
+					File:  file,
+					Delay: -1 * time.Second,
+				},
 				error: "test.delay must be greater than or equal to 0",
 			},
 			{
-				name:  "both empty",
-				value: config.Response{Code: 200, Delay: 3 * time.Second},
+				name: "both empty",
+				value: config.Response{
+					Code:  200,
+					Delay: 3 * time.Second,
+				},
 				error: "test.raw or test.file must be set",
 			},
 			{
-				name:  "both set",
-				value: config.Response{Code: 200, File: file, Raw: "test", Delay: 3 * time.Second},
+				name: "both set",
+				value: config.Response{
+					Code:  200,
+					File:  file,
+					Raw:   "test",
+					Delay: 3 * time.Second,
+				},
 				error: "only one of test.raw or test.file must be set",
 			},
 		}

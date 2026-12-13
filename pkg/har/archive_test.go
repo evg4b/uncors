@@ -17,7 +17,10 @@ import (
 )
 
 var (
-	creator       = har.Creator{Name: "test", Version: "1.0"}
+	creator = har.Creator{
+		Name:    "test",
+		Version: "1.0",
+	}
 	errDiskFull   = errors.New("disk full")
 	errBrokenPipe = errors.New("broken pipe")
 )
@@ -86,14 +89,24 @@ func TestDecode(t *testing.T) {
 			StartedDateTime: started,
 			Time:            12.5,
 			Request: har.Request{
-				Method:   "POST",
-				URL:      "http://example.com/api",
-				Headers:  []har.NameValue{{Name: "Content-Type", Value: "application/json"}},
-				PostData: &har.PostData{MimeType: "application/json", Text: `{"a":1}`},
+				Method: "POST",
+				URL:    "http://example.com/api",
+				Headers: []har.NameValue{{
+					Name:  "Content-Type",
+					Value: "application/json",
+				}},
+				PostData: &har.PostData{
+					MimeType: "application/json",
+					Text:     `{"a":1}`,
+				},
 			},
 			Response: har.Response{
-				Status:  201,
-				Content: har.Content{Size: 2, MimeType: "text/plain", Text: "ok"},
+				Status: 201,
+				Content: har.Content{
+					Size:     2,
+					MimeType: "text/plain",
+					Text:     "ok",
+				},
 			},
 			Timings: har.Timings{Wait: 12.5},
 		})

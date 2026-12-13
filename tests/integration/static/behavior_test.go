@@ -20,13 +20,23 @@ func TestStaticRequestHandling(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://static.local"),
 			To:   backend.AsHost(),
-			Statics: config.StaticDirectories{
-				{Path: "/assets", Dir: "/www"},
-				{Path: "/app", Dir: "/spa", Index: "index.html"},
+			Statics: config.Statics{
+				{
+					Path: "/assets",
+					Dir:  "/www",
+				},
+				{
+					Path:  "/app",
+					Dir:   "/spa",
+					Index: "index.html",
+				},
 			},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/assets/mocked.js"},
-				Response: config.Response{Code: http.StatusOK, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/assets/mocked.js"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "mock",
+				},
 			}},
 		}},
 	},

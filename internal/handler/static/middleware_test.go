@@ -201,11 +201,31 @@ func TestStaticMiddlewareReleasesFileHandles(t *testing.T) {
 		index string
 		path  string
 	}{
-		{name: "file", index: indexHTML, path: indexJS},
-		{name: "directory served by index", index: indexHTML, path: "/assets/"},
-		{name: "missing file served by index", index: indexHTML, path: "/missing.js"},
-		{name: "directory without index", index: "", path: "/assets/"},
-		{name: "directory with missing index", index: "/not-exists.html", path: "/assets/"},
+		{
+			name:  "file",
+			index: indexHTML,
+			path:  indexJS,
+		},
+		{
+			name:  "directory served by index",
+			index: indexHTML,
+			path:  "/assets/",
+		},
+		{
+			name:  "missing file served by index",
+			index: indexHTML,
+			path:  "/missing.js",
+		},
+		{
+			name:  "directory without index",
+			index: "",
+			path:  "/assets/",
+		},
+		{
+			name:  "directory with missing index",
+			index: "/not-exists.html",
+			path:  "/assets/",
+		},
 	}
 
 	for _, testCase := range tests {
@@ -319,11 +339,26 @@ func TestStaticMiddlewareMethods(t *testing.T) {
 		method string
 		code   int
 	}{
-		{method: http.MethodGet, code: http.StatusOK},
-		{method: http.MethodHead, code: http.StatusOK},
-		{method: http.MethodPost, code: http.StatusTeapot},
-		{method: http.MethodPut, code: http.StatusTeapot},
-		{method: http.MethodOptions, code: http.StatusTeapot},
+		{
+			method: http.MethodGet,
+			code:   http.StatusOK,
+		},
+		{
+			method: http.MethodHead,
+			code:   http.StatusOK,
+		},
+		{
+			method: http.MethodPost,
+			code:   http.StatusTeapot,
+		},
+		{
+			method: http.MethodPut,
+			code:   http.StatusTeapot,
+		},
+		{
+			method: http.MethodOptions,
+			code:   http.StatusTeapot,
+		},
 	}
 
 	for _, testCase := range tests {

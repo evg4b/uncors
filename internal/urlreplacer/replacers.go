@@ -26,7 +26,11 @@ func NewReplacers(local, upstream string) (*Replacers, error) {
 		return nil, err
 	}
 
-	return &Replacers{Target: targetReplacer, Source: sourceReplacer, Upstream: upstream}, nil
+	return &Replacers{
+		Target:   targetReplacer,
+		Source:   sourceReplacer,
+		Upstream: upstream,
+	}, nil
 }
 
 type contextKey struct{}

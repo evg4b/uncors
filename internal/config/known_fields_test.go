@@ -40,14 +40,15 @@ mapings:
 			expected: "mapings: unknown field (line 2)",
 		},
 		{
-			name: "cache-config",
+			name: "config.cache",
 			content: `
 mappings:
   - http://localhost:3000: https://github.com
-cache-config:
-  methds: [GET]
+config:
+  cache:
+    methds: [GET]
 `,
-			expected: "cache-config.methds: unknown field (line 5)",
+			expected: "config.cache.methds: unknown field (line 6)",
 		},
 		{
 			name: "mapping typo in from",
@@ -278,11 +279,12 @@ mappings:
 			content: `
 mappings:
   - http://localhost:3000: https://github.com
-cache-config:
-  expiration-time: soon
+config:
+  cache:
+    expiration-time: soon
 `,
-			expected: `cache-config.expiration-time must be a duration without spaces, ` +
-				`such as 500ms or 1m30s, got "soon" (line 5)`,
+			expected: `config.cache.expiration-time must be a duration without spaces, ` +
+				`such as 500ms or 1m30s, got "soon" (line 6)`,
 		},
 		{
 			name: "number",
@@ -373,11 +375,12 @@ mappings:
   - from: http://localhost:3000
     to: https://github.com
     cache: 5
-cache-config:
-  max-size: big
+config:
+  cache:
+    max-size: big
 `,
 			expected: "mappings[0].cache must be a list, got \"5\" (line 5)\n" +
-				"cache-config.max-size must be a whole number, got \"big\" (line 7)",
+				"config.cache.max-size must be a whole number, got \"big\" (line 8)",
 		},
 	}
 
@@ -409,7 +412,10 @@ mappings:
 }
 
 func TestLoadConfigurationEmptyFile(t *testing.T) {
-	for name, content := range map[string]string{"empty": "", "comments only": "# nothing yet\n"} {
+	for name, content := range map[string]string{
+		"empty":         "",
+		"comments only": "# nothing yet\n",
+	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := loadConfigFile(t, afero.NewMemMapFs(), content)
 
@@ -432,7 +438,10 @@ mappings:
   - http://localhost:8080: https://github.com
 `,
 				expected: config.Mappings{
-					{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
+					{
+						From: hosts.Localhost.HTTPPort(8080),
+						To:   hosts.Github.HTTPS(),
+					},
 				},
 			},
 			{
@@ -451,16 +460,28 @@ mappings:
           raw: pong
 `,
 				expected: config.Mappings{
-					{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
-					{From: hosts.Parse("http://host1:3000"), To: hosts.Parse("https://gitlab.com")},
-					{From: hosts.Parse("http://{repo}.local:8080"), To: hosts.Parse("https://{repo}.example.io")},
+					{
+						From: hosts.Localhost.HTTPPort(8080),
+						To:   hosts.Github.HTTPS(),
+					},
+					{
+						From: hosts.Parse("http://host1:3000"),
+						To:   hosts.Parse("https://gitlab.com"),
+					},
+					{
+						From: hosts.Parse("http://{repo}.local:8080"),
+						To:   hosts.Parse("https://{repo}.example.io"),
+					},
 					{
 						From: hosts.Parse("http://host2:9090"),
 						To:   hosts.Parse("https://gitea.com"),
 						Mocks: config.Mocks{
 							{
-								Matcher:  config.RequestMatcher{Path: "/api/ping"},
-								Response: config.Response{Code: 200, Raw: "pong"},
+								Matcher: config.RequestMatcher{Path: "/api/ping"},
+								Response: config.Response{
+									Code: 200,
+									Raw:  "pong",
+								},
 							},
 						},
 					},
@@ -475,9 +496,18 @@ mappings:
   - localhost:3000: https://github.com
 `,
 				expected: config.Mappings{
-					{From: hosts.Parse("http://localhost"), To: hosts.Github.HTTPS()},
-					{From: hosts.Parse("http://api.local"), To: hosts.Github.HTTPS()},
-					{From: hosts.Localhost.HTTPPort(3000), To: hosts.Github.HTTPS()},
+					{
+						From: hosts.Parse("http://localhost"),
+						To:   hosts.Github.HTTPS(),
+					},
+					{
+						From: hosts.Parse("http://api.local"),
+						To:   hosts.Github.HTTPS(),
+					},
+					{
+						From: hosts.Localhost.HTTPPort(3000),
+						To:   hosts.Github.HTTPS(),
+					},
 				},
 			},
 		}
@@ -502,10 +532,11 @@ mappings:
 		cfg, err := loadConfigFile(t, fs, `
 proxy: http://localhost:8888
 
-cache-config:
-  expiration-time: 10m
-  max-size: 52428800
-  methods: [GET]
+config:
+  cache:
+    expiration-time: 10m
+    max-size: 52428800
+    methods: [GET]
 
 mappings:
   - http://localhost:8080: https://github.com

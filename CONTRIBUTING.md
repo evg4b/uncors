@@ -111,10 +111,10 @@ like Storybook stories:
   to skip the question.
 - `TestStories` snapshots every story at 40, 80, and 120 columns, cut the way
   Bubble Tea cuts long lines. Each snapshot has the plain text, for a readable
-  diff, and the same frame with its colours. Run `make stories` after a
+  diff, and the same frame with its colors. Run `make stories` after a
   deliberate change to the look, and review the diff.
 - `go run ./tools/tuiplay -render tracker/many -width 60` prints one frame;
-  `-plain` drops the colours.
+  `-plain` drops the colors.
 
 When you add a widget or a new state, add a story for it. Stories must not
 depend on the clock, the machine, or map order, or the snapshots will flake.

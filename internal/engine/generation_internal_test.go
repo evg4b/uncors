@@ -15,7 +15,12 @@ import (
 
 func recordingTo(file string) *config.UncorsConfig {
 	return &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
 		Mappings: config.Mappings{{
 			From:  hosts.Localhost.HTTP(),
 			To:    hosts.Localhost.HTTPS(),
@@ -71,7 +76,7 @@ func TestGenerationBuildsChangedResources(t *testing.T) {
 
 	changed := recordingTo("/two.har")
 	changed.Proxy = "http://proxy.local:8080"
-	changed.CacheConfig.MaxSize = 200
+	changed.Config.Cache.MaxSize = 200
 
 	next, err := engine.BuildGeneration(changed)
 	require.NoError(t, err)
@@ -89,8 +94,15 @@ func TestDiscardDropsAWriterNoOtherGenerationHolds(t *testing.T) {
 		shared  bool
 		written bool
 	}{
-		{name: "the writer only the discarded generation held", written: false},
-		{name: "a writer the current generation also holds", shared: true, written: true},
+		{
+			name:    "the writer only the discarded generation held",
+			written: false,
+		},
+		{
+			name:    "a writer the current generation also holds",
+			shared:  true,
+			written: true,
+		},
 	}
 
 	for _, testCase := range tests {

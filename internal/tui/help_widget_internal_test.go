@@ -22,7 +22,10 @@ func TestHelpWidget(t *testing.T) {
 	t.Run("Update handles tea.WindowSizeMsg", func(t *testing.T) {
 		widget := NewHelpWidget(keys)
 
-		msg := tea.WindowSizeMsg{Width: 100, Height: 50}
+		msg := tea.WindowSizeMsg{
+			Width:  100,
+			Height: 50,
+		}
 		newWidget, cmd := widget.Update(msg)
 
 		assert.Same(t, widget, newWidget)
@@ -32,7 +35,10 @@ func TestHelpWidget(t *testing.T) {
 	t.Run("Update handles help toggle key", func(t *testing.T) {
 		widget := NewHelpWidget(keys)
 
-		msg := tea.KeyPressMsg(tea.Key{Text: "?", Code: '?'})
+		msg := tea.KeyPressMsg(tea.Key{
+			Text: "?",
+			Code: '?',
+		})
 		newWidget, cmd := widget.Update(msg)
 
 		assert.Same(t, widget, newWidget)
@@ -50,7 +56,10 @@ func TestHelpWidget(t *testing.T) {
 	t.Run("Update ignores other keys", func(t *testing.T) {
 		widget := NewHelpWidget(keys)
 
-		msg := tea.KeyPressMsg(tea.Key{Text: "x", Code: 'x'})
+		msg := tea.KeyPressMsg(tea.Key{
+			Text: "x",
+			Code: 'x',
+		})
 		newWidget, cmd := widget.Update(msg)
 
 		assert.Same(t, widget, newWidget)

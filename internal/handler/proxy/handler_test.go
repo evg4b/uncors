@@ -134,7 +134,7 @@ func TestProxyHandler(t *testing.T) {
 				req.URL.Scheme = expectedURL.Scheme
 				req.Host = expectedURL.Host
 				req.URL.Path = expectedURL.Path
-				helpers.NormaliseRequest(req)
+				helpers.NormalizeRequest(req)
 
 				recorder := httptest.NewRecorder()
 
@@ -167,7 +167,7 @@ func TestProxyHandler(t *testing.T) {
 
 		req.URL.Scheme = premiumLocalScheme
 		req.Host = premiumLocalHost
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		recorder := httptest.NewRecorder()
 
@@ -208,7 +208,7 @@ func TestProxyHandler(t *testing.T) {
 		req.URL.Scheme = premiumLocalScheme
 		req.Host = premiumLocalHost
 		req.Header.Set(headers.ContentType, "application/json")
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		err = handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), req)
 		require.NoError(t, err)
@@ -246,7 +246,7 @@ func TestProxyHandler(t *testing.T) {
 			Secure:   true,
 			SameSite: http.SameSiteLaxMode,
 		})
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		err = handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), req)
 		require.NoError(t, err)
@@ -258,10 +258,26 @@ func TestProxyHandler(t *testing.T) {
 			headerKey string
 			value     string
 		}{
-			{name: "Origin of another host", headerKey: headers.Origin, value: "http://myapp.test:8080"},
-			{name: "Origin of the loopback address", headerKey: headers.Origin, value: "http://127.0.0.1:3000"},
-			{name: "null Origin", headerKey: headers.Origin, value: "null"},
-			{name: "Referer of another host", headerKey: headers.Referer, value: "http://myapp.test/page?q=1"},
+			{
+				name:      "Origin of another host",
+				headerKey: headers.Origin,
+				value:     "http://myapp.test:8080",
+			},
+			{
+				name:      "Origin of the loopback address",
+				headerKey: headers.Origin,
+				value:     "http://127.0.0.1:3000",
+			},
+			{
+				name:      "null Origin",
+				headerKey: headers.Origin,
+				value:     "null",
+			},
+			{
+				name:      "Referer of another host",
+				headerKey: headers.Referer,
+				value:     "http://myapp.test/page?q=1",
+			},
 		}
 
 		for _, testCase := range tests {
@@ -412,9 +428,24 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 			status int
 			want   string
 		}{
-			{name: "HEAD", method: http.MethodHead, status: http.StatusOK, want: "1234"},
-			{name: "304", method: http.MethodGet, status: http.StatusNotModified, want: "1234"},
-			{name: "GET with body", method: http.MethodGet, status: http.StatusOK, want: ""},
+			{
+				name:   "HEAD",
+				method: http.MethodHead,
+				status: http.StatusOK,
+				want:   "1234",
+			},
+			{
+				name:   "304",
+				method: http.MethodGet,
+				status: http.StatusNotModified,
+				want:   "1234",
+			},
+			{
+				name:   "GET with body",
+				method: http.MethodGet,
+				status: http.StatusOK,
+				want:   "",
+			},
 		}
 
 		for _, testCase := range tests {
@@ -464,7 +495,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 
 		req.URL.Scheme = premiumLocalScheme
 		req.Host = premiumLocalHost
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		recorder := httptest.NewRecorder()
 		err = handler.ServeHTTP(server.NewResponseRecorder(recorder), req)
@@ -530,7 +561,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 				))
 
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+testCase.host+"/", http.NoBody)
-				helpers.NormaliseRequest(req)
+				helpers.NormalizeRequest(req)
 
 				recorder := httptest.NewRecorder()
 				require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), req))
@@ -555,7 +586,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		)
 
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		recorder := httptest.NewRecorder()
 		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), req))
@@ -588,7 +619,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 
 		req.URL.Scheme = premiumLocalScheme
 		req.Host = premiumLocalHost
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		recorder := httptest.NewRecorder()
 		err = handler.ServeHTTP(server.NewResponseRecorder(recorder), req)
@@ -611,7 +642,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 
 		req.URL.Scheme = premiumLocalScheme
 		req.Host = premiumLocalHost
-		helpers.NormaliseRequest(req)
+		helpers.NormalizeRequest(req)
 
 		recorder := httptest.NewRecorder()
 		responseWriter := server.NewResponseRecorder(recorder)
@@ -708,7 +739,7 @@ func premiumRequest(t *testing.T, method string, body io.Reader) *http.Request {
 
 	req.URL.Scheme = premiumLocalScheme
 	req.Host = premiumLocalHost
-	helpers.NormaliseRequest(req)
+	helpers.NormalizeRequest(req)
 
 	return req
 }
@@ -774,7 +805,7 @@ func TestProxyHandlerRewriteScheme(t *testing.T) {
 			)
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, testCase.local+"/app", http.NoBody)
-			helpers.NormaliseRequest(req)
+			helpers.NormalizeRequest(req)
 
 			recorder := httptest.NewRecorder()
 			require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), req))
@@ -794,7 +825,7 @@ func premiumProxy(t *testing.T, client contracts.HTTPClient) contracts.Handler {
 func rewritingProxy(t *testing.T, local, rewriteHost string, client contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
-	middleware := rewrite.NewMiddleware(&config.RewritingOption{
+	middleware := rewrite.NewMiddleware(&config.Rewrite{
 		To:   "/app",
 		Host: hosts.Parse(rewriteHost),
 	})

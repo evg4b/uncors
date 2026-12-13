@@ -21,7 +21,10 @@ func TestMockHandler(t *testing.T) {
 			To:   backend.AsHost(),
 			Mocks: config.Mocks{
 				{
-					Matcher: config.RequestMatcher{Path: "/raw", Method: http.MethodGet},
+					Matcher: config.RequestMatcher{
+						Path:   "/raw",
+						Method: http.MethodGet,
+					},
 					Response: config.Response{
 						Code:    http.StatusCreated,
 						Headers: map[string]string{"X-Mock": "raw"},
@@ -33,12 +36,18 @@ func TestMockHandler(t *testing.T) {
 					Response: config.Response{Code: http.StatusNoContent},
 				},
 				{
-					Matcher:  config.RequestMatcher{Path: "/file"},
-					Response: config.Response{Code: http.StatusOK, File: "/responses/data.json"},
+					Matcher: config.RequestMatcher{Path: "/file"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						File: "/responses/data.json",
+					},
 				},
 				{
-					Matcher:  config.RequestMatcher{Path: "/missing"},
-					Response: config.Response{Code: http.StatusNotFound, File: "/responses/data.json"},
+					Matcher: config.RequestMatcher{Path: "/missing"},
+					Response: config.Response{
+						Code: http.StatusNotFound,
+						File: "/responses/data.json",
+					},
 				},
 			},
 		}},

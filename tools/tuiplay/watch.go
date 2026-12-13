@@ -120,7 +120,10 @@ func startStory(ctx context.Context, root, binary, story string) *runningStory {
 		return nil
 	}
 
-	running := &runningStory{cmd: cmd, exited: make(chan struct{})}
+	running := &runningStory{
+		cmd:    cmd,
+		exited: make(chan struct{}),
+	}
 
 	go func() {
 		running.err = cmd.Wait()

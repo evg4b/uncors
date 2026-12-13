@@ -84,8 +84,14 @@ func TestSharedPortDistinctRemotes(t *testing.T) {
 	port := strconv.Itoa(testutils.GetFreePort(t))
 	env := integration.New(t, shopRemote, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("https://shop.local:" + port), To: shopRemote.AsHost()},
-			{From: hosts.Parse("https://blog.local:" + port), To: blogRemote.AsHost()},
+			{
+				From: hosts.Parse("https://shop.local:" + port),
+				To:   shopRemote.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://blog.local:" + port),
+				To:   blogRemote.AsHost(),
+			},
 		},
 	})
 
@@ -125,8 +131,14 @@ func TestPlaceholderDoesNotReachIntoTheURL(t *testing.T) {
 	port := strconv.Itoa(testutils.GetFreePort(t))
 	env := integration.New(t, tenantRemote, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("https://{tenant}.example.local:" + port), To: tenantRemote.AsHost()},
-			{From: hosts.Parse("https://other.local:" + port), To: otherRemote.AsHost()},
+			{
+				From: hosts.Parse("https://{tenant}.example.local:" + port),
+				To:   tenantRemote.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://other.local:" + port),
+				To:   otherRemote.AsHost(),
+			},
 		},
 	})
 

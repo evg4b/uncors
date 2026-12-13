@@ -22,7 +22,10 @@ func TestMappings(t *testing.T) {
 		{
 			name: "http mapping only",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []string{
 				mapping(hosts.Localhost.HTTP().String(), hosts.Github.HTTPS().String()),
@@ -31,8 +34,14 @@ func TestMappings(t *testing.T) {
 		{
 			name: "http and https mappings",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
-				{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost.HTTPS(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []string{
 				mapping(hosts.Localhost.HTTPS().String(), hosts.Github.HTTPS().String()),
@@ -45,7 +54,7 @@ func TestMappings(t *testing.T) {
 				{
 					From: hosts.Localhost.HTTP(),
 					To:   hosts.Github.HTTPS(),
-					Statics: config.StaticDirectories{
+					Statics: config.Statics{
 						{
 							Path: "/static",
 							Dir:  "/tmp",
@@ -127,7 +136,10 @@ func TestMappings(t *testing.T) {
 						},
 					},
 				},
-				{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTPS(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []string{
 				mapping(hosts.Localhost.HTTPS().String(), hosts.Github.HTTPS().String()),
@@ -170,14 +182,20 @@ func TestMappings_GroupByPort(t *testing.T) {
 		{
 			name: "single HTTP mapping with default port",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []config.PortGroup{
 				{
 					Port:   80,
 					Scheme: "http",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTP(),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
 				},
 			},
@@ -185,14 +203,20 @@ func TestMappings_GroupByPort(t *testing.T) {
 		{
 			name: "single HTTPS mapping with default port",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTPS(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []config.PortGroup{
 				{
 					Port:   443,
 					Scheme: "https",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPS(),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
 				},
 			},
@@ -200,22 +224,34 @@ func TestMappings_GroupByPort(t *testing.T) {
 		{
 			name: "HTTP and HTTPS mappings on default ports",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
-				{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost.HTTPS(),
+					To:   hosts.Github.HTTPS(),
+				},
 			},
 			expected: []config.PortGroup{
 				{
 					Port:   80,
 					Scheme: "http",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTP(),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
 				},
 				{
 					Port:   443,
 					Scheme: "https",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPS(),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
 				},
 			},
@@ -223,16 +259,28 @@ func TestMappings_GroupByPort(t *testing.T) {
 		{
 			name: "multiple mappings on custom HTTP port",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
-				{From: hosts.Localhost1.HTTPPort(8080), To: hosts.Stackoverflow.HTTPS()},
+				{
+					From: hosts.Localhost.HTTPPort(8080),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost1.HTTPPort(8080),
+					To:   hosts.Stackoverflow.HTTPS(),
+				},
 			},
 			expected: []config.PortGroup{
 				{
 					Port:   8080,
 					Scheme: "http",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
-						{From: hosts.Localhost1.HTTPPort(8080), To: hosts.Stackoverflow.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(8080),
+							To:   hosts.Github.HTTPS(),
+						},
+						{
+							From: hosts.Localhost1.HTTPPort(8080),
+							To:   hosts.Stackoverflow.HTTPS(),
+						},
 					},
 				},
 			},
@@ -240,30 +288,48 @@ func TestMappings_GroupByPort(t *testing.T) {
 		{
 			name: "mappings on different ports",
 			mappings: config.Mappings{
-				{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
-				{From: hosts.Localhost.HTTPPort(9090), To: hosts.Stackoverflow.HTTPS()},
-				{From: hosts.Localhost.HTTPSPort(8443), To: hosts.Example.HTTPS()},
+				{
+					From: hosts.Localhost.HTTPPort(8080),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost.HTTPPort(9090),
+					To:   hosts.Stackoverflow.HTTPS(),
+				},
+				{
+					From: hosts.Localhost.HTTPSPort(8443),
+					To:   hosts.Example.HTTPS(),
+				},
 			},
 			expected: []config.PortGroup{
 				{
 					Port:   8080,
 					Scheme: "http",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(8080), To: hosts.Github.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(8080),
+							To:   hosts.Github.HTTPS(),
+						},
 					},
 				},
 				{
 					Port:   8443,
 					Scheme: "https",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPSPort(8443), To: hosts.Example.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPSPort(8443),
+							To:   hosts.Example.HTTPS(),
+						},
 					},
 				},
 				{
 					Port:   9090,
 					Scheme: "http",
 					Mappings: config.Mappings{
-						{From: hosts.Localhost.HTTPPort(9090), To: hosts.Stackoverflow.HTTPS()},
+						{
+							From: hosts.Localhost.HTTPPort(9090),
+							To:   hosts.Stackoverflow.HTTPS(),
+						},
 					},
 				},
 			},
@@ -295,7 +361,13 @@ func TestMappings_GroupByPort(t *testing.T) {
 
 	t.Run("error on invalid port in GroupByPort", func(t *testing.T) {
 		mappings := config.Mappings{
-			{From: urlt.Host{Hostname: "localhost", Port: "invalid-port"}, To: hosts.Github.HTTPS()},
+			{
+				From: urlt.Host{
+					Hostname: "localhost",
+					Port:     "invalid-port",
+				},
+				To: hosts.Github.HTTPS(),
+			},
 		}
 
 		_, err := mappings.GroupByPort()
@@ -305,16 +377,29 @@ func TestMappings_GroupByPort(t *testing.T) {
 
 func TestMappingsStringKeepsOrderAndOwnDetails(t *testing.T) {
 	mappings := config.Mappings{
-		{From: hosts.Localhost.HTTPS(), To: hosts.Github.HTTPS()},
+		{
+			From: hosts.Localhost.HTTPS(),
+			To:   hosts.Github.HTTPS(),
+		},
 		{
 			From: hosts.Localhost.HTTP(),
 			To:   hosts.Github.HTTPS(),
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/demo", Method: http.MethodGet},
-				Response: config.Response{Code: http.StatusOK, Raw: "OK"},
+				Matcher: config.RequestMatcher{
+					Path:   "/demo",
+					Method: http.MethodGet,
+				},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "OK",
+				},
 			}},
 		},
-		{From: hosts.Github.HTTP(), To: hosts.Localhost.HTTP(), Cache: config.CacheGlobs{"/api/**"}},
+		{
+			From:  hosts.Github.HTTP(),
+			To:    hosts.Localhost.HTTP(),
+			Cache: config.CacheGlobs{"/api/**"},
+		},
 	}
 
 	assert.Equal(t, strings.Join([]string{

@@ -78,7 +78,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ `Date` in `Access-Control-Expose-Headers` — `cors/allowed_origins_test.go`
 - ✅ Upstream CORS headers replaced — `cors/allowed_origins_test.go`
 - ✅ Same headers on mocks and scripts — `cors/allowed_origins_test.go`
-- ✅ No CORS headers on static files — `static/behaviour_test.go`
+- ✅ No CORS headers on static files — `static/behavior_test.go`
 - ✅ `allowed-origins`: match reflected, other origins get none, preflight 403 — `cors/`
 - ❌ Expose list names every response header but `Set-Cookie` and safelisted ones
 - ❌ Upstream `Access-Control-Allow-Headers` removed
@@ -134,18 +134,18 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 [Static file serving](../../docs/Static-File-Serving.md)
 
 - ✅ File served with `Content-Type` from its extension — `static/`
-- ✅ `HEAD` — `static/behaviour_test.go`
-- ✅ Byte ranges — `static/behaviour_test.go`
-- ✅ Conditional request → 304 — `static/behaviour_test.go`
+- ✅ `HEAD` — `static/behavior_test.go`
+- ✅ Byte ranges — `static/behavior_test.go`
+- ✅ Conditional request → 304 — `static/behavior_test.go`
 - ✅ `index` fallback for unknown paths (SPA) — `static/static_test.go`
-- ✅ Directory with `index` → index — `static/behaviour_test.go`
-- ✅ Directory without `index` → upstream — `static/behaviour_test.go`
+- ✅ Directory with `index` → index — `static/behavior_test.go`
+- ✅ Directory without `index` → upstream — `static/behavior_test.go`
 - ✅ Missing file and path past a file → upstream — `static/static_test.go`
 - ✅ `/prefix` redirected to `/prefix/` with the query — `static/static_test.go`
-- ✅ Methods other than `GET` / `HEAD` → upstream — `static/behaviour_test.go`
+- ✅ Methods other than `GET` / `HEAD` → upstream — `static/behavior_test.go`
 - ✅ `path: /` — `static/static_test.go`
-- ✅ Several directories in one mapping — `static/behaviour_test.go`
-- ✅ Mock under a static prefix never reached — `static/behaviour_test.go`
+- ✅ Several directories in one mapping — `static/behavior_test.go`
+- ✅ Mock under a static prefix never reached — `static/behavior_test.go`
 
 ## Rewrites
 
@@ -174,10 +174,10 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ Query names sorted, other queries kept apart — `cache/rules_test.go`
 - ✅ `Accept-Encoding` in the key — `cache/rules_test.go`
 - ✅ Not stored: non-2xx, `Set-Cookie`, `no-store`, `private`, `Vary: *` — `cache/rules_test.go`
-- ✅ Method not in `cache-config.methods` not stored — `cache/rules_test.go`
+- ✅ Method not in `config.cache.methods` not stored — `cache/rules_test.go`
 - ✅ Hit reported as `HandlerCache` — `events/events_test.go`
 - ✅ WebSocket never cached — `websocket/websocket_test.go`
-- ✅ Kept across a reload with the same `cache-config` — `reload/reload_test.go`
+- ✅ Kept across a reload with the same `config.cache` — `reload/reload_test.go`
 - ❌ Headers named in upstream `Vary` in the key
 - ❌ Body over 10 MiB passed through, not stored
 - ❌ Upstream `Age` added to the stored age

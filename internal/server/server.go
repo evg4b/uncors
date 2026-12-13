@@ -43,7 +43,10 @@ type listenerKey struct {
 }
 
 func (t Target) key() listenerKey {
-	return listenerKey{address: t.Address, tls: t.EnableTLS}
+	return listenerKey{
+		address: t.Address,
+		tls:     t.EnableTLS,
+	}
 }
 
 type route struct {
@@ -218,7 +221,10 @@ func (s *Server) swap(ctx context.Context, targets []Target, fresh map[listenerK
 			portListener = s.listeners[target.key()]
 		}
 
-		portListener.route.Store(&route{handler: target.Handler, requests: current})
+		portListener.route.Store(&route{
+			handler:  target.Handler,
+			requests: current,
+		})
 	}
 
 	for key, portListener := range s.listeners {
@@ -334,7 +340,7 @@ func (s *Server) dispatch(portListener *portListener, writer http.ResponseWriter
 }
 
 var unavailable = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-	infra.WriteCorsHeaders(writer.Header(), request.Header.Get("Origin"))
+	infra.WriteCORSHeaders(writer.Header(), request.Header.Get("Origin"))
 	writer.Header().Set("Connection", "close")
 	writer.WriteHeader(http.StatusServiceUnavailable)
 })
@@ -493,7 +499,7 @@ func (s *Server) handleRequest(
 	writer http.ResponseWriter,
 	request *http.Request,
 ) {
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 
 	requestID := s.nextID.Add(1)
 	rec := NewResponseRecorder(writer)
@@ -567,7 +573,7 @@ func finishRequest(span trace.Span, scope *tracking.Scope, rec *ResponseRecorder
 		Method:    request.Method,
 		URL:       request.URL,
 		Header:    request.Header,
-		Code:      helpers.NormaliseStatusCode(rec.StatusCode()),
+		Code:      helpers.NormalizeStatusCode(rec.StatusCode()),
 		Cancelled: ctx.Err() != nil,
 	}
 

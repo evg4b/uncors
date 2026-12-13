@@ -99,7 +99,10 @@ func recordRequestBody(req *http.Request) ([]byte, *countingReader, error) {
 
 	if len(body) > maxRecordedRequestBody {
 		streamed := &countingReader{reader: io.MultiReader(bytes.NewReader(body), req.Body)}
-		req.Body = readCloser{Reader: streamed, Closer: req.Body}
+		req.Body = readCloser{
+			Reader: streamed,
+			Closer: req.Body,
+		}
 
 		return nil, streamed, nil
 	}

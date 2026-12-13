@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"reflect"
 
 	"github.com/evg4b/uncors/internal/telemetry"
@@ -19,10 +20,14 @@ var ErrVersionRequested = errors.New("version requested")
 var defaultConfigFiles = []string{".uncors.yaml", ".uncors.yml"}
 
 type UncorsConfig struct {
-	Mappings    Mappings    `yaml:"mappings"`
-	Proxy       string      `yaml:"proxy"`
-	CacheConfig CacheConfig `yaml:"cache-config"`
-	Interactive bool        `yaml:"-"`
+	Mappings    Mappings  `yaml:"mappings"`
+	Proxy       string    `yaml:"proxy"`
+	Config      AppConfig `yaml:"config"`
+	Interactive bool      `yaml:"-"`
+}
+
+type AppConfig struct {
+	Cache CacheConfig `yaml:"cache"`
 }
 
 type Usage = func(flags *pflag.FlagSet)
@@ -74,7 +79,7 @@ func loadConfiguration(fs afero.Fs, usage Usage, args []string) (*UncorsConfig, 
 		return nil, "", err
 	}
 
-	cfg.Mappings = NormaliseMappings(cfg.Mappings)
+	cfg.Mappings = NormalizeMappings(cfg.Mappings)
 
 	err = cfg.Validate(fs)
 	if err != nil {
@@ -156,7 +161,20 @@ func (cfg *UncorsConfig) Validate(fs afero.Fs) error {
 	errs = append(errs, validateListenAddress())
 
 	errs = append(errs, ValidateProxy("proxy", cfg.Proxy))
-	errs = append(errs, cfg.CacheConfig.Validate("cache-config"))
+	errs = append(errs, cfg.Config.Cache.Validate("config.cache"))
 
 	return errors.Join(errs...)
+}
+
+func ValidateProxy(field, value string) error {
+	if value == "" {
+		return nil
+	}
+
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return &ValidationError{fmt.Sprintf("%s is not a valid URL", field)}
+	}
+
+	return nil
 }

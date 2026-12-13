@@ -53,9 +53,21 @@ func TestProxyHandlerStreaming(t *testing.T) {
 		contentType   string
 		contentLength int64
 	}{
-		{name: "event stream", contentType: "text/event-stream; charset=utf-8", contentLength: 1024},
-		{name: "event stream in upper case", contentType: "Text/Event-Stream", contentLength: 1024},
-		{name: "body of unknown length", contentType: "application/octet-stream", contentLength: -1},
+		{
+			name:          "event stream",
+			contentType:   "text/event-stream; charset=utf-8",
+			contentLength: 1024,
+		},
+		{
+			name:          "event stream in upper case",
+			contentType:   "Text/Event-Stream",
+			contentLength: 1024,
+		},
+		{
+			name:          "body of unknown length",
+			contentType:   "application/octet-stream",
+			contentLength: -1,
+		},
 	}
 
 	for _, testCase := range tests {

@@ -86,5 +86,8 @@ func issueHostCertificate(caCert *x509.Certificate, caKey *rsa.PrivateKey, host 
 		return nil, err
 	}
 
-	return &tls.Certificate{Certificate: [][]byte{certDER}, PrivateKey: privateKey}, nil
+	return &tls.Certificate{
+		Certificate: [][]byte{certDER},
+		PrivateKey:  privateKey,
+	}, nil
 }

@@ -41,7 +41,7 @@ func (h *Handler) switchProtocols(
 		return err
 	}
 
-	infra.WriteRequestCorsHeaders(target.Header(), req)
+	infra.WriteRequestCORSHeaders(target.Header(), req)
 
 	target.WriteHeader(http.StatusSwitchingProtocols)
 

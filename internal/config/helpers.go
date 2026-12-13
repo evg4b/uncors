@@ -70,7 +70,7 @@ const (
 	httpsScheme = "https"
 )
 
-func NormaliseMappings(mappings Mappings) Mappings {
+func NormalizeMappings(mappings Mappings) Mappings {
 	processedMappings := make(Mappings, 0, len(mappings))
 
 	for _, mapping := range mappings {

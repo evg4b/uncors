@@ -43,7 +43,10 @@ type compiledScript struct {
 }
 
 func NewHandler(script *config.Script, fs afero.Fs) *Handler {
-	return &Handler{script: script, fs: fs}
+	return &Handler{
+		script: script,
+		fs:     fs,
+	}
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -66,7 +69,7 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 
 	if telemetry.Enabled() {
 		duration := time.Since(startedAt)
-		status := helpers.NormaliseStatusCode(writer.StatusCode())
+		status := helpers.NormalizeStatusCode(writer.StatusCode())
 
 		if span.IsRecording() {
 			span.SetAttributes(semconv.HTTPResponseStatusCode(status))
@@ -108,7 +111,7 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 
 	addReplaceURLMethod(luaState, reqTable, request)
 
-	corsWriter := infra.NewCorsWriter(writer, request)
+	corsWriter := infra.NewCORSWriter(writer, request)
 
 	respTable := createResponseTable(luaState, corsWriter)
 
@@ -229,7 +232,10 @@ func (h *Handler) proto(source string) (*lua.FunctionProto, error) {
 		return nil, err
 	}
 
-	h.compiled.Store(&compiledScript{source: source, proto: proto})
+	h.compiled.Store(&compiledScript{
+		source: source,
+		proto:  proto,
+	})
 
 	return proto, nil
 }

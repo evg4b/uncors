@@ -2,7 +2,7 @@ package helpers
 
 import "net/http"
 
-func NormaliseRequest(request *http.Request) {
+func NormalizeRequest(request *http.Request) {
 	request.URL.Host = request.Host
 
 	if request.TLS != nil {
@@ -20,7 +20,7 @@ func BodyAllowed(code int) bool {
 	return code >= http.StatusOK && code != http.StatusNoContent && code != http.StatusNotModified
 }
 
-func NormaliseStatusCode(code int) int {
+func NormalizeStatusCode(code int) int {
 	if code == 0 {
 		return http.StatusOK
 	}

@@ -123,10 +123,11 @@ An example that uses most options:
 ```yaml
 proxy: http://localhost:8888
 
-cache-config:
-  expiration-time: 10m
-  max-size: 52428800
-  methods: [GET]
+config:
+  cache:
+    expiration-time: 10m
+    max-size: 52428800
+    methods: [GET]
 
 mappings:
   - http://localhost:8080: https://github.com
@@ -180,7 +181,7 @@ mappings[0].mocks[0].response.cod: unknown field (line 8)
 UNCORS watches the configuration file and restarts with the new version when
 it changes. If the new version is invalid, UNCORS prints the error and keeps
 the previous configuration. The response cache survives a reload when
-`cache-config` is unchanged, and a HAR recording continues in the same file
+`config.cache` is unchanged, and a HAR recording continues in the same file
 when its `har.file` path is unchanged.
 
 > [!NOTE]
@@ -196,7 +197,7 @@ when its `har.file` path is unchanged.
 | -------------- | ------ | ------------------------------------------------------------------------------------------------------ |
 | `mappings`     | array  | Host mappings. At least one is required, from the file or from flags.                                  |
 | `proxy`        | string | HTTP/HTTPS proxy URL for upstream requests. See [Proxy configuration](#proxy-configuration).           |
-| `cache-config` | object | Cache settings shared by all mappings. See [Response Caching](Response-Caching#global-cache-settings). |
+| `config`       | object | Application-wide settings. `config.cache` holds the cache settings shared by all mappings; see [Response Caching](Response-Caching#global-cache-settings). |
 
 ## Mapping options
 

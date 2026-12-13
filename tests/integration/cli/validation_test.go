@@ -44,7 +44,10 @@ func runUncors(t *testing.T, args ...string) run {
 	var exitErr *exec.ExitError
 	require.ErrorAs(t, err, &exitErr, "uncors must exit with an error, got %v:\n%s", err, raw)
 
-	return run{output: ansiEscape.ReplaceAllString(string(raw), ""), code: exitErr.ExitCode()}
+	return run{
+		output: ansiEscape.ReplaceAllString(string(raw), ""),
+		code:   exitErr.ExitCode(),
+	}
 }
 
 func writeFile(t *testing.T, name, content string) string {
@@ -208,16 +211,17 @@ func TestInvalidConfigFile(t *testing.T) {
 		},
 		{
 			name: "invalid cache settings",
-			content: `cache-config:
-  max-size: 0
-  methods: [CONNECT]
+			content: `config:
+  cache:
+    max-size: 0
+    methods: [CONNECT]
 mappings:
   - from: http://localhost:3000
     to: http://example.com
 `,
 			messages: []string{
-				"cache-config.max-size must be greater than 0",
-				"cache-config.methods[0] must be one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
+				"config.cache.max-size must be greater than 0",
+				"config.cache.methods[0] must be one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE",
 			},
 		},
 		{
@@ -255,7 +259,11 @@ func TestInvalidFlags(t *testing.T) {
 		args    []string
 		message string
 	}{
-		{name: "unknown flag", args: []string{"--wat"}, message: "failed parsing flags: unknown flag: --wat"},
+		{
+			name:    "unknown flag",
+			args:    []string{"--wat"},
+			message: "failed parsing flags: unknown flag: --wat",
+		},
 		{
 			name:    "from without to",
 			args:    []string{"--from", "http://localhost:3000"},

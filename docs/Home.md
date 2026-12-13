@@ -73,7 +73,7 @@ From here, [Configuration](Configuration) covers every option,
 | Mapping        | One entry under `mappings`: a `from` URL where UNCORS listens and a `to` URL it forwards to.              |
 | Source         | The `from` URL, for example `http://api.local:3000`. Its port is the port UNCORS listens on.              |
 | Target         | The `to` URL, the upstream server, for example `https://api.example.com`.                                 |
-| Global options | Top-level keys that apply to all mappings: `proxy` and `cache-config`.                                    |
+| Global options | Top-level keys that apply to all mappings: `proxy` and the `config` section.                                    |
 | Mock           | A fixed response returned for matching requests without contacting the target.                           |
 | Static         | A local directory served under a URL path prefix.                                                         |
 | Script         | A Lua script that builds the response for matching requests.                                              |

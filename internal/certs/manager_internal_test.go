@@ -159,9 +159,15 @@ func TestGetCertificate_EmptySNI(t *testing.T) {
 		manager := NewManager(fs, events.NoopPublisher{})
 		manager.SetHosts([]string{"192.168.1.100"})
 
-		mockConn := &mockConn{localAddr: &net.TCPAddr{IP: net.ParseIP("192.168.1.100"), Port: 8443}}
+		mockConn := &mockConn{localAddr: &net.TCPAddr{
+			IP:   net.ParseIP("192.168.1.100"),
+			Port: 8443,
+		}}
 
-		cert, err := manager.GetCertificate(&tls.ClientHelloInfo{ServerName: "", Conn: mockConn})
+		cert, err := manager.GetCertificate(&tls.ClientHelloInfo{
+			ServerName: "",
+			Conn:       mockConn,
+		})
 
 		require.NoError(t, err)
 		require.NotNil(t, cert)
@@ -404,7 +410,10 @@ func TestManager_Hosts(t *testing.T) {
 
 	t.Run("uses the local address without SNI only when it is mapped", func(t *testing.T) {
 		manager := newManagerWithCA(t, "localhost")
-		conn := &mockConn{localAddr: &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 8443}}
+		conn := &mockConn{localAddr: &net.TCPAddr{
+			IP:   net.ParseIP("127.0.0.1"),
+			Port: 8443,
+		}}
 
 		_, err := manager.GetCertificate(&tls.ClientHelloInfo{Conn: conn})
 		require.ErrorIs(t, err, ErrHostNotMapped)

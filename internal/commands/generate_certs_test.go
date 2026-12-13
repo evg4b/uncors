@@ -43,7 +43,10 @@ func TestGenerateCertsCommand_DefineFlags(t *testing.T) {
 
 	cmd.DefineFlags(flags, version)
 
-	for name, defValue := range map[string]string{"validity-days": "365", "force": "false"} {
+	for name, defValue := range map[string]string{
+		"validity-days": "365",
+		"force":         "false",
+	} {
 		flag := flags.Lookup(name)
 		require.NotNil(t, flag, name)
 		assert.Equal(t, defValue, flag.DefValue, name)

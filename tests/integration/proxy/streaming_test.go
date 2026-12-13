@@ -77,8 +77,15 @@ func TestProxyStreaming(t *testing.T) {
 	stream := newEventStream(t)
 	env := integration.New(t, stream.Backend, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("https://events.local"), To: stream.AsHost()},
-			{From: hosts.Parse("https://cached-events.local"), To: stream.AsHost(), Cache: config.CacheGlobs{"/**"}},
+			{
+				From: hosts.Parse("https://events.local"),
+				To:   stream.AsHost(),
+			},
+			{
+				From:  hosts.Parse("https://cached-events.local"),
+				To:    stream.AsHost(),
+				Cache: config.CacheGlobs{"/**"},
+			},
 		},
 	})
 

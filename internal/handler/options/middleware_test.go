@@ -31,7 +31,7 @@ func TestMiddleware(t *testing.T) {
 		defaultControlMaxAge := []string{"86400"}
 		defaultControlExposeHeaders := []string{"*"}
 
-		defaultCorsHeaders := http.Header{
+		defaultCORSHeaders := http.Header{
 			headers.AccessControlAllowOrigin:      defaultControlAllowOrigin,
 			headers.AccessControlAllowCredentials: defaultControlAllowCredentials,
 			headers.AccessControlAllowHeaders:     defaultControlAllowHeaders,
@@ -60,7 +60,7 @@ func TestMiddleware(t *testing.T) {
 				name: "default",
 				args: args{},
 				expected: expected{
-					headers: defaultCorsHeaders,
+					headers: defaultCORSHeaders,
 					code:    http.StatusOK,
 				},
 			},
@@ -175,7 +175,7 @@ func TestMiddleware(t *testing.T) {
 					code: http.StatusInternalServerError,
 				},
 				expected: expected{
-					headers: defaultCorsHeaders,
+					headers: defaultCORSHeaders,
 					code:    http.StatusInternalServerError,
 				},
 			},

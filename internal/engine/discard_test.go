@@ -38,8 +38,13 @@ func recordingConfiguration(upstream string, harPort int, otherPorts ...int) *co
 	}
 
 	return &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
-		Mappings:    config.NormaliseMappings(mappings),
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
+		Mappings: config.NormalizeMappings(mappings),
 	}
 }
 

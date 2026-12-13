@@ -52,13 +52,28 @@ type request struct {
 const usersURL = "https://api.example.com/v1/users"
 
 var pendingRequests = []request{
-	{method: http.MethodGet, url: usersURL, handler: events.HandlerProxy},
-	{method: http.MethodPost, url: "http://localhost:3000/api/login", handler: events.HandlerMock},
+	{
+		method:  http.MethodGet,
+		url:     usersURL,
+		handler: events.HandlerProxy,
+	},
+	{
+		method:  http.MethodPost,
+		url:     "http://localhost:3000/api/login",
+		handler: events.HandlerMock,
+	},
 	{
 		method: http.MethodPut, url: "http://localhost:3000/v1/users/42", handler: events.HandlerScript,
-		rewrite: &events.Rewrite{From: "/v1/users/42", To: "/v2/users/42"},
+		rewrite: &events.Rewrite{
+			From: "/v1/users/42",
+			To:   "/v2/users/42",
+		},
 	},
-	{method: http.MethodGet, url: "https://api.example.com/v1/catalog?page=2", handler: events.HandlerCache},
+	{
+		method:  http.MethodGet,
+		url:     "https://api.example.com/v1/catalog?page=2",
+		handler: events.HandlerCache,
+	},
 }
 
 var longRequest = request{
@@ -103,10 +118,14 @@ func traffic() []events.Event {
 
 	for index, req := range completedRequests {
 		evts = append(evts, events.RequestCompleted{
-			ID:       uint64(len(pendingRequests) + index + 1),
-			Handler:  req.handler,
-			Rewrite:  req.rewrite,
-			Data:     &contracts.RequestData{Method: req.method, URL: parseURL(req.url), Code: req.code},
+			ID:      uint64(len(pendingRequests) + index + 1),
+			Handler: req.handler,
+			Rewrite: req.rewrite,
+			Data: &contracts.RequestData{
+				Method: req.method,
+				URL:    parseURL(req.url),
+				Code:   req.code,
+			},
 			Duration: time.Duration(index+1) * time.Millisecond,
 		})
 	}
@@ -189,9 +208,13 @@ func completed(requests ...request) []events.Event {
 
 	for index, req := range requests {
 		evts = append(evts, events.RequestCompleted{
-			ID:       uint64(index + 1),
-			Handler:  req.handler,
-			Data:     &contracts.RequestData{Method: req.method, URL: parseURL(req.url), Code: req.code},
+			ID:      uint64(index + 1),
+			Handler: req.handler,
+			Data: &contracts.RequestData{
+				Method: req.method,
+				URL:    parseURL(req.url),
+				Code:   req.code,
+			},
 			Duration: time.Millisecond,
 		})
 	}
@@ -208,6 +231,10 @@ func statuses() []events.Event {
 	return append(completed(requests...), events.RequestCompleted{
 		ID:      uint64(len(requests) + 1),
 		Handler: events.HandlerProxy,
-		Data:    &contracts.RequestData{Method: http.MethodGet, URL: parseURL(usersURL), Cancelled: true},
+		Data: &contracts.RequestData{
+			Method:    http.MethodGet,
+			URL:       parseURL(usersURL),
+			Cancelled: true,
+		},
 	})
 }

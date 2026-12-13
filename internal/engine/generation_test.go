@@ -20,7 +20,12 @@ import (
 
 func harConfiguration() *config.UncorsConfig {
 	return &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
 		Mappings: config.Mappings{
 			{
 				From:  hosts.Localhost.HTTP(),
@@ -108,20 +113,34 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	proxy := engine.New(fs)
 
 	generation := lo.Must(proxy.BuildGeneration(&config.UncorsConfig{
-		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				MaxSize:        100,
+				ExpirationTime: time.Minute,
+			},
+		},
 		Mappings: config.Mappings{{
-			From:    hosts.Localhost.HTTP(),
-			To:      hosts.Localhost.HTTPS(),
-			Statics: config.StaticDirectories{{Path: "/assets", Dir: "/www"}},
+			From: hosts.Localhost.HTTP(),
+			To:   hosts.Localhost.HTTPS(),
+			Statics: config.Statics{{
+				Path: "/assets",
+				Dir:  "/www",
+			}},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/mock"},
-				Response: config.Response{Code: 200, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/mock"},
+				Response: config.Response{
+					Code: 200,
+					Raw:  "mock",
+				},
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
 				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
-			Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
+			Rewrites: config.Rewrites{{
+				From: "/old",
+				To:   "/new",
+			}},
 		}},
 	}))
 
@@ -129,11 +148,20 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 
 	require.Len(t, generation.Targets(), 1)
 	assert.Implements(t, (*contracts.Middleware)(nil),
-		generation.StaticMiddleware("/assets", config.StaticDirectory{Path: "/assets", Dir: "/www"}))
+		generation.StaticMiddleware("/assets", config.Static{
+			Path: "/assets",
+			Dir:  "/www",
+		}))
 	assert.Implements(t, (*contracts.Middleware)(nil),
-		generation.RewriteMiddleware(&config.RewritingOption{From: "/old", To: "/new"}))
+		generation.RewriteMiddleware(&config.Rewrite{
+			From: "/old",
+			To:   "/new",
+		}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.MockHandler(&config.Response{Code: 200, Raw: "mock"}))
+		generation.MockHandler(&config.Response{
+			Code: 200,
+			Raw:  "mock",
+		}))
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
 
@@ -156,13 +184,17 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 		},
 		{
 			name:   "cache without size",
-			mutate: func(cfg *config.UncorsConfig) { cfg.CacheConfig.MaxSize = 0 },
+			mutate: func(cfg *config.UncorsConfig) { cfg.Config.Cache.MaxSize = 0 },
 			err:    "MaxCost can't be zero",
 		},
 		{
 			name: "invalid port",
 			mutate: func(cfg *config.UncorsConfig) {
-				cfg.Mappings[0].From = urlt.Host{Scheme: "http", Hostname: "localhost", Port: "port"}
+				cfg.Mappings[0].From = urlt.Host{
+					Scheme:   "http",
+					Hostname: "localhost",
+					Port:     "port",
+				}
 			},
 			err: "invalid port number",
 		},

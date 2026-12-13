@@ -10,35 +10,38 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-type StaticDirectory struct {
+type Static struct {
 	Path  string `yaml:"path"`
 	Dir   string `yaml:"dir"`
 	Index string `yaml:"index"`
 }
 
-func (s *StaticDirectory) String() string {
+func (s *Static) String() string {
 	return fmt.Sprintf("%s => %s", s.Path, s.Dir)
 }
 
-type StaticDirectories []StaticDirectory
+type Statics []Static
 
-type staticDirectoriesAlias StaticDirectories
+type staticsAlias Statics
 
 type staticMapEntry struct {
 	Dir   string `yaml:"dir"`
 	Index string `yaml:"index"`
 }
 
-func (s *StaticDirectories) UnmarshalYAML(value *yaml.Node) error {
+func (s *Statics) UnmarshalYAML(value *yaml.Node) error {
 	if value.Kind == yaml.MappingNode {
 		for i := 0; i+1 < len(value.Content); i += 2 {
 			dirPath := value.Content[i].Value
 			valNode := value.Content[i+1]
 
-			var staticDir StaticDirectory
+			var staticDir Static
 
 			if valNode.Kind == yaml.ScalarNode {
-				staticDir = StaticDirectory{Path: dirPath, Dir: valNode.Value}
+				staticDir = Static{
+					Path: dirPath,
+					Dir:  valNode.Value,
+				}
 			} else {
 				err := valNode.Decode(&staticDir)
 				if err != nil {
@@ -54,12 +57,12 @@ func (s *StaticDirectories) UnmarshalYAML(value *yaml.Node) error {
 		return nil
 	}
 
-	return value.Decode((*staticDirectoriesAlias)(s))
+	return value.Decode((*staticsAlias)(s))
 }
 
-func (s *StaticDirectories) checkKnownFields(field string, node *yaml.Node) error {
+func (s *Statics) checkKnownFields(field string, node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
-		return checkSequenceItems(field, node, reflect.TypeFor[StaticDirectory]())
+		return checkSequenceItems(field, node, reflect.TypeFor[Static]())
 	}
 
 	var errs []error
@@ -76,7 +79,7 @@ func (s *StaticDirectories) checkKnownFields(field string, node *yaml.Node) erro
 	return errors.Join(errs...)
 }
 
-func (s *StaticDirectory) Validate(field string, fs afero.Fs) error {
+func (s *Static) Validate(field string, fs afero.Fs) error {
 	var errs []error
 
 	errs = append(errs, ValidatePath(joinPath(field, "path"), s.Path, false))

@@ -107,7 +107,10 @@ func setupExporters(ctx context.Context, version string) (func(context.Context) 
 	}
 
 	traceConnections, _ := strconv.ParseBool(os.Getenv(ConnectionsEnvVar))
-	providers := Providers{Tracer: tracerProvider, TraceConnections: traceConnections}
+	providers := Providers{
+		Tracer:           tracerProvider,
+		TraceConnections: traceConnections,
+	}
 	otel.SetTracerProvider(tracerProvider)
 
 	if exporterEnabled("LOGS") {

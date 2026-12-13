@@ -41,10 +41,12 @@ func supervisedConfig(t *testing.T) (Env, *config.UncorsConfig) {
 			From: hosts.Localhost.HTTPPort(port),
 			To:   hosts.Localhost.HTTP(),
 		}},
-		CacheConfig: config.CacheConfig{
-			ExpirationTime: config.DefaultExpirationTime,
-			MaxSize:        config.DefaultMaxSize,
-			Methods:        []string{http.MethodGet},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				ExpirationTime: config.DefaultExpirationTime,
+				MaxSize:        config.DefaultMaxSize,
+				Methods:        []string{http.MethodGet},
+			},
 		},
 	}
 
@@ -53,7 +55,12 @@ func supervisedConfig(t *testing.T) (Env, *config.UncorsConfig) {
 	require.NoError(t, err)
 	require.NoError(t, afero.WriteFile(fs, configPath, data, 0o600))
 
-	env := Env{Fs: fs, Stdout: io.Discard, Args: []string{"-c", configPath}, Build: version.Build{Release: "x.x.x"}}
+	env := Env{
+		Fs:     fs,
+		Stdout: io.Discard,
+		Args:   []string{"-c", configPath},
+		Build:  version.Build{Release: "x.x.x"},
+	}
 
 	return env, uncorsConfig
 }
@@ -292,7 +299,11 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 	for name, stop := range stops {
 		t.Run(name, func(t *testing.T) {
 			env, uncorsConfig := supervisedConfig(t)
-			fs := &blockingFs{Fs: env.Fs, entered: make(chan struct{}), release: make(chan struct{})}
+			fs := &blockingFs{
+				Fs:      env.Fs,
+				entered: make(chan struct{}),
+				release: make(chan struct{}),
+			}
 			env.Fs = fs
 
 			defer close(fs.release)
@@ -351,7 +362,10 @@ func TestOnSignal(t *testing.T) {
 
 	t.Run("writes nothing in interactive mode", func(t *testing.T) {
 		output := &bytes.Buffer{}
-		supervisor := &supervisor{env: Env{Stdout: output}, interactive: true}
+		supervisor := &supervisor{
+			env:         Env{Stdout: output},
+			interactive: true,
+		}
 
 		supervisor.onSignal(syscall.SIGINT)
 

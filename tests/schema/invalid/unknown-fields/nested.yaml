@@ -14,5 +14,6 @@ mappings:
         dri: ./public
     har:
       fil: ./api.har
-cache-config:
-  methds: [GET]
+config:
+  cache:
+    methds: [GET]

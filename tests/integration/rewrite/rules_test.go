@@ -25,14 +25,27 @@ func TestRewriteRules(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://rewrite.local"),
 			To:   primary.AsHost(),
-			Rewrites: config.RewriteOptions{
-				{From: "/api/{resource}", To: "/api/v1/{resource}/list"},
-				{From: "/auth/{endpoint}", To: "/v1/{endpoint}", Host: auth.AsHost()},
-				{From: "/legacy", To: "/mocked"},
+			Rewrites: config.Rewrites{
+				{
+					From: "/api/{resource}",
+					To:   "/api/v1/{resource}/list",
+				},
+				{
+					From: "/auth/{endpoint}",
+					To:   "/v1/{endpoint}",
+					Host: auth.AsHost(),
+				},
+				{
+					From: "/legacy",
+					To:   "/mocked",
+				},
 			},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/mocked"},
-				Response: config.Response{Code: http.StatusOK, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/mocked"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "mock",
+				},
 			}},
 		}},
 	})

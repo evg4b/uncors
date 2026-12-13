@@ -25,8 +25,11 @@ func TestWriter(t *testing.T) {
 		harWriter.AddEntry(har.Entry{
 			StartedDateTime: time.Now(),
 			Time:            42,
-			Request:         har.Request{Method: "GET", URL: "http://example.com/"},
-			Response:        har.Response{Status: 200},
+			Request: har.Request{
+				Method: "GET",
+				URL:    "http://example.com/",
+			},
+			Response: har.Response{Status: 200},
 		})
 
 		require.NoError(t, harWriter.Close())
@@ -139,7 +142,10 @@ func TestWriter(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "nested", "deep", "out.har")
 		harWriter := har.NewWriter(path, har.WithFileSystem(afero.NewOsFs()))
 		harWriter.AddEntry(har.Entry{
-			Request:  har.Request{Method: "GET", URL: "http://example.com/"},
+			Request: har.Request{
+				Method: "GET",
+				URL:    "http://example.com/",
+			},
 			Response: har.Response{Status: 200},
 		})
 
@@ -159,15 +165,25 @@ func TestWriter(t *testing.T) {
 			{
 				StartedDateTime: started,
 				Time:            12.5,
-				Request:         har.Request{Method: "GET", URL: "http://example.com/a", HeadersSize: -1},
-				Response:        har.Response{Status: 200, Content: har.Content{Text: "<a & b>"}},
+				Request: har.Request{
+					Method:      "GET",
+					URL:         "http://example.com/a",
+					HeadersSize: -1,
+				},
+				Response: har.Response{
+					Status:  200,
+					Content: har.Content{Text: "<a & b>"},
+				},
 			},
 			{
 				StartedDateTime: started.Add(time.Second),
 				Request: har.Request{
-					Method:   "POST",
-					URL:      "http://example.com/b",
-					PostData: &har.PostData{MimeType: "application/json", Text: `{"a":1}`},
+					Method: "POST",
+					URL:    "http://example.com/b",
+					PostData: &har.PostData{
+						MimeType: "application/json",
+						Text:     `{"a":1}`,
+					},
 				},
 				Response: har.Response{Status: 201},
 			},
@@ -241,7 +257,10 @@ func TestWriter(t *testing.T) {
 
 	t.Run("writes the configured creator", func(t *testing.T) {
 		fs := afero.NewMemMapFs()
-		creator := har.Creator{Name: "recorder [beta]", Version: "2.0"}
+		creator := har.Creator{
+			Name:    "recorder [beta]",
+			Version: "2.0",
+		}
 
 		harWriter := har.NewWriter("/out.har", har.WithFileSystem(fs), har.WithCreator(creator))
 		require.True(t, harWriter.AddEntry(har.Entry{Request: har.Request{Method: "GET"}}))
@@ -280,7 +299,10 @@ func TestWriter(t *testing.T) {
 		flushes := make(chan har.Flush, 2)
 
 		harWriter := har.NewWriter("/out.har",
-			har.WithFileSystem(slowRenameFs{Fs: afero.NewMemMapFs(), delay: 20 * time.Millisecond}),
+			har.WithFileSystem(slowRenameFs{
+				Fs:    afero.NewMemMapFs(),
+				delay: 20 * time.Millisecond,
+			}),
 			har.WithFlushInterval(time.Millisecond),
 			har.WithFlushHandler(func(flush har.Flush) { flushes <- flush }),
 		)

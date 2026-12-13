@@ -16,8 +16,16 @@ func TestNewReplacerErrors(t *testing.T) {
 		target   string
 		expected error
 	}{
-		{name: "empty source", target: hosts.Github.HTTP().String(), expected: urlreplacer.ErrEmptySourceURL},
-		{name: "empty target", source: hosts.Localhost.Port(3000).String(), expected: urlreplacer.ErrEmptyTargetURL},
+		{
+			name:     "empty source",
+			target:   hosts.Github.HTTP().String(),
+			expected: urlreplacer.ErrEmptySourceURL,
+		},
+		{
+			name:     "empty target",
+			source:   hosts.Localhost.Port(3000).String(),
+			expected: urlreplacer.ErrEmptyTargetURL,
+		},
 		{
 			name:     "duplicate source key",
 			source:   "http://{client}.{client}.com",

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestNormaliseRequest(t *testing.T) {
+func TestNormalizeRequest(t *testing.T) {
 	url, err := urlt.Parse(hosts.Localhost.HTTP().String())
 	testutils.CheckNoError(t, err)
 
@@ -24,7 +24,7 @@ func TestNormaliseRequest(t *testing.T) {
 				Host: hosts.Localhost.Host().String(),
 			}
 
-			helpers.NormaliseRequest(request)
+			helpers.NormalizeRequest(request)
 
 			assert.Equal(t, "http", request.URL.Scheme)
 		})
@@ -36,7 +36,7 @@ func TestNormaliseRequest(t *testing.T) {
 				Host: hosts.Localhost.Host().String(),
 			}
 
-			helpers.NormaliseRequest(request)
+			helpers.NormalizeRequest(request)
 
 			assert.Equal(t, "https", request.URL.Scheme)
 		})
@@ -49,7 +49,7 @@ func TestNormaliseRequest(t *testing.T) {
 			Host: hosts.Localhost.Host().String(),
 		}
 
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 
 		assert.Equal(t, request.URL.Host, hosts.Localhost.Host().String())
 	})
@@ -66,9 +66,9 @@ func TestIs2xxCode(t *testing.T) {
 	}
 }
 
-func TestNormaliseStatusCode(t *testing.T) {
+func TestNormalizeStatusCode(t *testing.T) {
 	t.Run("return 200 for 0", func(t *testing.T) {
-		actual := helpers.NormaliseStatusCode(0)
+		actual := helpers.NormalizeStatusCode(0)
 
 		assert.Equal(t, http.StatusOK, actual)
 	})
@@ -87,7 +87,7 @@ func TestNormaliseStatusCode(t *testing.T) {
 
 		for _, code := range codes {
 			t.Run(fmt.Sprintf("return %d for %d", code, code), func(t *testing.T) {
-				actual := helpers.NormaliseStatusCode(code)
+				actual := helpers.NormalizeStatusCode(code)
 
 				assert.Equal(t, code, actual)
 			})

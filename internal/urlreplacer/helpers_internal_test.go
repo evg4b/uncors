@@ -100,10 +100,26 @@ func TestWildCardToRegexp(t *testing.T) {
 			url      string
 			expected []string
 		}{
-			{name: "no placeholders", url: hosts.Localhost.Host().String(), expected: []string{}},
-			{name: "single placeholder", url: "{tenant}", expected: []string{"tenant"}},
-			{name: "two placeholders", url: "{region}.{tenant}.com", expected: []string{"region", "tenant"}},
-			{name: "three placeholders", url: "api.{env}.{region}.{tenant}.com", expected: []string{"env", "region", "tenant"}},
+			{
+				name:     "no placeholders",
+				url:      hosts.Localhost.Host().String(),
+				expected: []string{},
+			},
+			{
+				name:     "single placeholder",
+				url:      "{tenant}",
+				expected: []string{"tenant"},
+			},
+			{
+				name:     "two placeholders",
+				url:      "{region}.{tenant}.com",
+				expected: []string{"region", "tenant"},
+			},
+			{
+				name:     "three placeholders",
+				url:      "api.{env}.{region}.{tenant}.com",
+				expected: []string{"env", "region", "tenant"},
+			},
 		}
 		for _, testCase := range testCases {
 			t.Run(testCase.name, func(t *testing.T) {

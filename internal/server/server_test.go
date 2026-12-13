@@ -284,8 +284,14 @@ func TestServer(t *testing.T) {
 		instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
 
 		err := instance.Start(t.Context(), []server.Target{
-			{Address: hosts.Loopback.Port(ports[0]).String(), Handler: handler},
-			{Address: hosts.Loopback.Port(ports[1]).String(), Handler: handler},
+			{
+				Address: hosts.Loopback.Port(ports[0]).String(),
+				Handler: handler,
+			},
+			{
+				Address: hosts.Loopback.Port(ports[1]).String(),
+				Handler: handler,
+			},
 		})
 		require.Error(t, err)
 
@@ -297,7 +303,10 @@ func TestServer(t *testing.T) {
 		instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
 
 		require.NoError(t, instance.Start(t.Context(), []server.Target{
-			{Address: hosts.Loopback.Port(ports[0]).String(), Handler: handler},
+			{
+				Address: hosts.Loopback.Port(ports[0]).String(),
+				Handler: handler,
+			},
 		}))
 
 		defer func() {
@@ -307,7 +316,10 @@ func TestServer(t *testing.T) {
 		occupy(t, ports[1])
 
 		_, err := instance.Restart(t.Context(), []server.Target{
-			{Address: hosts.Loopback.Port(ports[1]).String(), Handler: handler},
+			{
+				Address: hosts.Loopback.Port(ports[1]).String(),
+				Handler: handler,
+			},
 		})
 		require.Error(t, err)
 

@@ -31,10 +31,19 @@ func TestRewriteMiddleware(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://rewrite.local"),
 			To:   backend.AsHost(),
-			Rewrites: config.RewriteOptions{
-				{From: "/old", To: "/new"},
-				{From: "/users/{id}", To: "/accounts/{id}"},
-				{From: "/files/{rest:.*}", To: "/v2/files/{rest}"},
+			Rewrites: config.Rewrites{
+				{
+					From: "/old",
+					To:   "/new",
+				},
+				{
+					From: "/users/{id}",
+					To:   "/accounts/{id}",
+				},
+				{
+					From: "/files/{rest:.*}",
+					To:   "/v2/files/{rest}",
+				},
 			},
 		}},
 	})

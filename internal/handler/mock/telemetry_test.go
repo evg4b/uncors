@@ -28,7 +28,11 @@ func eventNames(span sdktrace.ReadOnlySpan) []string {
 }
 
 func TestMockTelemetry(t *testing.T) {
-	response := &config.Response{Code: http.StatusAccepted, Raw: textContent, Delay: time.Second}
+	response := &config.Response{
+		Code:  http.StatusAccepted,
+		Raw:   textContent,
+		Delay: time.Second,
+	}
 
 	serve := func(t *testing.T, ctx context.Context, after <-chan time.Time) (sdktrace.ReadOnlySpan, []string) {
 		t.Helper()

@@ -60,7 +60,10 @@ func TestProxyMethods(t *testing.T) {
 		body, err := io.ReadAll(request.Body)
 		assert.NoError(t, err)
 
-		seen <- received{method: request.Method, body: string(body)}
+		seen <- received{
+			method: request.Method,
+			body:   string(body),
+		}
 
 		writer.WriteHeader(http.StatusAccepted)
 		_, err = io.WriteString(writer, request.Method+" done")
@@ -174,7 +177,10 @@ func TestProxyHTTPSUpstream(t *testing.T) {
 
 	backend := integration.NewBackend(t, nil)
 	env := integration.New(t, backend, &config.UncorsConfig{
-		Mappings: config.Mappings{{From: hosts.Parse("https://secure.local"), To: *to}},
+		Mappings: config.Mappings{{
+			From: hosts.Parse("https://secure.local"),
+			To:   *to,
+		}},
 	})
 
 	result := env.Do(t, integration.NewRequest(t, http.MethodGet, env.URL("secure.local", "/api")))
@@ -231,8 +237,14 @@ func TestProxySchemelessTarget(t *testing.T) {
 
 	env := integration.New(t, backend, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("http://plain.local"), To: to},
-			{From: hosts.Parse("https://secure.local"), To: to},
+			{
+				From: hosts.Parse("http://plain.local"),
+				To:   to,
+			},
+			{
+				From: hosts.Parse("https://secure.local"),
+				To:   to,
+			},
 		},
 	})
 

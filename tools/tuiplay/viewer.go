@@ -16,7 +16,10 @@ type viewer struct {
 }
 
 func newViewer(story stories.Story) *viewer {
-	return &viewer{story: story, model: story.New()}
+	return &viewer{
+		story: story,
+		model: story.New(),
+	}
 }
 
 func show(story stories.Story) error {
@@ -33,7 +36,10 @@ func (v *viewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := msg.(type) {
 	case tea.WindowSizeMsg:
 		v.width, v.height = typed.Width, typed.Height
-		msg = tea.WindowSizeMsg{Width: v.width, Height: v.storyHeight()}
+		msg = tea.WindowSizeMsg{
+			Width:  v.width,
+			Height: v.storyHeight(),
+		}
 	case tea.KeyPressMsg:
 		if typed.String() == "q" || typed.String() == "ctrl+c" {
 			return v, tea.Quit

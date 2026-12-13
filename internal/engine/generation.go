@@ -62,7 +62,7 @@ func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.Uncor
 		publisher:   e.publisher,
 		version:     e.version,
 		resources:   e.resources,
-		cacheConfig: &uncorsConfig.CacheConfig,
+		cacheConfig: &uncorsConfig.Config.Cache,
 		proxyURL:    uncorsConfig.Proxy,
 	}
 
@@ -122,7 +122,7 @@ func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middle
 	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))
 }
 
-func (g *Generation) StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware {
+func (g *Generation) StaticMiddleware(path string, dir config.Static) contracts.Middleware {
 	return static.NewMiddleware(
 		afero.NewBasePathFs(g.fs, dir.Dir),
 		static.WithIndex(dir.Index),
@@ -130,7 +130,7 @@ func (g *Generation) StaticMiddleware(path string, dir config.StaticDirectory) c
 	)
 }
 
-func (g *Generation) RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware {
+func (g *Generation) RewriteMiddleware(rewriting *config.Rewrite) contracts.Middleware {
 	return rewrite.NewMiddleware(rewriting)
 }
 

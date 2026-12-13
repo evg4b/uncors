@@ -193,7 +193,10 @@ func TestMiddleware_Wrap(t *testing.T) {
 		mdlw, harWriter, path := newHARMiddleware(t)
 
 		next := infra.HandlerFunc(func(rw contracts.ResponseWriter, _ *contracts.Request) error {
-			http.SetCookie(rw, &http.Cookie{Name: "session", Value: "abc"})
+			http.SetCookie(rw, &http.Cookie{
+				Name:  "session",
+				Value: "abc",
+			})
 			rw.Header().Set("WWW-Authenticate", `Bearer realm="api"`)
 			rw.WriteHeader(http.StatusOK)
 
@@ -201,7 +204,10 @@ func TestMiddleware_Wrap(t *testing.T) {
 		})
 
 		req := makeHARRequest(t, "http://example.com/")
-		req.AddCookie(&http.Cookie{Name: "token", Value: "secret"})
+		req.AddCookie(&http.Cookie{
+			Name:  "token",
+			Value: "secret",
+		})
 		req.Header.Set("Authorization", "Bearer eyJhbGciOiJSUzI1NiJ9")
 
 		rec := httptest.NewRecorder()
@@ -264,14 +270,20 @@ func TestMiddleware_Wrap(t *testing.T) {
 		mdlw, harWriter, path := newHARMiddleware(t, har.WithCaptureSecureHeaders(true))
 
 		next := infra.HandlerFunc(func(rw contracts.ResponseWriter, _ *contracts.Request) error {
-			http.SetCookie(rw, &http.Cookie{Name: "session", Value: "abc"})
+			http.SetCookie(rw, &http.Cookie{
+				Name:  "session",
+				Value: "abc",
+			})
 			rw.WriteHeader(http.StatusOK)
 
 			return nil
 		})
 
 		req := makeHARRequest(t, "http://example.com/")
-		req.AddCookie(&http.Cookie{Name: "token", Value: "secret"})
+		req.AddCookie(&http.Cookie{
+			Name:  "token",
+			Value: "secret",
+		})
 		req.Header.Set("Authorization", "Bearer token123")
 
 		rec := httptest.NewRecorder()
@@ -384,7 +396,10 @@ func TestMiddleware_PostData(t *testing.T) {
 
 		request := archive.Log.Entries[0].Request
 		assert.Equal(t, int64(len(body)), request.BodySize)
-		assert.Equal(t, &harlib.PostData{MimeType: "application/json", Text: body}, request.PostData)
+		assert.Equal(t, &harlib.PostData{
+			MimeType: "application/json",
+			Text:     body,
+		}, request.PostData)
 	})
 
 	t.Run("records only the size of a binary body", func(t *testing.T) {
@@ -459,9 +474,21 @@ func TestMiddleware_ResponseHTTPVersion(t *testing.T) {
 		major int
 		minor int
 	}{
-		{name: "HTTP/1.0", major: 1, minor: 0},
-		{name: "HTTP/1.1", major: 1, minor: 1},
-		{name: "HTTP/2.0", major: 2, minor: 0},
+		{
+			name:  "HTTP/1.0",
+			major: 1,
+			minor: 0,
+		},
+		{
+			name:  "HTTP/1.1",
+			major: 1,
+			minor: 1,
+		},
+		{
+			name:  "HTTP/2.0",
+			major: 2,
+			minor: 0,
+		},
 	} {
 		t.Run(proto.name, func(t *testing.T) {
 			mdlw, harWriter, path := newHARMiddleware(t)

@@ -18,8 +18,7 @@ func newIsolatedWatcher(t *testing.T) (*Watcher, chan fsnotify.Event, chan error
 	fsW, err := fsnotify.NewWatcher()
 	require.NoError(t, err)
 
-	// Replace the channels the Watcher struct exposes. The kqueue backend holds
-	// its own references to the original channels and will never touch these.
+	// The kqueue backend keeps its own references to the original channels.
 	eventsCh := make(chan fsnotify.Event)
 	errsCh := make(chan error)
 	fsW.Events = eventsCh

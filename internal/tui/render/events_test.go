@@ -25,7 +25,10 @@ func renderEvent(event events.Event) string {
 }
 
 func TestEventRenderer(t *testing.T) {
-	mappings := config.Mappings{{From: hosts.Localhost.HTTPPort(3000), To: hosts.Github.HTTPS()}}
+	mappings := config.Mappings{{
+		From: hosts.Localhost.HTTPPort(3000),
+		To:   hosts.Github.HTTPS(),
+	}}
 
 	tests := []struct {
 		name     string
@@ -53,23 +56,35 @@ func TestEventRenderer(t *testing.T) {
 			contains: []string{"Failed to reload configuration, keeping the previous one: mappings must not be empty"},
 		},
 		{
-			name:     "new version",
-			event:    events.NewVersionAvailable{Current: "0.6.0", Latest: "0.7.0"},
+			name: "new version",
+			event: events.NewVersionAvailable{
+				Current: "0.6.0",
+				Latest:  "0.7.0",
+			},
 			contains: []string{"NEW VERSION IS AVAILABLE!", "0.6.0 is not the latest version, you should upgrade to 0.7.0"},
 		},
 		{
-			name:     "info notice",
-			event:    events.Notice{Level: events.NoticeInfo, Text: "informing"},
+			name: "info notice",
+			event: events.Notice{
+				Level: events.NoticeInfo,
+				Text:  "informing",
+			},
 			contains: []string{"INFO", "informing"},
 		},
 		{
-			name:     "warning notice",
-			event:    events.Notice{Level: events.NoticeWarning, Text: "warning"},
+			name: "warning notice",
+			event: events.Notice{
+				Level: events.NoticeWarning,
+				Text:  "warning",
+			},
 			contains: []string{"WARN", "warning"},
 		},
 		{
-			name:     "error notice",
-			event:    events.Notice{Level: events.NoticeError, Text: "failing"},
+			name: "error notice",
+			event: events.Notice{
+				Level: events.NoticeError,
+				Text:  "failing",
+			},
 			contains: []string{"ERROR", "failing"},
 		},
 		{

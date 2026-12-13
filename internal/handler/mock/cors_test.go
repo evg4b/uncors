@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHandlerCors(t *testing.T) {
+func TestHandlerCORS(t *testing.T) {
 	origin := hosts.Localhost.HTTPPort(3000).String()
 	fileSystem := testutils.FsFromMap(t, map[string]string{
 		textFile: textContent,

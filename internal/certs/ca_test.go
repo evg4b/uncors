@@ -246,11 +246,29 @@ func TestCheckExpiration(t *testing.T) {
 		validFor time.Duration
 		expected error
 	}{
-		{name: "expired", validFor: -24 * time.Hour, expected: certs.ErrCACertExpired},
-		{name: "expires in hours", validFor: 12 * time.Hour, expected: certs.ErrCACertExpiringSoon},
-		{name: "expires in 5 days", validFor: 5 * 24 * time.Hour, expected: certs.ErrCACertExpiringSoon},
-		{name: "valid for 10 days", validFor: 10 * 24 * time.Hour},
-		{name: "valid for a year", validFor: 365 * 24 * time.Hour},
+		{
+			name:     "expired",
+			validFor: -24 * time.Hour,
+			expected: certs.ErrCACertExpired,
+		},
+		{
+			name:     "expires in hours",
+			validFor: 12 * time.Hour,
+			expected: certs.ErrCACertExpiringSoon,
+		},
+		{
+			name:     "expires in 5 days",
+			validFor: 5 * 24 * time.Hour,
+			expected: certs.ErrCACertExpiringSoon,
+		},
+		{
+			name:     "valid for 10 days",
+			validFor: 10 * 24 * time.Hour,
+		},
+		{
+			name:     "valid for a year",
+			validFor: 365 * 24 * time.Hour,
+		},
 	}
 
 	for _, testCase := range tests {

@@ -416,8 +416,9 @@ proxy: http://username:password@proxy.example.com:8080
 Slow upstream responses can be cached:
 
 ```yaml
-cache-config:
-  expiration-time: 10m
+config:
+  cache:
+    expiration-time: 10m
 
 mappings:
   - from: http://api.local:3000
@@ -431,13 +432,14 @@ To compare, time the upstream server directly with
 upstream server does not start its response within 5 minutes; the body itself
 has no time limit.
 
-If memory use is high, lower `cache-config.max-size` (100 MiB by default) or
+If memory use is high, lower `config.cache.max-size` (100 MiB by default) or
 `expiration-time`, or narrow the `cache` globs:
 
 ```yaml
-cache-config:
-  expiration-time: 5m
-  max-size: 52428800 # 50 MiB
+config:
+  cache:
+    expiration-time: 5m
+    max-size: 52428800 # 50 MiB
 ```
 
 ## Getting more help

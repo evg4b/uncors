@@ -32,7 +32,7 @@ func TestProxyHandlerLogs(t *testing.T) {
 		)
 
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/api", nil)
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request))
 
 		records := recorded.Records()

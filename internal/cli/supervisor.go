@@ -110,7 +110,10 @@ func (s *supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, 
 	reloadCtx, cancelReload := context.WithCancel(ctx)
 	defer cancelReload()
 
-	reloads := &reloader{reload: s.reload, done: make(chan struct{}, 1)}
+	reloads := &reloader{
+		reload: s.reload,
+		done:   make(chan struct{}, 1),
+	}
 
 	for {
 		select {
@@ -236,12 +239,18 @@ func (s *supervisor) watchConfig(ctx context.Context) {
 		}
 	}, func(err error) {
 		telemetry.Error(ctx, "config watcher error", telemetry.Err(err))
-		s.bus.Publish(events.Notice{Level: events.NoticeError, Text: "Config watcher error: " + err.Error()})
+		s.bus.Publish(events.Notice{
+			Level: events.NoticeError,
+			Text:  "Config watcher error: " + err.Error(),
+		})
 	})
 	if err != nil {
 		telemetry.Error(ctx, "failed to watch config file",
 			slog.String("path", s.cfgPath), telemetry.Err(err))
-		s.bus.Publish(events.Notice{Level: events.NoticeError, Text: "Failed to watch config file: " + err.Error()})
+		s.bus.Publish(events.Notice{
+			Level: events.NoticeError,
+			Text:  "Failed to watch config file: " + err.Error(),
+		})
 
 		return
 	}
@@ -276,6 +285,9 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	latest, available := checker.CheckNewVersion(ctx)
 	if available {
-		s.bus.Publish(events.NewVersionAvailable{Current: checker.Current(), Latest: latest})
+		s.bus.Publish(events.NewVersionAvailable{
+			Current: checker.Current(),
+			Latest:  latest,
+		})
 	}
 }

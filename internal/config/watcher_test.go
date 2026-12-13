@@ -149,10 +149,7 @@ func TestNewConfigWatcher(t *testing.T) {
 
 		defer testutils.Close(t, watcher)
 
-		// Simulate the atomic-save pattern used by vim/IntelliJ/VS Code: write a
-		// sibling temp file, then rename it over the target. This replaces the
-		// target's inode, which a file-level watch would miss. Repeat to confirm
-		// the watch keeps firing across multiple saves.
+		// Editors save by renaming a temp file over the target, which replaces its inode.
 		atomicSave := func(content string) {
 			tmp := filepath.Join(tmpDir, "config.yaml.tmp")
 			require.NoError(t, os.WriteFile(tmp, []byte(content), 0o600))

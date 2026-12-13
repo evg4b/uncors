@@ -44,7 +44,10 @@ func start(t *testing.T, backend *integration.Backend, cfg *config.UncorsConfig)
 	transport = transport.Clone()
 	transport.DisableKeepAlives = true
 
-	return &proxy{Env: env, client: &http.Client{Transport: transport}}
+	return &proxy{
+		Env:    env,
+		client: &http.Client{Transport: transport},
+	}
 }
 
 func (p *proxy) get(t *testing.T, url string) (int, string, error) {
@@ -195,7 +198,11 @@ func TestReloadCompletesInFlightRequests(t *testing.T) {
 
 			go func() {
 				code, body, err := instance.get(t, url("http", ports[0], "/slow"))
-				slow <- result{code: code, body: body, err: err}
+				slow <- result{
+					code: code,
+					body: body,
+					err:  err,
+				}
 			}()
 
 			<-entered
@@ -377,7 +384,7 @@ func TestReloadKeepsTheCache(t *testing.T) {
 	assert.True(t, servedFromCache(), "a reload with the same cache settings keeps the cached response")
 
 	changed := configuration(cached)
-	changed.CacheConfig = config.CacheConfig{ExpirationTime: time.Hour}
+	changed.Config.Cache = config.CacheConfig{ExpirationTime: time.Hour}
 	instance.Restart(t, changed)
 	assert.False(t, servedFromCache(), "new cache settings start an empty cache")
 }

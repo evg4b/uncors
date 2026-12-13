@@ -10,7 +10,10 @@ type EventRenderer struct {
 }
 
 func NewEventRenderer(output *CliOutput, version string) *EventRenderer {
-	return &EventRenderer{output: output, version: version}
+	return &EventRenderer{
+		output:  output,
+		version: version,
+	}
 }
 
 func (r *EventRenderer) Render(event events.Event) {
