@@ -188,23 +188,27 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 	}
 }
 
-func TestMappingReplacers(t *testing.T) {
-	t.Run("builds replacers in mapping order", func(t *testing.T) {
-		replacers, err := engine.MappingReplacers(config.Mappings{
-			{From: hosts.Parse("http://one.local"), To: hosts.Parse("https://one.com")},
-			{From: hosts.Parse("http://two.local"), To: hosts.Parse("https://two.com")},
+func TestGenerationReplacers(t *testing.T) {
+	generation := lo.Must(engine.New(afero.NewMemMapFs()).BuildGeneration(&config.UncorsConfig{}))
+
+	t.Cleanup(func() { require.NoError(t, generation.Close()) })
+
+	t.Run("builds replacers of the mapping", func(t *testing.T) {
+		replacers, err := generation.Replacers(config.Mapping{
+			From: hosts.Parse("http://two.local"),
+			To:   hosts.Parse("https://two.com"),
 		})
 		require.NoError(t, err)
-		require.Len(t, replacers, 2)
 
-		actual, err := replacers[1].Target.Replace("http://two.local/a")
+		actual, err := replacers.Target.Replace("http://two.local/a")
 		require.NoError(t, err)
 		assert.Equal(t, "https://two.com/a", actual)
 	})
 
 	t.Run("rejects an invalid mapping", func(t *testing.T) {
-		_, err := engine.MappingReplacers(config.Mappings{
-			{From: hosts.Localhost.Host(), To: urlt.Host{Hostname: string(rune(0x7f))}},
+		_, err := generation.Replacers(config.Mapping{
+			From: hosts.Localhost.Host(),
+			To:   urlt.Host{Hostname: string(rune(0x7f))},
 		})
 		require.Error(t, err)
 	})

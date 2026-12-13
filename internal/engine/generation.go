@@ -91,6 +91,15 @@ func (g *Generation) Discard() error {
 	return g.release(true)
 }
 
+func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, error) {
+	replacers, err := urlreplacer.NewReplacers(mapping.From.String(), mapping.To.String())
+	if err != nil {
+		return nil, fmt.Errorf("failed to configure url mappings: %w", err)
+	}
+
+	return replacers, nil
+}
+
 func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
 	return cache.NewMiddleware(
 		cache.WithMethods(g.cacheConfig.Methods),
@@ -214,20 +223,14 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 	targets := make([]server.Target, 0, len(groupedMappings))
 
 	for _, group := range groupedMappings {
-		replacers, err := MappingReplacers(group.Mappings)
+		handler, err := router.NewRouter(group.Mappings, g)
 		if err != nil {
 			return nil, err
 		}
 
 		targets = append(targets, server.Target{
-			Address: net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
-			Handler: router.NewRouter(
-				group.Mappings,
-				router.WithFactory(g),
-				router.WithDefaultHandler(g.ProxyHandler()),
-				router.WithReplacers(replacers),
-				router.WithCacheMiddlewareFactory(g.CacheMiddleware),
-			),
+			Address:   net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
+			Handler:   handler,
 			EnableTLS: group.Scheme == "https",
 		})
 	}
@@ -274,20 +277,4 @@ func (g *Generation) release(discard bool) error {
 	g.client = nil
 
 	return errors.Join(errs...)
-}
-
-// MappingReplacers builds the URL replacers of each mapping, in order.
-func MappingReplacers(mappings config.Mappings) ([]*urlreplacer.Replacers, error) {
-	result := make([]*urlreplacer.Replacers, 0, len(mappings))
-
-	for _, mapping := range mappings {
-		replacers, err := urlreplacer.NewReplacers(mapping.From.String(), mapping.To.String())
-		if err != nil {
-			return nil, fmt.Errorf("failed to configure url mappings: %w", err)
-		}
-
-		result = append(result, replacers)
-	}
-
-	return result, nil
 }

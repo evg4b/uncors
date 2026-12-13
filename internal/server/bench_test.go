@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/proxy"
@@ -42,6 +43,16 @@ func (discardLogs) Export(context.Context, []sdklog.Record) error { return nil }
 func (discardLogs) Shutdown(context.Context) error                { return nil }
 func (discardLogs) ForceFlush(context.Context) error              { return nil }
 
+type stubProxyFactory struct {
+	*engine.Generation
+}
+
+func (stubProxyFactory) ProxyHandler() contracts.Handler {
+	return proxy.NewHandler(
+		proxy.WithHTTPClient(&http.Client{Transport: telemetry.WrapTransport(stubTransport{})}),
+	)
+}
+
 func benchmarkRequest(b *testing.B) {
 	b.Helper()
 
@@ -57,13 +68,7 @@ func benchmarkMapping(b *testing.B, mapping config.Mapping) {
 
 	b.Cleanup(func() { _ = generation.Close() })
 
-	handler := router.NewRouter(mappings,
-		router.WithFactory(generation),
-		router.WithDefaultHandler(proxy.NewHandler(
-			proxy.WithHTTPClient(&http.Client{Transport: telemetry.WrapTransport(stubTransport{})}),
-		)),
-		router.WithReplacers(lo.Must(engine.MappingReplacers(mappings))),
-	)
+	handler := lo.Must(router.NewRouter(mappings, &stubProxyFactory{Generation: generation}))
 	instance := server.New(nil, events.NoopPublisher{})
 
 	b.ReportAllocs()

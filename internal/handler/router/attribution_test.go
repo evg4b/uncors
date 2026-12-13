@@ -10,7 +10,6 @@ import (
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/cache"
-	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
@@ -50,7 +49,7 @@ func attributionRouter(t *testing.T) (http.Handler, *cache.RistrettoCache) {
 	t.Cleanup(func() { testutils.Close(t, store) })
 
 	return newRouter(t, fs, mappings, upstream(t, http.StatusOK, "upstream"),
-		router.WithCacheMiddlewareFactory(func(globs config.CacheGlobs) contracts.Middleware {
+		withCache(func(globs config.CacheGlobs) contracts.Middleware {
 			return cache.NewMiddleware(
 				cache.WithGlobs(globs),
 				cache.WithMethods([]string{http.MethodGet}),

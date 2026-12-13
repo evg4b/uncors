@@ -12,7 +12,6 @@ import (
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/cache"
-	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/tracking"
@@ -65,7 +64,7 @@ func originsRouter(t *testing.T) http.Handler {
 	t.Cleanup(func() { testutils.Close(t, store) })
 
 	return newRouter(t, testutils.FsFromMap(t, nil), config.Mappings{mapping("http://localhost"), forwarded}, client,
-		router.WithCacheMiddlewareFactory(func(globs config.CacheGlobs) contracts.Middleware {
+		withCache(func(globs config.CacheGlobs) contracts.Middleware {
 			return cache.NewMiddleware(
 				cache.WithGlobs(globs),
 				cache.WithMethods([]string{http.MethodGet}),

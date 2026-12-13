@@ -61,7 +61,30 @@ func newGeneration(t *testing.T, fs afero.Fs) *engine.Generation {
 	return generation
 }
 
-func cacheFactory() router.CacheMiddlewareFactory {
+type testFactory struct {
+	*engine.Generation
+
+	proxy contracts.Handler
+	cache func(globs config.CacheGlobs) contracts.Middleware
+}
+
+func (f *testFactory) ProxyHandler() contracts.Handler {
+	return f.proxy
+}
+
+func (f *testFactory) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
+	return f.cache(globs)
+}
+
+type routerOption = func(*testFactory)
+
+func withCache(middleware func(globs config.CacheGlobs) contracts.Middleware) routerOption {
+	return func(factory *testFactory) {
+		factory.cache = middleware
+	}
+}
+
+func cacheFactory() func(globs config.CacheGlobs) contracts.Middleware {
 	return func(globs config.CacheGlobs) contracts.Middleware {
 		return cache.NewMiddleware(
 			cache.WithGlobs(globs),
@@ -114,18 +137,21 @@ func newRouter(
 	fs afero.Fs,
 	mappings config.Mappings,
 	httpClient contracts.HTTPClient,
-	options ...router.Option,
+	options ...routerOption,
 ) http.Handler {
 	t.Helper()
 
-	options = append([]router.Option{
-		router.WithDefaultHandler(proxyFactory(t, httpClient)),
-		router.WithReplacers(lo.Must(engine.MappingReplacers(mappings))),
-		router.WithCacheMiddlewareFactory(cacheFactory()),
-		router.WithFactory(newGeneration(t, fs)),
-	}, options...)
+	factory := &testFactory{
+		Generation: newGeneration(t, fs),
+		proxy:      proxyFactory(t, httpClient),
+		cache:      cacheFactory(),
+	}
 
-	return router.NewRouter(mappings, options...)
+	for _, option := range options {
+		option(factory)
+	}
+
+	return lo.Must(router.NewRouter(mappings, factory))
 }
 
 func upstream(t *testing.T, code int, body string) contracts.HTTPClient {
@@ -291,7 +317,7 @@ func TestRouterCacheGlobs(t *testing.T) {
 		To:    hosts.Parse("{host}"),
 		Cache: config.CacheGlobs{"*.json"},
 		Mocks: config.Mocks{mockResponse("/data.json", http.StatusOK, `{"cached": true}`)},
-	}}, nil, router.WithCacheMiddlewareFactory(func(globs config.CacheGlobs) contracts.Middleware {
+	}}, nil, withCache(func(globs config.CacheGlobs) contracts.Middleware {
 		callCount++
 
 		return cacheFactory()(globs)
@@ -688,10 +714,4 @@ func TestRouterStaticAtRoot(t *testing.T) {
 			assert.Equal(t, testCase.body, testutils.ReadBody(t, recorder))
 		})
 	}
-}
-
-func TestNewRouterRequiresReplacersForEveryMapping(t *testing.T) {
-	assert.PanicsWithValue(t, "Router: got URL replacers for 0 of 1 mappings", func() {
-		router.NewRouter(config.Mappings{{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()}})
-	})
 }
