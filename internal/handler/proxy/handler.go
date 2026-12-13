@@ -14,7 +14,6 @@ import (
 	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/handler/rewrite"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
@@ -245,16 +244,10 @@ func recordTarget(source, target *http.Request, targetURL string) {
 	ctx := source.Context()
 
 	if span := trace.SpanFromContext(ctx); span.IsRecording() {
-		attrs := []attribute.KeyValue{
+		span.SetAttributes(
 			attribute.String("uncors.proxy.target", targetURL),
 			attribute.String("uncors.proxy.target_host", target.URL.Host),
-		}
-
-		if rewriteHost := rewrite.GetRewriteHost(source); rewriteHost != "" {
-			attrs = append(attrs, attribute.String("uncors.proxy.rewrite_host", rewriteHost))
-		}
-
-		span.SetAttributes(attrs...)
+		)
 	}
 
 	telemetry.Debug(ctx, "forwarding request upstream",

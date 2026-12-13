@@ -39,7 +39,9 @@ func TestMiddlewareWrap(t *testing.T) {
 			nextCalled = true
 
 			assert.Equal(t, expectedURL, request.URL.Path)
-			assert.Equal(t, expectedHost.String(), request.Context().Value(rewrite.RewriteHostKey))
+			replacers, err := urlreplacer.FromContext(request.Context())
+			require.NoError(t, err)
+			assert.Equal(t, expectedHost.String(), replacers.Upstream)
 
 			return nil
 		})
@@ -95,7 +97,8 @@ func TestMiddlewareWrap(t *testing.T) {
 			nextCalled = true
 
 			assert.Equal(t, expectedURL, request.URL.Path)
-			assert.Nil(t, request.Context().Value(rewrite.RewriteHostKey))
+			_, err := urlreplacer.FromContext(request.Context())
+			require.ErrorIs(t, err, urlreplacer.ErrNoReplacers)
 
 			return nil
 		})

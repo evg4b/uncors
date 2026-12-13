@@ -1,7 +1,6 @@
 package rewrite
 
 import (
-	"context"
 	"log/slog"
 	"maps"
 	"net/url"
@@ -111,16 +110,12 @@ func (m *Middleware) rewriteRequest(request *contracts.Request) (*contracts.Requ
 		return request, nil
 	}
 
-	rewriteHost := m.rewrite.Host.String()
-
-	replacers, err := m.replacersFor(request.URL.Scheme+"://"+request.URL.Host, rewriteHost)
+	replacers, err := m.replacersFor(request.URL.Scheme+"://"+request.URL.Host, m.rewrite.Host.String())
 	if err != nil {
 		return nil, err
 	}
 
-	ctx := context.WithValue(request.Context(), RewriteHostKey, rewriteHost)
-
-	return request.WithContext(urlreplacer.WithReplacers(ctx, replacers)), nil
+	return request.WithContext(urlreplacer.WithReplacers(request.Context(), replacers)), nil
 }
 
 // replacersFor caches the replacers per request origin: building them

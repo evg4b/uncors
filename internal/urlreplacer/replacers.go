@@ -10,8 +10,9 @@ var ErrNoReplacers = errors.New("no url replacers for the request")
 // Replacers convert URLs between the two sides of a mapping: Target from the
 // local side to the upstream, Source back from the upstream.
 type Replacers struct {
-	Target *Replacer
-	Source *Replacer
+	Target   *Replacer
+	Source   *Replacer
+	Upstream string
 }
 
 func NewReplacers(local, upstream string) (*Replacers, error) {
@@ -25,7 +26,7 @@ func NewReplacers(local, upstream string) (*Replacers, error) {
 		return nil, err
 	}
 
-	return &Replacers{Target: targetReplacer, Source: sourceReplacer}, nil
+	return &Replacers{Target: targetReplacer, Source: sourceReplacer, Upstream: upstream}, nil
 }
 
 type contextKey struct{}
