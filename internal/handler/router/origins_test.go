@@ -50,8 +50,8 @@ func originsRouter(t *testing.T) http.Handler {
 			AllowedOrigins: config.AllowedOrigins{"http://localhost:*"},
 			Mocks:          config.Mocks{mockResponse("/mock", http.StatusCreated, "mock")},
 			Scripts: config.Scripts{
-				{Matcher: config.RequestMatcher{Path: "/script"}, Script: `response:WriteHeader(202)`},
-				{Matcher: config.RequestMatcher{Path: "/fail"}, Script: `error("boom")`},
+				{Matcher: config.RequestMatcher{Path: "/script"}, Script: config.InlineScript(`response:WriteHeader(202)`)},
+				{Matcher: config.RequestMatcher{Path: "/fail"}, Script: config.InlineScript(`error("boom")`)},
 			},
 			Cache: config.CacheGlobs{"/cached/**"},
 		}

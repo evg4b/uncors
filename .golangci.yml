@@ -22,6 +22,9 @@ linters:
     - wrapcheck
     - wsl
   settings:
+    recvcheck:
+      exclusions:
+        - "*.MarshalYAML"
     depguard:
       rules:
         main:

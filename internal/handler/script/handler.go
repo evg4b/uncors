@@ -83,24 +83,26 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 }
 
 func (h *Handler) source() slog.Attr {
-	if h.script.Script != "" {
-		return slog.String("script", "inline")
+	if file, ok := h.script.Script.(config.ScriptFile); ok {
+		return slog.String("script", string(file))
 	}
 
-	return slog.String("script", h.script.File)
+	return slog.String("script", "inline")
 }
 
 func (h *Handler) attributes() []attribute.KeyValue {
-	if h.script.Script != "" {
+	if file, ok := h.script.Script.(config.ScriptFile); ok {
 		return []attribute.KeyValue{
-			attribute.String("uncors.script.source", "inline"),
-			attribute.Int("uncors.script.bytes", len(h.script.Script)),
+			attribute.String("uncors.script.source", "file"),
+			attribute.String("uncors.script.file", string(file)),
 		}
 	}
 
+	inline, _ := h.script.Script.(config.InlineScript)
+
 	return []attribute.KeyValue{
-		attribute.String("uncors.script.source", "file"),
-		attribute.String("uncors.script.file", h.script.File),
+		attribute.String("uncors.script.source", "inline"),
+		attribute.Int("uncors.script.bytes", len(inline)),
 	}
 }
 
@@ -197,26 +199,20 @@ func (h *Handler) compile(ctx context.Context, luaState *lua.LState) (*lua.LFunc
 	_, span := telemetry.Start(ctx, "script.lua.compile")
 	defer span.End()
 
-	source := h.script.Script
+	if file, ok := h.script.Script.(config.ScriptFile); ok && span.IsRecording() {
+		span.SetAttributes(attribute.String("uncors.script.file", string(file)))
+	}
 
-	if source == "" {
-		if span.IsRecording() {
-			span.SetAttributes(attribute.String("uncors.script.file", h.script.File))
-		}
+	source, err := h.script.Script.Load(h.fs)
+	if err != nil {
+		err = fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
+		telemetry.Fail(span, err)
 
-		content, err := afero.ReadFile(h.fs, h.script.File)
-		if err != nil {
-			err = fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
-			telemetry.Fail(span, err)
+		return nil, err
+	}
 
-			return nil, err
-		}
-
-		source = string(content)
-
-		if span.IsRecording() {
-			span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
-		}
+	if span.IsRecording() {
+		span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
 	}
 
 	function, err := luaState.LoadString(source)

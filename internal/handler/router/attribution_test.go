@@ -38,7 +38,7 @@ func attributionRouter(t *testing.T) (http.Handler, *cache.RistrettoCache) {
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  `response:WriteHeader(200)`,
+				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
 			Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
 			Cache:    config.CacheGlobs{"/cached/**"},

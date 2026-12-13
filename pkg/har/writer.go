@@ -403,10 +403,10 @@ func archiveFrame(creator Creator) ([]byte, []byte) {
 		panic(err)
 	}
 
-	index := bytes.LastIndex(data, []byte("[]"))
-	if index < 0 {
+	before, after, ok := bytes.CutLast(data, []byte("[]"))
+	if !ok {
 		panic("har: cannot find the entries list in the archive frame")
 	}
 
-	return data[:index], append(data[index+len("[]"):], '\n')
+	return before, append(after, '\n')
 }

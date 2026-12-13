@@ -119,7 +119,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  `response:WriteHeader(200)`,
+				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
 			Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
 		}},
@@ -135,7 +135,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.MockHandler(&config.Response{Code: 200, Raw: "mock"}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.ScriptHandler(&config.Script{Script: `response:WriteHeader(200)`}))
+		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
 
 	ended := spans.Ended()
 	require.Len(t, ended, 1)

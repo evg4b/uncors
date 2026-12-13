@@ -278,7 +278,7 @@ func TestRouterScripts(t *testing.T) {
 		To:   hosts.Parse("{host}"),
 		Scripts: config.Scripts{{
 			Matcher: config.RequestMatcher{Path: "/api/script"},
-			Script:  "response:WriteHeader(200)\nresponse:WriteString(\"from-script\")",
+			Script:  config.InlineScript("response:WriteHeader(200)\nresponse:WriteString(\"from-script\")"),
 		}},
 	}}, nil)
 

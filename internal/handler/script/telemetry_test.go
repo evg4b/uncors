@@ -19,7 +19,7 @@ func TestScriptHandlerLogs(t *testing.T) {
 
 		recorded := testutils.Telemetry(t)
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-		_, err := serveScript(t, &config.Script{Script: source}, afero.NewMemMapFs(), request)
+		_, err := serveScript(t, &config.Script{Script: config.InlineScript(source)}, afero.NewMemMapFs(), request)
 
 		return recorded.Records(), err
 	}

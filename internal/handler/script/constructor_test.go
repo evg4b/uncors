@@ -20,6 +20,6 @@ func TestNewHandler_RequiresFileSystem(t *testing.T) {
 	assert.PanicsWithValue(
 		t,
 		"ScriptHandler: File system is not configured",
-		func() { script.NewHandler(script.WithScript(&config.Script{File: "/script.lua"})) },
+		func() { script.NewHandler(script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")})) },
 	)
 }

@@ -46,6 +46,25 @@ max-body-size: 52428800
 		assert.Error(t, yaml.Unmarshal([]byte(input), &actual))
 	})
 
+	t.Run("picks the source", func(t *testing.T) {
+		var inline, file config.Script
+
+		require.NoError(t, yaml.Unmarshal([]byte(`script: return 1`), &inline))
+		require.NoError(t, yaml.Unmarshal([]byte(`file: /a.lua`), &file))
+		assert.Equal(t, config.InlineScript("return 1"), inline.Script)
+		assert.Equal(t, config.ScriptFile("/a.lua"), file.Script)
+	})
+
+	t.Run("rejects both script and file", func(t *testing.T) {
+		const input = "script: return 1\nfile: /a.lua"
+
+		var actual config.Script
+
+		err := yaml.Unmarshal([]byte(input), &actual)
+		require.Error(t, err)
+		assert.Contains(t, err.Error(), "only one of 'script' or 'file' can be provided")
+	})
+
 	t.Run("returns error for invalid timeout", func(t *testing.T) {
 		const input = `timeout: not-a-duration`
 
@@ -68,7 +87,7 @@ func TestScript_String(t *testing.T) {
 					Path:   "/api/test",
 					Method: "POST",
 				},
-				Script: "response:WriteString('hello')",
+				Script: config.InlineScript("response:WriteString('hello')"),
 			},
 			expected: "[POST script:inline] /api/test",
 		},
@@ -79,7 +98,7 @@ func TestScript_String(t *testing.T) {
 					Path:   "/api/handler",
 					Method: "GET",
 				},
-				File: "/scripts/handler.lua",
+				Script: config.ScriptFile("/scripts/handler.lua"),
 			},
 			expected: "[GET script:file: /scripts/handler.lua] /api/handler",
 		},
@@ -89,7 +108,7 @@ func TestScript_String(t *testing.T) {
 				Matcher: config.RequestMatcher{
 					Path: "/api/wildcard",
 				},
-				Script: "response:WriteString('any method')",
+				Script: config.InlineScript("response:WriteString('any method')"),
 			},
 			expected: "[* script:inline] /api/wildcard",
 		},
@@ -99,7 +118,7 @@ func TestScript_String(t *testing.T) {
 				Matcher: config.RequestMatcher{
 					Path: "/api/any",
 				},
-				File: "/scripts/any.lua",
+				Script: config.ScriptFile("/scripts/any.lua"),
 			},
 			expected: "[* script:file: /scripts/any.lua] /api/any",
 		},
@@ -128,7 +147,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("valid inline script", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "GET"},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
@@ -138,7 +157,7 @@ func TestScriptValidator(t *testing.T) {
 
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "POST"},
-			File:    testScriptFilePath,
+			Script:  config.ScriptFile(testScriptFilePath),
 		}).Validate("script", fs)
 		assert.NoError(t, err)
 	})
@@ -146,7 +165,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("empty method is allowed", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
@@ -158,7 +177,7 @@ func TestScriptValidator(t *testing.T) {
 				Queries: map[string]string{"filter": "active"},
 				Headers: map[string]string{headers.Authorization: "Bearer token"},
 			},
-			Script: testScriptContent,
+			Script: config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
@@ -166,7 +185,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("empty path", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: ""},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), scriptPathField)
@@ -175,7 +194,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("invalid path", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: "invalid-path"},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), scriptPathField)
@@ -184,7 +203,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("invalid method", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "INVALID"},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "script.method")
@@ -200,24 +219,10 @@ func TestScriptValidator(t *testing.T) {
 		assert.Contains(t, err.Error(), "either 'script' or 'file' must be provided")
 	})
 
-	t.Run("both script and file provided", func(t *testing.T) {
-		fs := testutils.FsFromMap(t, map[string]string{testScriptFilePath: testScriptContent})
-
-		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: "/api/test"},
-			Script:  testScriptContent,
-			File:    "/scripts/test.lua",
-		}).Validate("script", fs)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), scriptScriptField)
-		assert.Contains(t, err.Error(), scriptFileField)
-		assert.Contains(t, err.Error(), "only one of 'script' or 'file' can be provided")
-	})
-
 	t.Run("file does not exist", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: "/api/test"},
-			File:    "/scripts/nonexistent.lua",
+			Script:  config.ScriptFile("/scripts/nonexistent.lua"),
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), scriptFileField)
@@ -226,7 +231,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("valid timeout", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 			Timeout: 2 * time.Minute,
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
@@ -235,7 +240,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("negative timeout", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher: config.RequestMatcher{Path: testAPIPath},
-			Script:  testScriptContent,
+			Script:  config.InlineScript(testScriptContent),
 			Timeout: -time.Second,
 		}).Validate("script", noFS)
 		require.Error(t, err)
@@ -245,7 +250,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("valid max-body-size", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher:     config.RequestMatcher{Path: testAPIPath},
-			Script:      testScriptContent,
+			Script:      config.InlineScript(testScriptContent),
 			MaxBodySize: 1024,
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
@@ -254,7 +259,7 @@ func TestScriptValidator(t *testing.T) {
 	t.Run("negative max-body-size", func(t *testing.T) {
 		err := (&config.Script{
 			Matcher:     config.RequestMatcher{Path: testAPIPath},
-			Script:      testScriptContent,
+			Script:      config.InlineScript(testScriptContent),
 			MaxBodySize: -1,
 		}).Validate("script", noFS)
 		require.Error(t, err)

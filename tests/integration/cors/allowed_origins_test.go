@@ -49,7 +49,7 @@ func TestAllowedOrigins(t *testing.T) {
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  `response:WriteHeader(202)`,
+				Script:  config.InlineScript(`response:WriteHeader(202)`),
 			}},
 		}},
 	})
