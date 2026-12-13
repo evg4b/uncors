@@ -193,11 +193,11 @@ when its `har.file` path is unchanged.
 
 ## Global options
 
-| Option         | Type   | Description                                                                                            |
-| -------------- | ------ | ------------------------------------------------------------------------------------------------------ |
-| `mappings`     | array  | Host mappings. At least one is required, from the file or from flags.                                  |
-| `proxy`        | string | HTTP/HTTPS proxy URL for upstream requests. See [Proxy configuration](#proxy-configuration).           |
-| `config`       | object | Application-wide settings. `config.cache` holds the cache settings shared by all mappings; see [Response Caching](Response-Caching#global-cache-settings). |
+| Option     | Type   | Description                                                                                                                                                |
+| ---------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mappings` | array  | Host mappings. At least one is required, from the file or from flags.                                                                                      |
+| `proxy`    | string | HTTP/HTTPS proxy URL for upstream requests. See [Proxy configuration](#proxy-configuration).                                                               |
+| `config`   | object | Application-wide settings. `config.cache` holds the cache settings shared by all mappings; see [Response Caching](Response-Caching#global-cache-settings). |
 
 ## Mapping options
 

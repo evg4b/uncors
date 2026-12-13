@@ -192,13 +192,13 @@ func TestMiddleware_Wrap(t *testing.T) {
 	t.Run("secure headers not captured by default", func(t *testing.T) {
 		mdlw, harWriter, path := newHARMiddleware(t)
 
-		next := infra.HandlerFunc(func(rw contracts.ResponseWriter, _ *contracts.Request) error {
-			http.SetCookie(rw, &http.Cookie{
+		next := infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
+			http.SetCookie(writer, &http.Cookie{
 				Name:  "session",
 				Value: "abc",
 			})
-			rw.Header().Set("WWW-Authenticate", `Bearer realm="api"`)
-			rw.WriteHeader(http.StatusOK)
+			writer.Header().Set("WWW-Authenticate", `Bearer realm="api"`)
+			writer.WriteHeader(http.StatusOK)
 
 			return nil
 		})
