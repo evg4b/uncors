@@ -66,12 +66,12 @@ func rawHost(hostport string) (string, error) {
 		}
 	}
 
-	if i := strings.LastIndex(hostport, ":"); i >= 0 {
-		if hostport[i+1:] == "" {
+	if before, after, ok := strings.CutLast(hostport, ":"); ok {
+		if after == "" {
 			return "", fmt.Errorf("failed to build url glob: port %q: %w", "//"+hostport, errEmptyPort)
 		}
 
-		return hostport[:i], nil
+		return before, nil
 	}
 
 	return hostport, nil

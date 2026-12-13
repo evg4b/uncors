@@ -9,17 +9,15 @@ import (
 )
 
 func TestNewHandler_RequiresScript(t *testing.T) {
-	assert.PanicsWithValue(
-		t,
-		"ScriptHandler: Script is not configured",
-		func() { script.NewHandler() },
-	)
+	assert.PanicsWithValue(t, "ScriptHandler: Script is not configured", func() {
+		script.NewHandler()
+	})
 }
 
 func TestNewHandler_RequiresFileSystem(t *testing.T) {
-	assert.PanicsWithValue(
-		t,
-		"ScriptHandler: File system is not configured",
-		func() { script.NewHandler(script.WithScript(&config.Script{File: "/script.lua"})) },
-	)
+	assert.PanicsWithValue(t, "ScriptHandler: File system is not configured", func() {
+		script.NewHandler(script.WithScript(&config.Script{
+			Script: config.ScriptFile("/script.lua"),
+		}))
+	})
 }

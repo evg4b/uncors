@@ -4,4 +4,5 @@ mappings:
     scripts:
       - path: /slow
         script: response:WriteString("Hello")
-        timeout: 30 seconds
+        config:
+          timeout: 30 seconds

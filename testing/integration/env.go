@@ -205,7 +205,9 @@ func marshalConfig(t *testing.T, cfg *config.UncorsConfig) []byte {
 	for _, mapping := range cfg.Mappings {
 		mapping.Scripts = slices.Clone(mapping.Scripts)
 		for i := range mapping.Scripts {
-			mapping.Scripts[i].Script = strings.TrimSpace(mapping.Scripts[i].Script)
+			if inline, ok := mapping.Scripts[i].Script.(config.InlineScript); ok {
+				mapping.Scripts[i].Script = config.InlineScript(strings.TrimSpace(string(inline)))
+			}
 		}
 
 		normalised.Mappings = append(normalised.Mappings, mapping)

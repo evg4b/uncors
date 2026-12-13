@@ -10,6 +10,7 @@ import (
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
@@ -119,7 +120,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  `response:WriteHeader(200)`,
+				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
 			Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
 		}},
@@ -135,7 +136,10 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.MockHandler(&config.Response{Code: 200, Raw: "mock"}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.ScriptHandler(&config.Script{Script: `response:WriteHeader(200)`}))
+		generation.ScriptHandler(
+			&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)},
+			mocks.NewReplacerFactoryMock(t),
+		))
 
 	ended := spans.Ended()
 	require.Len(t, ended, 1)

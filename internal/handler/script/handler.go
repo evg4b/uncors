@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
@@ -12,22 +14,34 @@ import (
 
 	"github.com/spf13/afero"
 	lua "github.com/yuin/gopher-lua"
+	"github.com/yuin/gopher-lua/parse"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
-const DefaultTimeout = 30 * time.Second
+const (
+	DefaultTimeout = 30 * time.Second
+	chunkName      = "<string>"
+)
 
 type Handler struct {
-	script *config.Script
-	fs     afero.Fs
+	script    *config.Script
+	fs        afero.Fs
+	replacers urlreplacer.ReplacerFactory
+	compiled  atomic.Pointer[compiledScript]
+}
+
+type compiledScript struct {
+	source string
+	proto  *lua.FunctionProto
 }
 
 func NewHandler(options ...HandlerOption) *Handler {
@@ -35,6 +49,7 @@ func NewHandler(options ...HandlerOption) *Handler {
 
 	helpers.AssertIsDefined(handler.script, "ScriptHandler: Script is not configured")
 	helpers.AssertIsDefined(handler.fs, "ScriptHandler: File system is not configured")
+	helpers.AssertIsDefined(handler.replacers, "ScriptHandler: URL replacer factory is not configured")
 
 	return handler
 }
@@ -83,25 +98,11 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 }
 
 func (h *Handler) source() slog.Attr {
-	if h.script.Script != "" {
-		return slog.String("script", "inline")
-	}
-
-	return slog.String("script", h.script.File)
+	return slog.String("script", h.script.Script.String())
 }
 
 func (h *Handler) attributes() []attribute.KeyValue {
-	if h.script.Script != "" {
-		return []attribute.KeyValue{
-			attribute.String("uncors.script.source", "inline"),
-			attribute.Int("uncors.script.bytes", len(h.script.Script)),
-		}
-	}
-
-	return []attribute.KeyValue{
-		attribute.String("uncors.script.source", "file"),
-		attribute.String("uncors.script.file", h.script.File),
-	}
+	return []attribute.KeyValue{attribute.String("uncors.script.source", h.script.Script.String())}
 }
 
 func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -112,6 +113,8 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 	if err != nil {
 		return err
 	}
+
+	addReplaceURLMethod(luaState, reqTable, h.replacers, request)
 
 	corsWriter := infra.NewCorsWriter(writer, request)
 
@@ -141,16 +144,16 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 }
 
 func (h *Handler) timeout() time.Duration {
-	if h.script.Timeout > 0 {
-		return h.script.Timeout
+	if h.script.Config.Timeout > 0 {
+		return h.script.Config.Timeout
 	}
 
 	return DefaultTimeout
 }
 
 func (h *Handler) maxBodySize() int64 {
-	if h.script.MaxBodySize > 0 {
-		return h.script.MaxBodySize
+	if h.script.Config.MaxBodySize > 0 {
+		return h.script.Config.MaxBodySize
 	}
 
 	return DefaultMaxBodySize
@@ -197,32 +200,46 @@ func (h *Handler) compile(ctx context.Context, luaState *lua.LState) (*lua.LFunc
 	_, span := telemetry.Start(ctx, "script.lua.compile")
 	defer span.End()
 
-	source := h.script.Script
+	source, err := h.script.Script.Load(h.fs)
+	if err != nil {
+		err = fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
+		telemetry.Fail(span, err)
 
-	if source == "" {
-		if span.IsRecording() {
-			span.SetAttributes(attribute.String("uncors.script.file", h.script.File))
-		}
-
-		content, err := afero.ReadFile(h.fs, h.script.File)
-		if err != nil {
-			err = fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
-			telemetry.Fail(span, err)
-
-			return nil, err
-		}
-
-		source = string(content)
-
-		if span.IsRecording() {
-			span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
-		}
+		return nil, err
 	}
 
-	function, err := luaState.LoadString(source)
-	telemetry.Fail(span, err)
+	if span.IsRecording() {
+		span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
+	}
 
-	return function, err
+	proto, err := h.proto(source)
+	if err != nil {
+		telemetry.Fail(span, err)
+
+		return nil, err
+	}
+
+	return luaState.NewFunctionFromProto(proto), nil
+}
+
+func (h *Handler) proto(source string) (*lua.FunctionProto, error) {
+	if cached := h.compiled.Load(); cached != nil && cached.source == source {
+		return cached.proto, nil
+	}
+
+	chunk, err := parse.Parse(strings.NewReader(source), chunkName)
+	if err != nil {
+		return nil, err
+	}
+
+	proto, err := lua.Compile(chunk, chunkName)
+	if err != nil {
+		return nil, err
+	}
+
+	h.compiled.Store(&compiledScript{source: source, proto: proto})
+
+	return proto, nil
 }
 
 type HandlerOption = func(*Handler)
@@ -230,6 +247,12 @@ type HandlerOption = func(*Handler)
 func WithScript(script *config.Script) HandlerOption {
 	return func(h *Handler) {
 		h.script = script
+	}
+}
+
+func WithURLReplacerFactory(replacers urlreplacer.ReplacerFactory) HandlerOption {
+	return func(h *Handler) {
+		h.replacers = replacers
 	}
 }
 

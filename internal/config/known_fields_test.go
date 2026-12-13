@@ -116,6 +116,46 @@ mappings:
 			expected: "mappings[0].scripts[0].scrpt: unknown field (line 7)",
 		},
 		{
+			name: "script limit outside config",
+			content: `
+mappings:
+  - from: http://localhost:3000
+    to: https://github.com
+    scripts:
+      - path: /api
+        script: print(1)
+        timeout: 1m
+`,
+			expected: "mappings[0].scripts[0].timeout: unknown field (line 8)",
+		},
+		{
+			name: "script config",
+			content: `
+mappings:
+  - from: http://localhost:3000
+    to: https://github.com
+    scripts:
+      - path: /api
+        file: ./api.lua
+        config:
+          timout: 1m
+`,
+			expected: "mappings[0].scripts[0].config.timout: unknown field (line 9)",
+		},
+		{
+			name: "script and file together",
+			content: `
+mappings:
+  - from: http://localhost:3000
+    to: https://github.com
+    scripts:
+      - path: /api
+        script: print(1)
+        file: ./api.lua
+`,
+			expected: "only one of 'script' or 'file' can be provided (line 6)",
+		},
+		{
 			name: "rewrite",
 			content: `
 mappings:

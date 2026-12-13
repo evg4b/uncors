@@ -10,7 +10,9 @@ import (
 	"github.com/evg4b/uncors/internal/handler/script"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testconstants"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -41,6 +43,7 @@ func serveScript(
 	handler := script.NewHandler(
 		script.WithScript(scriptConfig),
 		script.WithFileSystem(fs),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	recorder := httptest.NewRecorder()
@@ -60,7 +63,10 @@ func runScriptTests(t *testing.T, fs afero.Fs, tests []scriptTestCase) {
 				request = testCase.request(request)
 			}
 
-			scriptConfig := &config.Script{Script: testCase.script, File: testCase.file}
+			scriptConfig := &config.Script{Script: config.InlineScript(testCase.script)}
+			if testCase.file != "" {
+				scriptConfig.Script = config.ScriptFile(testCase.file)
+			}
 
 			recorder, err := serveScript(t, scriptConfig, fs, request)
 			require.NoError(t, err)
@@ -337,7 +343,9 @@ func TestScriptHandlerCORS(t *testing.T) {
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 	request.Header.Set("Origin", origin)
 
-	recorder, err := serveScript(t, &config.Script{Script: `response:WriteString("OK")`}, afero.NewMemMapFs(), request)
+	scriptConfig := &config.Script{Script: config.InlineScript(`response:WriteString("OK")`)}
+
+	recorder, err := serveScript(t, scriptConfig, afero.NewMemMapFs(), request)
 	require.NoError(t, err)
 
 	assert.Equal(t, origin, recorder.Header().Get(headers.AccessControlAllowOrigin))
@@ -402,7 +410,9 @@ response:WriteString("OK")`,
 				request.Header.Set(headers.Origin, testCase.origin)
 			}
 
-			recorder, err := serveScript(t, &config.Script{Script: testCase.script}, afero.NewMemMapFs(), request)
+			scriptConfig := &config.Script{Script: config.InlineScript(testCase.script)}
+
+			recorder, err := serveScript(t, scriptConfig, afero.NewMemMapFs(), request)
 			require.NoError(t, err)
 
 			header := testutils.ReadHeader(t, recorder)
@@ -417,17 +427,20 @@ func TestScriptHandlerErrors(t *testing.T) {
 		script  config.Script
 		message string
 	}{
-		{name: "script file not found", script: config.Script{File: "nonexistent.lua"}},
-		{name: "lua syntax error", script: config.Script{Script: "this is not valid lua code ###"}},
-		{name: "lua runtime error", script: config.Script{Script: "local x = nil\nresponse:WriteString(x.field)"}},
+		{name: "script file not found", script: config.Script{Script: config.ScriptFile("nonexistent.lua")}},
+		{name: "lua syntax error", script: config.Script{Script: config.InlineScript("this is not valid lua code ###")}},
+		{
+			name:   "lua runtime error",
+			script: config.Script{Script: config.InlineScript("local x = nil\nresponse:WriteString(x.field)")},
+		},
 		{
 			name:    "status assigned",
-			script:  config.Script{Script: "response.status = 500"},
+			script:  config.Script{Script: config.InlineScript("response.status = 500")},
 			message: "response.status cannot be assigned, use response:WriteHeader(code)",
 		},
 		{
 			name:    "body assigned",
-			script:  config.Script{Script: `response.body = "ignored"`},
+			script:  config.Script{Script: config.InlineScript(`response.body = "ignored"`)},
 			message: "response.body cannot be assigned, use response:Write(data)",
 		},
 	}
@@ -440,6 +453,72 @@ func TestScriptHandlerErrors(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), testCase.message)
+		})
+	}
+}
+
+func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
+	fs := testutils.FsFromMap(t, map[string]string{"/script.lua": `response:WriteString("first")`})
+	handler := script.NewHandler(
+		script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")}),
+		script.WithFileSystem(fs),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
+	)
+
+	serve := func() string {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+		recorder := httptest.NewRecorder()
+		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
+
+		return recorder.Body.String()
+	}
+
+	assert.Equal(t, "first", serve())
+	assert.Equal(t, "first", serve())
+
+	require.NoError(t, afero.WriteFile(fs, "/script.lua", []byte(`response:WriteString("second")`), 0o600))
+
+	assert.Equal(t, "second", serve())
+}
+
+func TestScriptHandlerReplaceURL(t *testing.T) {
+	replacers, err := urlreplacer.NewURLReplacerFactory(config.Mappings{{
+		From: hosts.Parse("http://localhost:3000"),
+		To:   hosts.Parse("https://api.example.com"),
+	}})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		script   string
+		expected string
+	}{
+		{
+			name:     "upstream url",
+			script:   `response:WriteString(request:ReplaceURL("https://api.example.com/users/1?x=1"))`,
+			expected: "http://localhost:3000/users/1?x=1",
+		},
+		{
+			name: "unknown url",
+			script: `local url, err = request:ReplaceURL("https://other.example.com/a")
+response:WriteString(tostring(url) .. " " .. err)`,
+			expected: "nil url 'https://other.example.com/a' is not matched",
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			handler := script.NewHandler(
+				script.WithScript(&config.Script{Script: config.InlineScript(testCase.script)}),
+				script.WithFileSystem(afero.NewMemMapFs()),
+				script.WithURLReplacerFactory(replacers),
+			)
+
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost:3000/", nil)
+			recorder := httptest.NewRecorder()
+			require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
+
+			assert.Equal(t, testCase.expected, recorder.Body.String())
 		})
 	}
 }

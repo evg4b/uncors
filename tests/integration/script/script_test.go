@@ -22,17 +22,17 @@ func TestScriptHandler(t *testing.T) {
 			Scripts: config.Scripts{
 				{
 					Matcher: config.RequestMatcher{Path: "/hello"},
-					Script: `
+					Script: config.InlineScript(`
 response:WriteHeader(202)
 response:WriteString("scripted")
-`,
+`),
 				},
 				{
 					Matcher: config.RequestMatcher{Path: "/echo/{id}"},
-					Script: `
+					Script: config.InlineScript(`
 response:WriteHeader(200)
 response:WriteString(request.path_params["id"])
-`,
+`),
 				},
 			},
 		}},

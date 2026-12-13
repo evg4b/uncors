@@ -110,6 +110,32 @@ scripts:
       response:WriteString('{"user": "' .. userId .. '", "post": "' .. postId .. '"}')
 ```
 
+### Replacing upstream URLs
+
+`request:ReplaceURL(url)` converts one URL from the mapping's `to` side into
+the matching URL on its `from` side, as the proxy does with `Location`
+headers. The path and query stay as they are. It uses the mapping that
+handles the current request. When `url` does not belong to the `to` host, it
+returns `nil` and an error message.
+
+The function works on a single URL, not on text. To update URLs inside a
+body, decode it and pass each URL field:
+
+```yaml
+mappings:
+  - from: http://localhost:3000
+    to: https://api.example.com
+    scripts:
+      - path: /api/user
+        script: |
+          local json = require("json")
+          local user = {name = "Alice", avatar = "https://api.example.com/avatars/1.png"}
+          user.avatar = request:ReplaceURL(user.avatar)
+          -- user.avatar == "http://localhost:3000/avatars/1.png"
+          response.headers["Content-Type"] = "application/json"
+          response:WriteString(json.encode(user))
+```
+
 ## The response object
 
 The global `response` object writes directly to the HTTP response, following
@@ -206,22 +232,23 @@ end
 
 ## Limits
 
-| Limit             | Option          | Default    | What happens                                              |
-| ----------------- | --------------- | ---------- | --------------------------------------------------------- |
-| Running time      | `timeout`       | 30 seconds | The script is stopped with a `script timed out` error.    |
-| Request body size | `max-body-size` | 10 MiB     | The script does not run; the request fails with an error. |
+| Limit             | Option                 | Default    | What happens                                              |
+| ----------------- | ---------------------- | ---------- | --------------------------------------------------------- |
+| Running time      | `config.timeout`       | 30 seconds | The script is stopped with a `script timed out` error.    |
+| Request body size | `config.max-body-size` | 10 MiB     | The script does not run; the request fails with an error. |
 
-Set the options on a script to raise or lower its limits. `timeout` uses Go
-duration syntax without spaces, such as `90s` or `2m30s`, like a mock's
-[`delay`](Response-Mocking#response). `max-body-size` is a number of bytes. `0` or
-no value means the default:
+To raise or lower the limits, set them under `config` on the script.
+`timeout` uses Go duration syntax without spaces, such as `90s` or `2m30s`, like
+a mock's [`delay`](Response-Mocking#response). `max-body-size` is a number of
+bytes. `0` or no value means the default:
 
 ```yaml
 scripts:
   - path: /api/upload
     file: ./scripts/upload.lua
-    timeout: 2m
-    max-body-size: 52428800 # 50 MiB
+    config:
+      timeout: 2m
+      max-body-size: 52428800 # 50 MiB
 ```
 
 A script is also stopped when its client disconnects or UNCORS shuts down. To

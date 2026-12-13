@@ -78,10 +78,6 @@ func proxyFactory(
 ) contracts.Handler {
 	t.Helper()
 
-	if replacerFactory == nil {
-		replacerFactory = mocks.NewReplacerFactoryMock(t)
-	}
-
 	if httpClient == nil {
 		httpClient = mocks.NewHTTPClientMock(t)
 	}
@@ -130,13 +126,11 @@ func newRouter(
 ) http.Handler {
 	t.Helper()
 
-	var replacerFactory urlreplacer.ReplacerFactory
-	if httpClient != nil {
-		replacerFactory = lo.Must(urlreplacer.NewURLReplacerFactory(mappings))
-	}
+	replacerFactory := lo.Must(urlreplacer.NewURLReplacerFactory(mappings))
 
 	options = append([]router.Option{
 		router.WithDefaultHandler(proxyFactory(t, replacerFactory, httpClient)),
+		router.WithURLReplacerFactory(replacerFactory),
 		router.WithCacheMiddlewareFactory(cacheFactory()),
 		router.WithFactory(newGeneration(t, fs)),
 	}, options...)
@@ -278,7 +272,7 @@ func TestRouterScripts(t *testing.T) {
 		To:   hosts.Parse("{host}"),
 		Scripts: config.Scripts{{
 			Matcher: config.RequestMatcher{Path: "/api/script"},
-			Script:  "response:WriteHeader(200)\nresponse:WriteString(\"from-script\")",
+			Script:  config.InlineScript("response:WriteHeader(200)\nresponse:WriteString(\"from-script\")"),
 		}},
 	}}, nil)
 

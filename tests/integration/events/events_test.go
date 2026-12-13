@@ -35,7 +35,7 @@ func newEnv(t *testing.T) *integration.Env {
 				}},
 				Scripts: config.Scripts{{
 					Matcher: config.RequestMatcher{Path: "/script"},
-					Script:  `response:WriteHeader(201)`,
+					Script:  config.InlineScript(`response:WriteHeader(201)`),
 				}},
 				Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
 				Cache:    config.CacheGlobs{"/cached/**"},

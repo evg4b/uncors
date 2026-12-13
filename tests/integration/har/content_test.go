@@ -66,7 +66,7 @@ func newRecordingEnv(t *testing.T, capture bool) *integration.Env {
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  `response:WriteHeader(200)`,
+				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
 		}},
 	}, integration.WithFile("/www/app.js", "console.log('hi')"))
