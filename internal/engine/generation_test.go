@@ -10,7 +10,6 @@ import (
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/evg4b/uncors/testing/hosts"
-	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
@@ -59,14 +58,14 @@ func TestBuildGeneration(t *testing.T) {
 		assert.Same(t, store, generation.CacheStore())
 	})
 
-	t.Run("every generation gets its own resources", func(t *testing.T) {
+	t.Run("a generation with the same cache settings keeps the store", func(t *testing.T) {
 		proxy := engine.New(afero.NewMemMapFs())
 
 		first := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
 		second := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
-		assert.NotSame(t, first.CacheStore(), second.CacheStore())
+		assert.Same(t, first.CacheStore(), second.CacheStore())
 
 		require.NoError(t, first.Close())
 		require.NoError(t, second.Close())
@@ -136,10 +135,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.MockHandler(&config.Response{Code: 200, Raw: "mock"}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.ScriptHandler(
-			&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)},
-			mocks.NewReplacerFactoryMock(t),
-		))
+		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
 
 	ended := spans.Ended()
 	require.Len(t, ended, 1)
@@ -190,4 +186,30 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 			assert.Nil(t, generation)
 		})
 	}
+}
+
+func TestGenerationReplacers(t *testing.T) {
+	generation := lo.Must(engine.New(afero.NewMemMapFs()).BuildGeneration(&config.UncorsConfig{}))
+
+	t.Cleanup(func() { require.NoError(t, generation.Close()) })
+
+	t.Run("builds replacers of the mapping", func(t *testing.T) {
+		replacers, err := generation.Replacers(config.Mapping{
+			From: hosts.Parse("http://two.local"),
+			To:   hosts.Parse("https://two.com"),
+		})
+		require.NoError(t, err)
+
+		actual, err := replacers.Target.Replace("http://two.local/a")
+		require.NoError(t, err)
+		assert.Equal(t, "https://two.com/a", actual)
+	})
+
+	t.Run("rejects an invalid mapping", func(t *testing.T) {
+		_, err := generation.Replacers(config.Mapping{
+			From: hosts.Localhost.Host(),
+			To:   urlt.Host{Hostname: string(rune(0x7f))},
+		})
+		require.Error(t, err)
+	})
 }

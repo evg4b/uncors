@@ -18,7 +18,6 @@ import (
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -62,30 +61,46 @@ func newGeneration(t *testing.T, fs afero.Fs) *engine.Generation {
 	return generation
 }
 
-func cacheFactory() router.CacheMiddlewareFactory {
+type testFactory struct {
+	*engine.Generation
+
+	proxy contracts.Handler
+	cache func(globs config.CacheGlobs) contracts.Middleware
+}
+
+func (f *testFactory) ProxyHandler() contracts.Handler {
+	return f.proxy
+}
+
+func (f *testFactory) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
+	return f.cache(globs)
+}
+
+type routerOption = func(*testFactory)
+
+func withCache(middleware func(globs config.CacheGlobs) contracts.Middleware) routerOption {
+	return func(factory *testFactory) {
+		factory.cache = middleware
+	}
+}
+
+func cacheFactory() func(globs config.CacheGlobs) contracts.Middleware {
 	return func(globs config.CacheGlobs) contracts.Middleware {
 		return cache.NewMiddleware(
+			lo.Must(cache.NewRistrettoCache(100, time.Minute)),
 			cache.WithGlobs(globs),
-			cache.WithCacheStorage(lo.Must(cache.NewRistrettoCache(100, time.Minute))),
 		)
 	}
 }
 
-func proxyFactory(
-	t *testing.T,
-	replacerFactory urlreplacer.ReplacerFactory,
-	httpClient contracts.HTTPClient,
-) contracts.Handler {
+func proxyFactory(t *testing.T, httpClient contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
 	if httpClient == nil {
 		httpClient = mocks.NewHTTPClientMock(t)
 	}
 
-	return proxy.NewHandler(
-		proxy.WithURLReplacerFactory(replacerFactory),
-		proxy.WithHTTPClient(httpClient),
-	)
+	return proxy.NewHandler(httpClient)
 }
 
 func serveHTTP(_ *testing.T, handler http.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {
@@ -122,20 +137,21 @@ func newRouter(
 	fs afero.Fs,
 	mappings config.Mappings,
 	httpClient contracts.HTTPClient,
-	options ...router.Option,
+	options ...routerOption,
 ) http.Handler {
 	t.Helper()
 
-	replacerFactory := lo.Must(urlreplacer.NewURLReplacerFactory(mappings))
+	factory := &testFactory{
+		Generation: newGeneration(t, fs),
+		proxy:      proxyFactory(t, httpClient),
+		cache:      cacheFactory(),
+	}
 
-	options = append([]router.Option{
-		router.WithDefaultHandler(proxyFactory(t, replacerFactory, httpClient)),
-		router.WithURLReplacerFactory(replacerFactory),
-		router.WithCacheMiddlewareFactory(cacheFactory()),
-		router.WithFactory(newGeneration(t, fs)),
-	}, options...)
+	for _, option := range options {
+		option(factory)
+	}
 
-	return router.NewRouter(mappings, options...)
+	return lo.Must(router.NewRouter(mappings, factory))
 }
 
 func upstream(t *testing.T, code int, body string) contracts.HTTPClient {
@@ -301,7 +317,7 @@ func TestRouterCacheGlobs(t *testing.T) {
 		To:    hosts.Parse("{host}"),
 		Cache: config.CacheGlobs{"*.json"},
 		Mocks: config.Mocks{mockResponse("/data.json", http.StatusOK, `{"cached": true}`)},
-	}}, nil, router.WithCacheMiddlewareFactory(func(globs config.CacheGlobs) contracts.Middleware {
+	}}, nil, withCache(func(globs config.CacheGlobs) contracts.Middleware {
 		callCount++
 
 		return cacheFactory()(globs)

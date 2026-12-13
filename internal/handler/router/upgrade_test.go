@@ -7,7 +7,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
@@ -34,7 +33,7 @@ func TestRouterUpgradeSkipsCacheAndHAR(t *testing.T) {
 		To:    hosts.Parse("https://upstream.local"),
 		Cache: config.CacheGlobs{"/**"},
 		HAR:   config.HARConfig{File: filepath.Join(t.TempDir(), "test.har")},
-	}}, upstream(t, http.StatusOK, "proxied"), router.WithCacheMiddlewareFactory(
+	}}, upstream(t, http.StatusOK, "proxied"), withCache(
 		func(config.CacheGlobs) contracts.Middleware { return cacheMiddleware },
 	))
 

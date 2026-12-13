@@ -25,8 +25,8 @@ func TestHandlerCors(t *testing.T) {
 		t.Helper()
 
 		handler := mock.NewHandler(
-			mock.WithResponse(&response),
-			mock.WithFileSystem(fileSystem),
+			&response,
+			fileSystem,
 		)
 
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)

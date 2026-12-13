@@ -21,7 +21,6 @@ import (
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
@@ -33,10 +32,9 @@ const (
 )
 
 type Handler struct {
-	script    *config.Script
-	fs        afero.Fs
-	replacers urlreplacer.ReplacerFactory
-	compiled  atomic.Pointer[compiledScript]
+	script   *config.Script
+	fs       afero.Fs
+	compiled atomic.Pointer[compiledScript]
 }
 
 type compiledScript struct {
@@ -44,14 +42,8 @@ type compiledScript struct {
 	proto  *lua.FunctionProto
 }
 
-func NewHandler(options ...HandlerOption) *Handler {
-	handler := helpers.ApplyOptions(&Handler{}, options)
-
-	helpers.AssertIsDefined(handler.script, "ScriptHandler: Script is not configured")
-	helpers.AssertIsDefined(handler.fs, "ScriptHandler: File system is not configured")
-	helpers.AssertIsDefined(handler.replacers, "ScriptHandler: URL replacer factory is not configured")
-
-	return handler
+func NewHandler(script *config.Script, fs afero.Fs) *Handler {
+	return &Handler{script: script, fs: fs}
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -114,7 +106,7 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 		return err
 	}
 
-	addReplaceURLMethod(luaState, reqTable, h.replacers, request)
+	addReplaceURLMethod(luaState, reqTable, request)
 
 	corsWriter := infra.NewCorsWriter(writer, request)
 
@@ -240,24 +232,4 @@ func (h *Handler) proto(source string) (*lua.FunctionProto, error) {
 	h.compiled.Store(&compiledScript{source: source, proto: proto})
 
 	return proto, nil
-}
-
-type HandlerOption = func(*Handler)
-
-func WithScript(script *config.Script) HandlerOption {
-	return func(h *Handler) {
-		h.script = script
-	}
-}
-
-func WithURLReplacerFactory(replacers urlreplacer.ReplacerFactory) HandlerOption {
-	return func(h *Handler) {
-		h.replacers = replacers
-	}
-}
-
-func WithFileSystem(fs afero.Fs) HandlerOption {
-	return func(h *Handler) {
-		h.fs = fs
-	}
 }

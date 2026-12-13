@@ -37,12 +37,8 @@ const contentTypeSniffLen = 512
 
 var ErrResponseIsNotDefined = errors.New("response is not defined")
 
-func NewHandler(options ...HandlerOption) *Handler {
-	handler := helpers.ApplyOptions(&Handler{}, options)
-
-	helpers.AssertIsDefined(handler.response, "MockHandler: Response is not configured")
-
-	return handler
+func NewHandler(response *config.Response, fs afero.Fs, options ...HandlerOption) *Handler {
+	return helpers.ApplyOptions(&Handler{response: response, fs: fs, after: time.After}, options)
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {

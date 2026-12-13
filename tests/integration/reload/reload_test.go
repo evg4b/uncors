@@ -351,3 +351,58 @@ func TestReloadKeepsServingWhenANewPortIsBusy(t *testing.T) {
 		assert.Equal(t, "next", body)
 	}
 }
+
+func TestReloadKeepsTheCache(t *testing.T) {
+	backend := integration.NewBackend(t, nil)
+	port := testutils.GetFreePort(t)
+	cached := mapping("http", port, backend)
+	cached.Cache = config.CacheGlobs{"/cached/**"}
+	cfg := configuration(cached)
+	instance := start(t, backend, cfg)
+
+	address := url("http", port, "/cached/resource")
+	servedFromCache := func() bool {
+		backend.Reset()
+
+		_, _, err := instance.get(t, address)
+		require.NoError(t, err)
+
+		return backend.Count() == 0
+	}
+
+	// Ristretto's Set is asynchronous.
+	require.Eventually(t, servedFromCache, 2*time.Second, 10*time.Millisecond)
+
+	instance.Restart(t, cfg)
+	assert.True(t, servedFromCache(), "a reload with the same cache settings keeps the cached response")
+
+	changed := configuration(cached)
+	changed.CacheConfig = config.CacheConfig{ExpirationTime: time.Hour}
+	instance.Restart(t, changed)
+	assert.False(t, servedFromCache(), "new cache settings start an empty cache")
+}
+
+func TestReloadKeepsRecordingToTheSameHARFile(t *testing.T) {
+	const harFile = "/session.har"
+
+	backend := integration.NewBackend(t, nil)
+	port := testutils.GetFreePort(t)
+	harMapping := mapping("http", port, backend)
+	harMapping.HAR = config.HARConfig{File: harFile}
+	cfg := configuration(harMapping)
+	instance := start(t, backend, cfg)
+
+	_, _, err := instance.get(t, url("http", port, "/before"))
+	require.NoError(t, err)
+
+	instance.Restart(t, cfg)
+
+	_, _, err = instance.get(t, url("http", port, "/after"))
+	require.NoError(t, err)
+
+	require.Eventually(t, func() bool {
+		data, err := afero.ReadFile(instance.FS, harFile)
+
+		return err == nil && strings.Contains(string(data), "/before") && strings.Contains(string(data), "/after")
+	}, 3*time.Second, 50*time.Millisecond)
+}

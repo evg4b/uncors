@@ -17,40 +17,106 @@ func recordingTo(file string) *config.UncorsConfig {
 	return &config.UncorsConfig{
 		CacheConfig: config.CacheConfig{MaxSize: 100, ExpirationTime: time.Minute},
 		Mappings: config.Mappings{{
-			From: hosts.Localhost.HTTP(),
-			To:   hosts.Localhost.HTTPS(),
-			HAR:  config.HARConfig{File: file},
+			From:  hosts.Localhost.HTTP(),
+			To:    hosts.Localhost.HTTPS(),
+			HAR:   config.HARConfig{File: file},
+			Cache: config.CacheGlobs{"/**"},
 		}},
 	}
 }
 
-func TestDiscardReplacedHAR(t *testing.T) {
+func harWriter(t *testing.T, generation *Generation, file string) *harlib.Writer {
+	t.Helper()
+
+	entry, ok := generation.resources.harFiles.entries[file]
+	require.True(t, ok, "no writer for %s", file)
+
+	return entry.value
+}
+
+func TestGenerationSharesResourcesAcrossReload(t *testing.T) {
+	fs := afero.NewMemMapFs()
+	engine := New(fs)
+
+	previous, err := engine.BuildGeneration(recordingTo("/session.har"))
+	require.NoError(t, err)
+
+	writer := harWriter(t, previous, "/session.har")
+
+	next, err := engine.BuildGeneration(recordingTo("/session.har"))
+	require.NoError(t, err)
+
+	assert.Same(t, previous.client, next.client)
+	assert.Same(t, previous.cacheStore, next.cacheStore)
+	assert.Same(t, writer, harWriter(t, next, "/session.har"))
+
+	require.NoError(t, previous.Close())
+	require.True(t, writer.AddEntry(harlib.Entry{Request: harlib.Request{Method: http.MethodGet}}))
+	require.NoError(t, next.Close())
+
+	exists, err := afero.Exists(fs, "/session.har")
+	require.NoError(t, err)
+	assert.True(t, exists, "the shared writer keeps recording after the previous generation closes")
+	assert.Empty(t, engine.resources.harFiles.entries)
+	assert.Empty(t, engine.resources.clients.entries)
+	assert.Empty(t, engine.resources.caches.entries)
+	assert.Empty(t, engine.resources.replacers.entries)
+}
+
+func TestGenerationBuildsChangedResources(t *testing.T) {
+	engine := New(afero.NewMemMapFs())
+
+	previous, err := engine.BuildGeneration(recordingTo("/one.har"))
+	require.NoError(t, err)
+
+	changed := recordingTo("/two.har")
+	changed.Proxy = "http://proxy.local:8080"
+	changed.CacheConfig.MaxSize = 200
+
+	next, err := engine.BuildGeneration(changed)
+	require.NoError(t, err)
+
+	assert.NotSame(t, previous.client, next.client)
+	assert.NotSame(t, previous.cacheStore, next.cacheStore)
+
+	require.NoError(t, previous.Close())
+	require.NoError(t, next.Close())
+}
+
+func TestDiscardDropsAWriterNoOtherGenerationHolds(t *testing.T) {
 	tests := []struct {
 		name    string
-		next    string
+		shared  bool
 		written bool
 	}{
-		{name: "discards the writer of a file the next generation records to", next: "/session.har"},
-		{name: "keeps the writer of a file the next generation does not record to", next: "/other.har", written: true},
+		{name: "the writer only the discarded generation held", written: false},
+		{name: "a writer the current generation also holds", shared: true, written: true},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
-			proxy := New(fs)
+			engine := New(fs)
 
-			previous, err := proxy.BuildGeneration(recordingTo("/session.har"))
+			var current *Generation
+
+			if testCase.shared {
+				var err error
+
+				current, err = engine.BuildGeneration(recordingTo("/session.har"))
+				require.NoError(t, err)
+			}
+
+			failed, err := engine.BuildGeneration(recordingTo("/session.har"))
 			require.NoError(t, err)
+			require.True(t, harWriter(t, failed, "/session.har").AddEntry(harlib.Entry{
+				Request: harlib.Request{Method: http.MethodGet},
+			}))
+			require.NoError(t, failed.Discard())
 
-			next, err := proxy.BuildGeneration(recordingTo(testCase.next))
-			require.NoError(t, err)
-
-			require.Len(t, previous.harWriters, 1)
-			require.True(t, previous.harWriters[0].AddEntry(harlib.Entry{Request: harlib.Request{Method: http.MethodGet}}))
-
-			previous.discardReplacedHAR(next)
-			require.NoError(t, previous.Close())
-			require.NoError(t, next.Discard())
+			if current != nil {
+				require.NoError(t, current.Close())
+			}
 
 			exists, err := afero.Exists(fs, "/session.har")
 			require.NoError(t, err)

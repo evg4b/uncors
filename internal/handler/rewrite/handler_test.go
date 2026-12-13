@@ -11,6 +11,7 @@ import (
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/assert"
@@ -24,10 +25,10 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				To:   expectedURL,
 				Host: expectedHost,
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -38,7 +39,9 @@ func TestMiddlewareWrap(t *testing.T) {
 			nextCalled = true
 
 			assert.Equal(t, expectedURL, request.URL.Path)
-			assert.Equal(t, expectedHost.String(), request.Context().Value(rewrite.RewriteHostKey))
+			replacers, err := urlreplacer.FromContext(request.Context())
+			require.NoError(t, err)
+			assert.Equal(t, expectedHost.String(), replacers.Upstream)
 
 			return nil
 		})
@@ -52,10 +55,10 @@ func TestMiddlewareWrap(t *testing.T) {
 
 	t.Run("preserves the query string", func(t *testing.T) {
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				From: "/api/v1/users",
 				To:   "/v2/users",
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -81,9 +84,9 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				To: expectedURL,
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -94,7 +97,8 @@ func TestMiddlewareWrap(t *testing.T) {
 			nextCalled = true
 
 			assert.Equal(t, expectedURL, request.URL.Path)
-			assert.Nil(t, request.Context().Value(rewrite.RewriteHostKey))
+			_, err := urlreplacer.FromContext(request.Context())
+			require.ErrorIs(t, err, urlreplacer.ErrNoReplacers)
 
 			return nil
 		})
@@ -137,7 +141,7 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			middleware := rewrite.NewMiddleware(
-				rewrite.WithRewritingOptions(&config.RewritingOption{To: testCase.to}),
+				&config.RewritingOption{To: testCase.to},
 			)
 
 			for range 50 {
@@ -159,4 +163,43 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestMiddlewareReplacers(t *testing.T) {
+	middleware := rewrite.NewMiddleware(&config.RewritingOption{
+		To:   "/rewritten",
+		Host: urlt.Host{Scheme: "https", Hostname: "auth.api.com"},
+	})
+
+	serve := func(rawURL string) *urlreplacer.Replacers {
+		var replacers *urlreplacer.Replacers
+
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, rawURL, nil)
+		helpers.NormaliseRequest(request)
+
+		next := infra.HandlerFunc(func(_ contracts.ResponseWriter, request *contracts.Request) error {
+			var err error
+
+			replacers, err = urlreplacer.FromContext(request.Context())
+
+			return err
+		})
+		handler := infra.Wrap(middleware, next)
+		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request))
+
+		return replacers
+	}
+
+	first := serve("http://acme.local.dev:3000/original")
+
+	target, err := first.Target.Replace("http://acme.local.dev:3000/rewritten?a=1")
+	require.NoError(t, err)
+	assert.Equal(t, "https://auth.api.com/rewritten?a=1", target)
+
+	source, err := first.Source.Replace("https://auth.api.com/next")
+	require.NoError(t, err)
+	assert.Equal(t, "http://acme.local.dev:3000/next", source)
+
+	assert.Same(t, first, serve("http://acme.local.dev:3000/other"))
+	assert.NotSame(t, first, serve("http://globex.local.dev:3000/original"))
 }

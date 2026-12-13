@@ -31,7 +31,7 @@ func (disconnectedWriter) Write([]byte) (int, error) {
 func TestCacheMiddlewareClientDisconnect(t *testing.T) {
 	store := lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))
 	middleware := cache.NewMiddleware(
-		cache.WithCacheStorage(store),
+		store,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{"/api/**"}),
 	)

@@ -18,11 +18,11 @@ import (
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/handler/rewrite"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
@@ -37,12 +37,8 @@ type Middleware struct {
 	pathGlobs config.CacheGlobs
 }
 
-func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{}, options)
-
-	helpers.AssertIsDefined(middleware.cache, "Cache storage is not configured")
-
-	return middleware
+func NewMiddleware(store contracts.Cache, options ...MiddlewareOption) *Middleware {
+	return helpers.ApplyOptions(&Middleware{cache: store}, options)
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -312,11 +308,17 @@ func (m *Middleware) isCacheableRequest(request *contracts.Request) (bool, error
 
 func (m *Middleware) extractCacheKey(request *contracts.Request) string {
 	requestURL := request.URL
-	upstream := rewrite.GetRewriteHost(request)
+
+	var upstream string
+
+	replacers, err := urlreplacer.FromContext(request.Context())
+	if err == nil {
+		upstream = replacers.Upstream
+	}
 
 	// The store is shared by every mapping of a configuration generation, so the
 	// key must identify the listener (scheme and port), not just the host name,
-	// and the upstream host a rewrite sends the request to.
+	// and the upstream host the request goes to.
 	return fmt.Sprintf("[%s]%s://%s%s?%s#%s>%s",
 		request.Method, requestURL.Scheme, strings.ToLower(requestURL.Host), requestURL.Path,
 		urlt.URL_Query(requestURL).Encode(), acceptEncoding(request.Header), upstream)
@@ -353,11 +355,5 @@ func WithMethods(methods []string) MiddlewareOption {
 func WithGlobs(globs config.CacheGlobs) MiddlewareOption {
 	return func(m *Middleware) {
 		m.pathGlobs = globs
-	}
-}
-
-func WithCacheStorage(cache contracts.Cache) MiddlewareOption {
-	return func(m *Middleware) {
-		m.cache = cache
 	}
 }

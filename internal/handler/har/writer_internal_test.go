@@ -40,7 +40,7 @@ func TestNewWriter(t *testing.T) {
 	t.Run("publishes a notice when the file cannot be written", func(t *testing.T) {
 		publisher := &testutils.EventRecorder{}
 		writer := NewWriter("/out.har",
-			WithFileSystem(afero.NewReadOnlyFs(afero.NewMemMapFs())),
+			afero.NewReadOnlyFs(afero.NewMemMapFs()),
 			WithPublisher(publisher),
 		)
 
@@ -53,7 +53,7 @@ func TestNewWriter(t *testing.T) {
 
 	t.Run("names uncors and its version as the creator", func(t *testing.T) {
 		fs := afero.NewMemMapFs()
-		writer := NewWriter("/out.har", WithFileSystem(fs), WithVersion("v1.2.3"))
+		writer := NewWriter("/out.har", fs, WithVersion("v1.2.3"))
 
 		require.NoError(t, writer.Close())
 
@@ -65,11 +65,5 @@ func TestNewWriter(t *testing.T) {
 		archive, err := harlib.Decode(file)
 		require.NoError(t, err)
 		assert.Equal(t, harlib.Creator{Name: "uncors", Version: "v1.2.3"}, archive.Log.Creator)
-	})
-
-	t.Run("requires a file system", func(t *testing.T) {
-		assert.PanicsWithValue(t, "HARWriter: File system is not configured", func() {
-			NewWriter("out.har")
-		})
 	})
 }

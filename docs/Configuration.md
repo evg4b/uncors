@@ -179,8 +179,9 @@ mappings[0].mocks[0].response.cod: unknown field (line 8)
 
 UNCORS watches the configuration file and restarts with the new version when
 it changes. If the new version is invalid, UNCORS prints the error and keeps
-the previous configuration. A reload clears the response cache and starts new
-HAR recordings.
+the previous configuration. The response cache survives a reload when
+`cache-config` is unchanged, and a HAR recording continues in the same file
+when its `har.file` path is unchanged.
 
 > [!NOTE]
 > A reload does not drop connections on ports that stay in the file with the

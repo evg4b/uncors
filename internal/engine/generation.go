@@ -3,13 +3,12 @@ package engine
 import (
 	"context"
 	"errors"
-	"io"
+	"fmt"
 	"net"
 	"net/http"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
@@ -36,14 +35,14 @@ type Generation struct {
 	fs          afero.Fs
 	publisher   events.Publisher
 	version     string
+	resources   *resources
 	cacheConfig *config.CacheConfig
 	cacheStore  contracts.Cache
 	proxyURL    string
 	client      *http.Client
 
-	targets    []server.Target
-	closers    []io.Closer
-	harWriters []*harlib.Writer
+	targets  []server.Target
+	releases []func(discard bool) error
 }
 
 var _ router.Factory = (*Generation)(nil)
@@ -62,6 +61,7 @@ func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.Uncor
 		fs:          e.fs,
 		publisher:   e.publisher,
 		version:     e.version,
+		resources:   e.resources,
 		cacheConfig: &uncorsConfig.CacheConfig,
 		proxyURL:    uncorsConfig.Proxy,
 	}
@@ -90,38 +90,48 @@ func (g *Generation) Discard() error {
 	return g.release(true)
 }
 
+func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, error) {
+	from, to := mapping.From.String(), mapping.To.String()
+
+	replacers, err := acquire(g, g.resources.replacers, from+" "+to, func() (*urlreplacer.Replacers, error) {
+		return urlreplacer.NewReplacers(from, to)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to configure url mappings: %w", err)
+	}
+
+	return replacers, nil
+}
+
 func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
 	return cache.NewMiddleware(
+		g.cacheStore,
 		cache.WithMethods(g.cacheConfig.Methods),
-		cache.WithCacheStorage(g.cacheStore),
 		cache.WithGlobs(globs),
 	)
 }
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {
-	writer := register(g, har.NewWriter(harConfig.File,
-		har.WithFileSystem(g.fs),
-		har.WithPublisher(g.publisher),
-		har.WithVersion(g.version),
-	))
-	g.harWriters = append(g.harWriters, writer)
+	writer, _ := acquire(g, g.resources.harFiles, filepath.Clean(harConfig.File), func() (*harlib.Writer, error) {
+		return har.NewWriter(harConfig.File, g.fs,
+			har.WithPublisher(g.publisher),
+			har.WithVersion(g.version),
+		), nil
+	})
 
-	return har.NewMiddleware(
-		har.WithWriter(writer),
-		har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders),
-	)
+	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))
 }
 
 func (g *Generation) StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware {
 	return static.NewMiddleware(
-		static.WithFileSystem(afero.NewBasePathFs(g.fs, dir.Dir)),
+		afero.NewBasePathFs(g.fs, dir.Dir),
 		static.WithIndex(dir.Index),
 		static.WithPrefix(path),
 	)
 }
 
 func (g *Generation) RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware {
-	return rewrite.NewMiddleware(rewrite.WithRewritingOptions(rewriting))
+	return rewrite.NewMiddleware(rewriting)
 }
 
 func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware {
@@ -132,65 +142,43 @@ func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Mid
 }
 
 func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
-	return mock.NewHandler(
-		mock.WithResponse(response),
-		mock.WithFileSystem(g.fs),
-		mock.WithAfter(time.After),
-	)
+	return mock.NewHandler(response, g.fs)
 }
 
-func (g *Generation) ScriptHandler(
-	scriptConfig *config.Script,
-	replacers urlreplacer.ReplacerFactory,
-) contracts.Handler {
-	return script.NewHandler(
-		script.WithScript(scriptConfig),
-		script.WithFileSystem(g.fs),
-		script.WithURLReplacerFactory(replacers),
-	)
+func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handler {
+	return script.NewHandler(scriptConfig, g.fs)
 }
 
-func (g *Generation) ProxyHandler(replacers urlreplacer.ReplacerFactory) contracts.Handler {
-	return proxy.NewHandler(
-		proxy.WithURLReplacerFactory(replacers),
-		proxy.WithHTTPClient(g.client),
-	)
-}
-
-func (g *Generation) discardReplacedHAR(next *Generation) {
-	for _, writer := range g.harWriters {
-		if slices.ContainsFunc(next.harWriters, func(other *harlib.Writer) bool {
-			return filepath.Clean(other.Path()) == filepath.Clean(writer.Path())
-		}) {
-			_ = writer.Discard()
-		}
-	}
+func (g *Generation) ProxyHandler() contracts.Handler {
+	return proxy.NewHandler(g.client)
 }
 
 func (g *Generation) openCache() error {
-	store, err := cache.NewRistrettoCache(g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+	key := fmt.Sprintf("%d %s", g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+
+	store, err := acquire(g, g.resources.caches, key, func() (*cache.RistrettoCache, error) {
+		return cache.NewRistrettoCache(g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+	})
 	if err != nil {
 		return err
 	}
 
-	g.cacheStore = register(g, store)
+	g.cacheStore = store
 
 	return nil
 }
 
-// Shared by every listener of the generation; closing it drops idle upstream connections.
+// Shared by every listener, and by the next generation while the proxy stays
+// the same, so upstream connections outlive a reload.
 func (g *Generation) openClient() error {
-	client, err := infra.MakeHTTPClient(g.proxyURL)
+	client, err := acquire(g, g.resources.clients, g.proxyURL, func() (*http.Client, error) {
+		return infra.MakeHTTPClient(g.proxyURL)
+	})
 	if err != nil {
 		return err
 	}
 
 	g.client = client
-	register(g, closerFunc(func() error {
-		client.CloseIdleConnections()
-
-		return nil
-	}))
 
 	return nil
 }
@@ -218,20 +206,14 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 	targets := make([]server.Target, 0, len(groupedMappings))
 
 	for _, group := range groupedMappings {
-		replacers, err := urlreplacer.NewURLReplacerFactory(group.Mappings)
+		handler, err := router.NewRouter(group.Mappings, g)
 		if err != nil {
 			return nil, err
 		}
 
 		targets = append(targets, server.Target{
-			Address: net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
-			Handler: router.NewRouter(
-				group.Mappings,
-				router.WithFactory(g),
-				router.WithDefaultHandler(g.ProxyHandler(replacers)),
-				router.WithURLReplacerFactory(replacers),
-				router.WithCacheMiddlewareFactory(g.CacheMiddleware),
-			),
+			Address:   net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
+			Handler:   handler,
 			EnableTLS: group.Scheme == "https",
 		})
 	}
@@ -239,41 +221,27 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 	return targets, nil
 }
 
-type closerFunc func() error
+func acquire[T any](generation *Generation, pool *shared[T], key string, create func() (T, error)) (T, error) {
+	value, err := pool.acquire(key, create)
+	if err != nil {
+		return value, err
+	}
 
-func (f closerFunc) Close() error {
-	return f()
-}
+	generation.releases = append(generation.releases, func(discard bool) error {
+		return pool.release(key, discard)
+	})
 
-func register[T io.Closer](generation *Generation, resource T) T {
-	generation.closers = append(generation.closers, resource)
-
-	return resource
-}
-
-type discarder interface {
-	Discard() error
+	return value, nil
 }
 
 func (g *Generation) release(discard bool) error {
-	errs := make([]error, 0, len(g.closers))
+	errs := make([]error, 0, len(g.releases))
 
-	for _, closer := range slices.Backward(g.closers) {
-		var err error
-
-		if resource, ok := closer.(discarder); ok && discard {
-			err = resource.Discard()
-		} else {
-			err = closer.Close()
-		}
-
-		if err != nil {
-			errs = append(errs, err)
-		}
+	for _, release := range slices.Backward(g.releases) {
+		errs = append(errs, release(discard))
 	}
 
-	g.closers = nil
-	g.harWriters = nil
+	g.releases = nil
 	g.cacheStore = nil
 	g.client = nil
 

@@ -185,8 +185,9 @@ type Middleware interface {
 
 Handlers return errors instead of writing error pages themselves;
 `infra.CastToHTTPHandler`, which wraps every route, logs them and turns them
-into responses. Components are built with
-functional options (`helpers.ApplyOptions`) and wired in `engine.Generation`.
+into responses. Components take what they need as constructor arguments and
+the rest as functional options (`helpers.ApplyOptions`); they are built and
+wired in `engine.Generation`.
 
 ## HAR collector
 

@@ -8,14 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evg4b/uncors/internal/config"
-	"github.com/evg4b/uncors/internal/handler/proxy"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/urlreplacer"
-	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/samber/lo"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -39,16 +35,15 @@ func (r *flushRecorder) Flush() {
 	r.flushed <- r.Body.String()
 }
 
-func streamingHandler(response *http.Response) *proxy.Handler {
-	return proxy.NewHandler(
-		proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+func streamingHandler(t *testing.T, response *http.Response) contracts.Handler {
+	t.Helper()
+
+	return premiumProxy(t,
+		testutils.NewTestClient(func(req *http.Request) *http.Response {
 			response.Request = req
 
 			return response
-		})),
-		proxy.WithURLReplacerFactory(lo.Must(urlreplacer.NewURLReplacerFactory(config.Mappings{
-			{From: hosts.Parse("http://premium.local.com"), To: hosts.Parse("https://premium.api.com")},
-		}))),
+		}),
 	)
 }
 
@@ -69,7 +64,7 @@ func TestProxyHandlerStreaming(t *testing.T) {
 
 			t.Cleanup(func() { _ = upstreamWriter.Close() })
 
-			handler := streamingHandler(&http.Response{
+			handler := streamingHandler(t, &http.Response{
 				StatusCode:    http.StatusOK,
 				Header:        http.Header{headers.ContentType: {testCase.contentType}},
 				Body:          upstream,
@@ -102,7 +97,7 @@ func TestProxyHandlerStreaming(t *testing.T) {
 	t.Run("does not flush a body of known length", func(t *testing.T) {
 		const body = `{"id":1}`
 
-		handler := streamingHandler(&http.Response{
+		handler := streamingHandler(t, &http.Response{
 			StatusCode:    http.StatusOK,
 			Header:        http.Header{headers.ContentType: {"application/json"}},
 			Body:          io.NopCloser(strings.NewReader(body)),

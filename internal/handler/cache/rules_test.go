@@ -37,7 +37,7 @@ func newCachedServer(t *testing.T, serve func(contracts.ResponseWriter, *contrac
 
 	counter := testutils.NewCounter(serve)
 	middleware := cache.NewMiddleware(
-		cache.WithCacheStorage(store),
+		store,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{"/api/**"}),
 	)
@@ -112,7 +112,7 @@ func TestCacheMiddlewareStoredHeaders(t *testing.T) {
 	})
 
 	middleware := cache.NewMiddleware(
-		cache.WithCacheStorage(storage),
+		storage,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{"/api/**"}),
 	)

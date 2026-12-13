@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/telemetry"
-	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
@@ -43,22 +43,32 @@ func (discardLogs) Export(context.Context, []sdklog.Record) error { return nil }
 func (discardLogs) Shutdown(context.Context) error                { return nil }
 func (discardLogs) ForceFlush(context.Context) error              { return nil }
 
+type stubProxyFactory struct {
+	*engine.Generation
+}
+
+func (stubProxyFactory) ProxyHandler() contracts.Handler {
+	return proxy.NewHandler(
+		&http.Client{Transport: telemetry.WrapTransport(stubTransport{})},
+	)
+}
+
 func benchmarkRequest(b *testing.B) {
 	b.Helper()
 
-	mappings := config.Mappings{{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()}}
+	benchmarkMapping(b, config.Mapping{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()})
+}
+
+func benchmarkMapping(b *testing.B, mapping config.Mapping) {
+	b.Helper()
+
+	mappings := config.Mappings{mapping}
 
 	generation := lo.Must(engine.New(afero.NewMemMapFs()).BuildGeneration(&config.UncorsConfig{}))
 
 	b.Cleanup(func() { _ = generation.Close() })
 
-	handler := router.NewRouter(mappings,
-		router.WithFactory(generation),
-		router.WithDefaultHandler(proxy.NewHandler(
-			proxy.WithURLReplacerFactory(lo.Must(urlreplacer.NewURLReplacerFactory(mappings))),
-			proxy.WithHTTPClient(&http.Client{Transport: telemetry.WrapTransport(stubTransport{})}),
-		)),
-	)
+	handler := lo.Must(router.NewRouter(mappings, &stubProxyFactory{Generation: generation}))
 	instance := server.New(nil, events.NoopPublisher{})
 
 	b.ReportAllocs()
@@ -71,6 +81,18 @@ func benchmarkRequest(b *testing.B) {
 
 func BenchmarkRequestDisabled(b *testing.B) {
 	benchmarkRequest(b)
+}
+
+func BenchmarkRequestRewriteHost(b *testing.B) {
+	benchmarkMapping(b, config.Mapping{
+		From: hosts.Localhost.HTTP(),
+		To:   hosts.Github.HTTPS(),
+		Rewrites: config.RewriteOptions{{
+			From: "/api/users",
+			To:   "/users",
+			Host: hosts.Parse("https://api.github.com"),
+		}},
+	})
 }
 
 func BenchmarkRequestEnabled(b *testing.B) {

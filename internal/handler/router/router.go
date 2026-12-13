@@ -22,13 +22,17 @@ func setDefaultHandler(router *mux.Router, handler contracts.Handler) {
 	router.MethodNotAllowedHandler = httpHandler
 }
 
+// Factory builds everything the router puts on its routes.
 type Factory interface {
+	Replacers(mapping config.Mapping) (*urlreplacer.Replacers, error)
+	ProxyHandler() contracts.Handler
+	CacheMiddleware(globs config.CacheGlobs) contracts.Middleware
+	HARMiddleware(harConfig *config.HARConfig) contracts.Middleware
 	StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware
 	RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware
-	HARMiddleware(harConfig *config.HARConfig) contracts.Middleware
-	ScriptHandler(scriptConfig *config.Script, replacers urlreplacer.ReplacerFactory) contracts.Handler
 	OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware
 	MockHandler(response *config.Response) contracts.Handler
+	ScriptHandler(scriptConfig *config.Script) contracts.Handler
 }
 
 type Router struct {
@@ -36,22 +40,22 @@ type Router struct {
 
 	defaultHandler contracts.Handler
 	factory        Factory
-	replacers      urlreplacer.ReplacerFactory
-
-	cacheMiddlewareFactory CacheMiddlewareFactory
 }
 
-func NewRouter(mappings config.Mappings, options ...Option) *Router {
+func NewRouter(mappings config.Mappings, factory Factory) (*Router, error) {
 	instance := Router{
-		Router: mux.NewRouter().SkipClean(true),
-	}
-
-	for _, option := range options {
-		option(&instance)
+		Router:         mux.NewRouter().SkipClean(true),
+		defaultHandler: factory.ProxyHandler(),
+		factory:        factory,
 	}
 
 	for _, mapping := range mappings {
-		instance.registerMapping(mapping)
+		replacers, err := factory.Replacers(mapping)
+		if err != nil {
+			return nil, err
+		}
+
+		instance.registerMapping(mapping, replacers)
 	}
 
 	setDefaultHandler(instance.Router, infra.HandlerFunc(func(_ contracts.ResponseWriter, request *http.Request) error {
@@ -62,10 +66,10 @@ func NewRouter(mappings config.Mappings, options ...Option) *Router {
 		return fmt.Errorf("%w: %s", infra.ErrHostNotMapped, request.Host)
 	}))
 
-	return &instance
+	return &instance, nil
 }
 
-func (r *Router) registerMapping(mapping config.Mapping) {
+func (r *Router) registerMapping(mapping config.Mapping, replacers *urlreplacer.Replacers) {
 	router := r.Router.Host(mapping.From.Hostname).
 		Subrouter()
 
@@ -81,7 +85,7 @@ func (r *Router) registerMapping(mapping config.Mapping) {
 				attribute.String("uncors.static.index", staticDir.Index),
 			},
 		)...)
-		registerPrefixHandler(router, staticDir.Path, handler)
+		registerPrefixHandler(router, staticDir.Path, withReplacers(replacers, handler))
 	}
 
 	registerMatchedRoutes(mapping.Mocks,
@@ -98,12 +102,12 @@ func (r *Router) registerMapping(mapping config.Mapping) {
 	registerMatchedRoutes(mapping.Scripts,
 		func(s *config.Script) *config.RequestMatcher { return &s.Matcher },
 		func(index int, def *config.Script) {
-			script := r.withPreflight(mapping, def.Matcher, r.factory.ScriptHandler(def, r.replacers))
+			script := r.withPreflight(mapping, def.Matcher, r.factory.ScriptHandler(def))
 			handler := traced(checkOrigin(mapping.AllowedOrigins, script), slices.Concat(
 				mappingAttributes(mapping, routeScript),
 				matcherAttributes(def.Matcher, index),
 			)...)
-			registerRoute(createRoute(router, def.Matcher), handler)
+			registerRoute(createRoute(router, def.Matcher), withReplacers(replacers, handler))
 		})
 
 	for index, rewrite := range mapping.Rewrites {
@@ -115,10 +119,11 @@ func (r *Router) registerMapping(mapping config.Mapping) {
 			},
 		)...)
 
-		registerPathHandler(router, rewrite.From, handler)
+		registerPathHandler(router, rewrite.From, withReplacers(replacers, handler))
 	}
 
-	setDefaultHandler(router, traced(defaultHandler, mappingAttributes(mapping, routeDefault)...))
+	defaultRoute := traced(defaultHandler, mappingAttributes(mapping, routeDefault)...)
+	setDefaultHandler(router, withReplacers(replacers, defaultRoute))
 }
 
 func (r *Router) prepareDefaultHandler(mapping config.Mapping) contracts.Handler {
@@ -145,7 +150,7 @@ func (r *Router) withPreflight(
 
 func (r *Router) recordedHandler(mapping config.Mapping, handler contracts.Handler) contracts.Handler {
 	if len(mapping.Cache) > 0 {
-		handler = infra.Wrap(r.cacheMiddlewareFactory(mapping.Cache), handler)
+		handler = infra.Wrap(r.factory.CacheMiddleware(mapping.Cache), handler)
 	}
 
 	if mapping.HAR.Enabled() {
@@ -162,5 +167,13 @@ func bypassOnUpgrade(handler, upgradeHandler contracts.Handler) contracts.Handle
 		}
 
 		return handler.ServeHTTP(writer, request)
+	})
+}
+
+// withReplacers gives the handlers of a mapping its URL replacers. A rewrite
+// with a host replaces them further down.
+func withReplacers(replacers *urlreplacer.Replacers, handler contracts.Handler) contracts.Handler {
+	return infra.HandlerFunc(func(writer contracts.ResponseWriter, request *contracts.Request) error {
+		return handler.ServeHTTP(writer, request.WithContext(urlreplacer.WithReplacers(request.Context(), replacers)))
 	})
 }
