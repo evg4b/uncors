@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
@@ -106,37 +105,33 @@ func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, 
 
 func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
 	return cache.NewMiddleware(
+		g.cacheStore,
 		cache.WithMethods(g.cacheConfig.Methods),
-		cache.WithCacheStorage(g.cacheStore),
 		cache.WithGlobs(globs),
 	)
 }
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {
 	writer, _ := acquire(g, g.resources.harFiles, filepath.Clean(harConfig.File), func() (*harlib.Writer, error) {
-		return har.NewWriter(harConfig.File,
-			har.WithFileSystem(g.fs),
+		return har.NewWriter(harConfig.File, g.fs,
 			har.WithPublisher(g.publisher),
 			har.WithVersion(g.version),
 		), nil
 	})
 
-	return har.NewMiddleware(
-		har.WithWriter(writer),
-		har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders),
-	)
+	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))
 }
 
 func (g *Generation) StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware {
 	return static.NewMiddleware(
-		static.WithFileSystem(afero.NewBasePathFs(g.fs, dir.Dir)),
+		afero.NewBasePathFs(g.fs, dir.Dir),
 		static.WithIndex(dir.Index),
 		static.WithPrefix(path),
 	)
 }
 
 func (g *Generation) RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware {
-	return rewrite.NewMiddleware(rewrite.WithRewritingOptions(rewriting))
+	return rewrite.NewMiddleware(rewriting)
 }
 
 func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware {
@@ -147,24 +142,15 @@ func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Mid
 }
 
 func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
-	return mock.NewHandler(
-		mock.WithResponse(response),
-		mock.WithFileSystem(g.fs),
-		mock.WithAfter(time.After),
-	)
+	return mock.NewHandler(response, g.fs)
 }
 
 func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handler {
-	return script.NewHandler(
-		script.WithScript(scriptConfig),
-		script.WithFileSystem(g.fs),
-	)
+	return script.NewHandler(scriptConfig, g.fs)
 }
 
 func (g *Generation) ProxyHandler() contracts.Handler {
-	return proxy.NewHandler(
-		proxy.WithHTTPClient(g.client),
-	)
+	return proxy.NewHandler(g.client)
 }
 
 func (g *Generation) openCache() error {

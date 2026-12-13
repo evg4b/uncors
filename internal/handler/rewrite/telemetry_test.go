@@ -19,11 +19,11 @@ import (
 
 func TestMiddlewareLogs(t *testing.T) {
 	recorded := testutils.Telemetry(t)
-	middleware := rewrite.NewMiddleware(rewrite.WithRewritingOptions(&config.RewritingOption{
+	middleware := rewrite.NewMiddleware(&config.RewritingOption{
 		From: "/original",
 		To:   "/rewritten",
 		Host: urlt.Host{Hostname: "example.com"},
-	}))
+	})
 	handler := infra.Wrap(middleware, infra.HandlerFunc(func(contracts.ResponseWriter, *contracts.Request) error {
 		return nil
 	}))

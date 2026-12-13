@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -22,14 +21,14 @@ func TestProxyHandlerLogs(t *testing.T) {
 
 		recorded := testutils.Telemetry(t)
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+			testutils.NewTestClient(func(req *http.Request) *http.Response {
 				return &http.Response{
 					StatusCode: status,
 					Header:     http.Header{},
 					Body:       io.NopCloser(strings.NewReader("")),
 					Request:    req,
 				}
-			})),
+			}),
 		)
 
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/api", nil)

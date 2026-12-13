@@ -37,12 +37,8 @@ type Middleware struct {
 	pathGlobs config.CacheGlobs
 }
 
-func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{}, options)
-
-	helpers.AssertIsDefined(middleware.cache, "Cache storage is not configured")
-
-	return middleware
+func NewMiddleware(store contracts.Cache, options ...MiddlewareOption) *Middleware {
+	return helpers.ApplyOptions(&Middleware{cache: store}, options)
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -359,11 +355,5 @@ func WithMethods(methods []string) MiddlewareOption {
 func WithGlobs(globs config.CacheGlobs) MiddlewareOption {
 	return func(m *Middleware) {
 		m.pathGlobs = globs
-	}
-}
-
-func WithCacheStorage(cache contracts.Cache) MiddlewareOption {
-	return func(m *Middleware) {
-		m.cache = cache
 	}
 }

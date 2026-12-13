@@ -68,8 +68,8 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(fileSystem),
+					&testCase.response,
+					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
@@ -89,9 +89,8 @@ func TestHandler(t *testing.T) {
 	t.Run("file content releases the file handle", func(t *testing.T) {
 		trackingFs := testutils.NewTrackingFs(fileSystem)
 		handler := mock.NewHandler(
-			mock.WithResponse(&config.Response{File: jsonFile}),
-			mock.WithFileSystem(trackingFs),
-			mock.WithAfter(time.After),
+			&config.Response{File: jsonFile},
+			trackingFs,
 		)
 
 		recorder := httptest.NewRecorder()
@@ -152,8 +151,8 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(fileSystem),
+					&testCase.response,
+					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
@@ -234,8 +233,8 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(fileSystem),
+					&testCase.response,
+					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
@@ -288,8 +287,8 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(fileSystem),
+					&testCase.response,
+					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
@@ -319,9 +318,8 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(fileSystem),
-					mock.WithAfter(time.After),
+					&testCase.response,
+					fileSystem,
 				)
 
 				recorder := httptest.NewRecorder()
@@ -394,9 +392,8 @@ func TestHandler(t *testing.T) {
 			t.Run(testCase.name, func(t *testing.T) {
 				trackingFs := testutils.NewTrackingFs(fileSystem)
 				handler := mock.NewHandler(
-					mock.WithResponse(&testCase.response),
-					mock.WithFileSystem(trackingFs),
-					mock.WithAfter(time.After),
+					&testCase.response,
+					trackingFs,
 				)
 
 				recorder := httptest.NewRecorder()
@@ -413,9 +410,8 @@ func TestHandler(t *testing.T) {
 
 	t.Run("file with 200 code supports range requests", func(t *testing.T) {
 		handler := mock.NewHandler(
-			mock.WithResponse(&config.Response{Code: http.StatusOK, File: textFile}),
-			mock.WithFileSystem(fileSystem),
-			mock.WithAfter(time.After),
+			&config.Response{Code: http.StatusOK, File: textFile},
+			fileSystem,
 		)
 
 		recorder := httptest.NewRecorder()
@@ -430,9 +426,8 @@ func TestHandler(t *testing.T) {
 
 	t.Run("file with other code ignores range requests", func(t *testing.T) {
 		handler := mock.NewHandler(
-			mock.WithResponse(&config.Response{Code: http.StatusNotFound, File: textFile}),
-			mock.WithFileSystem(fileSystem),
-			mock.WithAfter(time.After),
+			&config.Response{Code: http.StatusNotFound, File: textFile},
+			fileSystem,
 		)
 
 		recorder := httptest.NewRecorder()
@@ -447,8 +442,8 @@ func TestHandler(t *testing.T) {
 
 	t.Run("undefined response error", func(t *testing.T) {
 		handler := mock.NewHandler(
-			mock.WithResponse(&config.Response{}),
-			mock.WithFileSystem(fileSystem),
+			&config.Response{},
+			fileSystem,
 			mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 				return time.After(time.Nanosecond)
 			}),
@@ -465,8 +460,8 @@ func TestHandler(t *testing.T) {
 	t.Run("raw content longer than sniff limit gets truncated for detection", func(t *testing.T) {
 		longRaw := string(make([]byte, 600))
 		handler := mock.NewHandler(
-			mock.WithResponse(&config.Response{Raw: longRaw}),
-			mock.WithFileSystem(fileSystem),
+			&config.Response{Raw: longRaw},
+			fileSystem,
 			mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 				return time.After(time.Nanosecond)
 			}),
@@ -540,8 +535,8 @@ func TestHandler(t *testing.T) {
 				t.Run(testCase.name, func(t *testing.T) {
 					called := false
 					handler := mock.NewHandler(
-						mock.WithResponse(&testCase.response),
-						mock.WithFileSystem(fileSystem),
+						&testCase.response,
+						fileSystem,
 						mock.WithAfter(func(duration time.Duration) <-chan time.Time {
 							assert.Equal(t, testCase.expected, duration)
 
@@ -564,13 +559,12 @@ func TestHandler(t *testing.T) {
 
 		t.Run("correctly cancel delay", func(t *testing.T) {
 			handler := mock.NewHandler(
-				mock.WithResponse(&config.Response{
+				&config.Response{
 					Code:  http.StatusOK,
 					Delay: 1 * time.Hour,
 					Raw:   "Text content",
-				}),
-				mock.WithFileSystem(fileSystem),
-				mock.WithAfter(time.After),
+				},
+				fileSystem,
 			)
 
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)

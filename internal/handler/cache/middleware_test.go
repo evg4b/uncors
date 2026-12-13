@@ -41,7 +41,7 @@ func TestCacheMiddleware(t *testing.T) {
 
 	store := lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))
 	middleware := cache.NewMiddleware(
-		cache.WithCacheStorage(store),
+		store,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{
 			"/translations",
@@ -187,7 +187,7 @@ func TestCacheMiddleware(t *testing.T) {
 		testHandler.Reset()
 
 		middleware := cache.NewMiddleware(
-			cache.WithCacheStorage(lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))),
+			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods([]string{http.MethodGet}),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
 		)
@@ -209,7 +209,7 @@ func TestCacheMiddleware(t *testing.T) {
 
 	t.Run("should not share cached responses between ports of one host", func(t *testing.T) {
 		middleware := cache.NewMiddleware(
-			cache.WithCacheStorage(lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))),
+			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods([]string{http.MethodGet}),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
 		)
@@ -267,7 +267,7 @@ func TestCacheMiddleware(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				middleware := cache.NewMiddleware(
-					cache.WithCacheStorage(lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))),
+					lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 					cache.WithMethods([]string{http.MethodGet}),
 					cache.WithGlobs(config.CacheGlobs{cacheGlob}),
 				)
@@ -308,7 +308,7 @@ func TestCacheMiddleware(t *testing.T) {
 		testHandler.Reset()
 
 		middleware := cache.NewMiddleware(
-			cache.WithCacheStorage(lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))),
+			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods(methods),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
 		)
@@ -362,7 +362,7 @@ func TestCacheMiddlewareTruncatedCapture(t *testing.T) {
 			}
 
 			middleware := cache.NewMiddleware(
-				cache.WithCacheStorage(storage),
+				storage,
 				cache.WithMethods([]string{http.MethodGet}),
 				cache.WithGlobs(config.CacheGlobs{"/**"}),
 			)
@@ -428,7 +428,7 @@ func TestCacheMiddlewareAge(t *testing.T) {
 			}, true)
 
 			middleware := cache.NewMiddleware(
-				cache.WithCacheStorage(storage),
+				storage,
 				cache.WithMethods([]string{http.MethodGet}),
 				cache.WithGlobs(config.CacheGlobs{"/**"}),
 			)

@@ -25,10 +25,10 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				To:   expectedURL,
 				Host: expectedHost,
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -55,10 +55,10 @@ func TestMiddlewareWrap(t *testing.T) {
 
 	t.Run("preserves the query string", func(t *testing.T) {
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				From: "/api/v1/users",
 				To:   "/v2/users",
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -84,9 +84,9 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			rewrite.WithRewritingOptions(&config.RewritingOption{
+			&config.RewritingOption{
 				To: expectedURL,
-			}),
+			},
 		)
 
 		recorder := httptest.NewRecorder()
@@ -141,7 +141,7 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			middleware := rewrite.NewMiddleware(
-				rewrite.WithRewritingOptions(&config.RewritingOption{To: testCase.to}),
+				&config.RewritingOption{To: testCase.to},
 			)
 
 			for range 50 {
@@ -166,10 +166,10 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 }
 
 func TestMiddlewareReplacers(t *testing.T) {
-	middleware := rewrite.NewMiddleware(rewrite.WithRewritingOptions(&config.RewritingOption{
+	middleware := rewrite.NewMiddleware(&config.RewritingOption{
 		To:   "/rewritten",
 		Host: urlt.Host{Scheme: "https", Hostname: "auth.api.com"},
-	}))
+	})
 
 	serve := func(rawURL string) *urlreplacer.Replacers {
 		var replacers *urlreplacer.Replacers

@@ -49,7 +49,7 @@ type stubProxyFactory struct {
 
 func (stubProxyFactory) ProxyHandler() contracts.Handler {
 	return proxy.NewHandler(
-		proxy.WithHTTPClient(&http.Client{Transport: telemetry.WrapTransport(stubTransport{})}),
+		&http.Client{Transport: telemetry.WrapTransport(stubTransport{})},
 	)
 }
 

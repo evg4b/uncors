@@ -40,8 +40,8 @@ func serveScript(
 	t.Helper()
 
 	handler := script.NewHandler(
-		script.WithScript(scriptConfig),
-		script.WithFileSystem(fs),
+		scriptConfig,
+		fs,
 	)
 
 	recorder := httptest.NewRecorder()
@@ -458,8 +458,8 @@ func TestScriptHandlerErrors(t *testing.T) {
 func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
 	fs := testutils.FsFromMap(t, map[string]string{"/script.lua": `response:WriteString("first")`})
 	handler := script.NewHandler(
-		script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")}),
-		script.WithFileSystem(fs),
+		&config.Script{Script: config.ScriptFile("/script.lua")},
+		fs,
 	)
 
 	serve := func() string {
@@ -509,8 +509,8 @@ response:WriteString(tostring(url) .. " " .. err)`,
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			var handler contracts.Handler = script.NewHandler(
-				script.WithScript(&config.Script{Script: config.InlineScript(testCase.script)}),
-				script.WithFileSystem(afero.NewMemMapFs()),
+				&config.Script{Script: config.InlineScript(testCase.script)},
+				afero.NewMemMapFs(),
 			)
 
 			if testCase.replacers {

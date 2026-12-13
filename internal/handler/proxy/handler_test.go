@@ -74,7 +74,7 @@ func TestProxyHandler(t *testing.T) {
 				})
 
 				handler := premiumProxy(t,
-					proxy.WithHTTPClient(httpClient),
+					httpClient,
 				)
 
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, targetURL.Path, http.NoBody)
@@ -125,7 +125,7 @@ func TestProxyHandler(t *testing.T) {
 				})
 
 				handler := premiumProxy(t,
-					proxy.WithHTTPClient(httpClient),
+					httpClient,
 				)
 
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, expectedURL.Path, http.NoBody)
@@ -159,7 +159,7 @@ func TestProxyHandler(t *testing.T) {
 		})
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "/", http.NoBody)
@@ -199,7 +199,7 @@ func TestProxyHandler(t *testing.T) {
 		})
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
@@ -231,7 +231,7 @@ func TestProxyHandler(t *testing.T) {
 		})
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
@@ -269,7 +269,7 @@ func TestProxyHandler(t *testing.T) {
 				var forwarded *http.Request
 
 				handler := premiumProxy(t,
-					proxy.WithHTTPClient(capturingClient(&forwarded)),
+					capturingClient(&forwarded),
 				)
 
 				req := premiumRequest(t, http.MethodGet, nil)
@@ -292,7 +292,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 		var forwarded *http.Request
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(capturingClient(&forwarded)),
+			capturingClient(&forwarded),
 		)
 
 		req := premiumRequest(t, http.MethodPost, io.NopCloser(strings.NewReader("hello")))
@@ -311,7 +311,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 		var forwarded *http.Request
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(capturingClient(&forwarded)),
+			capturingClient(&forwarded),
 		)
 
 		req := premiumRequest(t, http.MethodGet, nil)
@@ -328,7 +328,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 		var forwarded *http.Request
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(capturingClient(&forwarded)),
+			capturingClient(&forwarded),
 		)
 
 		req := premiumRequest(t, http.MethodGet, nil)
@@ -360,7 +360,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 		var forwarded *http.Request
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(capturingClient(&forwarded)),
+			capturingClient(&forwarded),
 		)
 
 		req := premiumRequest(t, http.MethodGet, nil)
@@ -379,7 +379,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 
 	t.Run("should not copy hop-by-hop response headers", func(t *testing.T) {
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+			testutils.NewTestClient(func(req *http.Request) *http.Response {
 				return &http.Response{
 					StatusCode: http.StatusOK,
 					Header: http.Header{
@@ -391,7 +391,7 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 					Body:    io.NopCloser(strings.NewReader("body")),
 					Request: req,
 				}
-			})),
+			}),
 		)
 
 		recorder := httptest.NewRecorder()
@@ -420,14 +420,14 @@ func TestProxyHandlerConnectionHeaders(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				handler := premiumProxy(t,
-					proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+					testutils.NewTestClient(func(req *http.Request) *http.Response {
 						return &http.Response{
 							StatusCode: testCase.status,
 							Header:     http.Header{"Content-Length": {"1234"}},
 							Body:       http.NoBody,
 							Request:    req,
 						}
-					})),
+					}),
 				)
 
 				recorder := httptest.NewRecorder()
@@ -456,7 +456,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		})
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
@@ -519,14 +519,14 @@ func TestProxyHandlerCookies(t *testing.T) {
 				}
 
 				handler := testutils.WithReplacers(t, testCase.from, "https://{tenant}.api.com", proxy.NewHandler(
-					proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+					testutils.NewTestClient(func(req *http.Request) *http.Response {
 						return &http.Response{
 							StatusCode: http.StatusOK,
 							Header:     http.Header{headers.SetCookie: {setCookie}},
 							Body:       http.NoBody,
 							Request:    req,
 						}
-					})),
+					}),
 				))
 
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+testCase.host+"/", http.NoBody)
@@ -551,7 +551,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		})
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
@@ -580,7 +580,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		})
 
 		handler := rewritingProxy(t, "http://premium.local.com", "premium.api.com",
-			proxy.WithHTTPClient(httpClient),
+			httpClient,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/app", http.NoBody)
@@ -603,7 +603,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		spans := testutils.Telemetry(t).Spans
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(httpMock),
+			httpMock,
 		)
 
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://premium.local.com/", http.NoBody)
@@ -631,7 +631,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 		t.Skip()
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(http.DefaultClient),
+			http.DefaultClient,
 		)
 
 		t.Run("should correctly create response", func(t *testing.T) {
@@ -758,7 +758,7 @@ func TestProxyHandlerRewriteScheme(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			handler := rewritingProxy(t, testCase.local, testCase.host,
-				proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+				testutils.NewTestClient(func(req *http.Request) *http.Response {
 					assert.Equal(t, testCase.target, req.URL.String())
 
 					return &http.Response{
@@ -770,7 +770,7 @@ func TestProxyHandlerRewriteScheme(t *testing.T) {
 						Body:    http.NoBody,
 						Request: req,
 					}
-				})),
+				}),
 			)
 
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, testCase.local+"/app", http.NoBody)
@@ -785,21 +785,21 @@ func TestProxyHandlerRewriteScheme(t *testing.T) {
 	}
 }
 
-func premiumProxy(t *testing.T, options ...proxy.HandlerOption) contracts.Handler {
+func premiumProxy(t *testing.T, client contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
-	return testutils.WithReplacers(t, "http://premium.local.com", "https://premium.api.com", proxy.NewHandler(options...))
+	return testutils.WithReplacers(t, "http://premium.local.com", "https://premium.api.com", proxy.NewHandler(client))
 }
 
-func rewritingProxy(t *testing.T, local, rewriteHost string, options ...proxy.HandlerOption) contracts.Handler {
+func rewritingProxy(t *testing.T, local, rewriteHost string, client contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
-	middleware := rewrite.NewMiddleware(rewrite.WithRewritingOptions(&config.RewritingOption{
+	middleware := rewrite.NewMiddleware(&config.RewritingOption{
 		To:   "/app",
 		Host: hosts.Parse(rewriteHost),
-	}))
+	})
 
-	handler := infra.Wrap(middleware, proxy.NewHandler(options...))
+	handler := infra.Wrap(middleware, proxy.NewHandler(client))
 
 	return testutils.WithReplacers(t, local, "https://premium.api.com", handler)
 }

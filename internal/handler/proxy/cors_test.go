@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
@@ -24,7 +23,7 @@ func TestProxyHandlerCors(t *testing.T) {
 		t.Helper()
 
 		handler := premiumProxy(t,
-			proxy.WithHTTPClient(testutils.NewTestClient(func(req *http.Request) *http.Response {
+			testutils.NewTestClient(func(req *http.Request) *http.Response {
 				return &http.Response{
 					Status:     "200 OK",
 					StatusCode: http.StatusOK,
@@ -32,7 +31,7 @@ func TestProxyHandlerCors(t *testing.T) {
 					Body:       io.NopCloser(strings.NewReader("")),
 					Request:    req,
 				}
-			})),
+			}),
 		)
 
 		recorder := httptest.NewRecorder()

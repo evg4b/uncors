@@ -11,6 +11,7 @@ import (
 	"github.com/evg4b/uncors/internal/handler/mock"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/testutils"
+	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/attribute"
@@ -34,7 +35,8 @@ func TestMockTelemetry(t *testing.T) {
 
 		recorded := testutils.Telemetry(t)
 		handler := mock.NewHandler(
-			mock.WithResponse(response),
+			response,
+			afero.NewMemMapFs(),
 			mock.WithAfter(func(time.Duration) <-chan time.Time { return after }),
 		)
 

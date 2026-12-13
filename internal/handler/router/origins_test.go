@@ -66,9 +66,9 @@ func originsRouter(t *testing.T) http.Handler {
 	return newRouter(t, testutils.FsFromMap(t, nil), config.Mappings{mapping("http://localhost"), forwarded}, client,
 		withCache(func(globs config.CacheGlobs) contracts.Middleware {
 			return cache.NewMiddleware(
+				store,
 				cache.WithGlobs(globs),
 				cache.WithMethods([]string{http.MethodGet}),
-				cache.WithCacheStorage(store),
 			)
 		}),
 	)

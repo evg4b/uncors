@@ -18,7 +18,7 @@ func TestStaticMiddlewareLogs(t *testing.T) {
 		t.Helper()
 
 		recorded := testutils.Telemetry(t)
-		handler := infra.Wrap(static.NewMiddleware(static.WithFileSystem(newStaticFs(t))),
+		handler := infra.Wrap(static.NewMiddleware(newStaticFs(t)),
 			infra.HandlerFunc(func(contracts.ResponseWriter, *contracts.Request) error { return nil }))
 
 		_, err := serveStatic(t, handler, path)

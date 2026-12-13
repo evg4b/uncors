@@ -34,8 +34,8 @@ func benchmarkScript(b *testing.B, source config.ScriptSource, body string) {
 	}
 
 	handler := testutils.WithReplacers(b, "http://localhost:3000", "https://api.example.com", script.NewHandler(
-		script.WithScript(&config.Script{Script: source}),
-		script.WithFileSystem(fs),
+		&config.Script{Script: source},
+		fs,
 	))
 
 	b.ReportAllocs()

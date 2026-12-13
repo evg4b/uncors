@@ -43,9 +43,8 @@ func newHARMiddleware(t *testing.T, opts ...har.MiddlewareOption) (*har.Middlewa
 	t.Helper()
 
 	path := filepath.Join(t.TempDir(), "test.har")
-	harWriter := har.NewWriter(path, har.WithFileSystem(afero.NewOsFs()))
-	opts = append([]har.MiddlewareOption{har.WithWriter(harWriter)}, opts...)
-	mdlw := har.NewMiddleware(opts...)
+	harWriter := har.NewWriter(path, afero.NewOsFs())
+	mdlw := har.NewMiddleware(harWriter, opts...)
 
 	return mdlw, harWriter, path
 }
@@ -479,14 +478,6 @@ func TestMiddleware_ResponseHTTPVersion(t *testing.T) {
 			assert.Equal(t, proto.name, archive.Log.Entries[0].Response.HTTPVersion)
 		})
 	}
-}
-
-func TestNewMiddleware_NilWriterPanic(t *testing.T) {
-	assert.PanicsWithValue(
-		t,
-		"HARMiddleware: Writer is not configured",
-		func() { har.NewMiddleware() },
-	)
 }
 
 func TestMiddleware_LargeRequestBody(t *testing.T) {

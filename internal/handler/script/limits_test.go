@@ -26,8 +26,8 @@ func serveWithTimeout(t *testing.T, source string, timeout time.Duration, reques
 	t.Helper()
 
 	handler := script.NewHandler(
-		script.WithScript(&config.Script{Script: config.InlineScript(source), Config: config.ScriptConfig{Timeout: timeout}}),
-		script.WithFileSystem(afero.NewMemMapFs()),
+		&config.Script{Script: config.InlineScript(source), Config: config.ScriptConfig{Timeout: timeout}},
+		afero.NewMemMapFs(),
 	)
 
 	return handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request)
@@ -91,11 +91,11 @@ func TestScriptHandlerOsExit(t *testing.T) {
 		recorder := httptest.NewRecorder()
 
 		handler := script.NewHandler(
-			script.WithScript(&config.Script{
+			&config.Script{
 				Script: config.InlineScript(`local ok = pcall(os.exit)
 response:WriteString(tostring(ok))`),
-			}),
-			script.WithFileSystem(afero.NewMemMapFs()),
+			},
+			afero.NewMemMapFs(),
 		)
 
 		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
@@ -110,11 +110,11 @@ func serveBody(t *testing.T, maxBodySize int64, body io.Reader) (*httptest.Respo
 	recorder := httptest.NewRecorder()
 
 	handler := script.NewHandler(
-		script.WithScript(&config.Script{
+		&config.Script{
 			Script: config.InlineScript("response:WriteString(tostring(#request.body))"),
 			Config: config.ScriptConfig{MaxBodySize: maxBodySize},
-		}),
-		script.WithFileSystem(afero.NewMemMapFs()),
+		},
+		afero.NewMemMapFs(),
 	)
 
 	return recorder, handler.ServeHTTP(server.NewResponseRecorder(recorder), request)

@@ -32,12 +32,8 @@ type Middleware struct {
 	prefix string
 }
 
-func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{}, options)
-
-	helpers.AssertIsDefined(middleware.fs, "StaticMiddleware: File system is not configured")
-
-	return middleware
+func NewMiddleware(fileSystem afero.Fs, options ...MiddlewareOption) *Middleware {
+	return helpers.ApplyOptions(&Middleware{fs: fileSystem}, options)
 }
 
 func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -173,12 +169,6 @@ func (h *Middleware) openIndexFile() (afero.File, os.FileInfo, error) {
 }
 
 type MiddlewareOption = func(*Middleware)
-
-func WithFileSystem(fileSystem afero.Fs) MiddlewareOption {
-	return func(h *Middleware) {
-		h.fs = fileSystem
-	}
-}
 
 func WithIndex(index string) MiddlewareOption {
 	return func(h *Middleware) {

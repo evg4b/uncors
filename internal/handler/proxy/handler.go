@@ -28,12 +28,8 @@ type Handler struct {
 	http contracts.HTTPClient
 }
 
-func NewHandler(options ...HandlerOption) *Handler {
-	middleware := helpers.ApplyOptions(&Handler{}, options)
-
-	helpers.AssertIsDefined(middleware.http, "ProxyHandler: Http client is not configured")
-
-	return middleware
+func NewHandler(client contracts.HTTPClient) *Handler {
+	return &Handler{http: client}
 }
 
 func (h *Handler) ServeHTTP(response contracts.ResponseWriter, request *contracts.Request) error {
@@ -275,12 +271,4 @@ func recordUpstreamResponse(ctx context.Context, target string, response *http.R
 	}
 
 	telemetry.Debug(ctx, "upstream responded", attrs...)
-}
-
-type HandlerOption = func(*Handler)
-
-func WithHTTPClient(client contracts.HTTPClient) HandlerOption {
-	return func(m *Handler) {
-		m.http = client
-	}
 }

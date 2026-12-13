@@ -30,10 +30,8 @@ type Middleware struct {
 	options              []harlib.Option
 }
 
-func NewMiddleware(opts ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{}, opts)
-
-	helpers.AssertIsDefined(middleware.writer, "HARMiddleware: Writer is not configured")
+func NewMiddleware(writer EntryWriter, opts ...MiddlewareOption) *Middleware {
+	middleware := helpers.ApplyOptions(&Middleware{writer: writer}, opts)
 
 	middleware.options = []harlib.Option{harlib.WithSecureHeaders(middleware.captureSecureHeaders)}
 

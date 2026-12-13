@@ -10,7 +10,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/internal/urlreplacer"
@@ -27,12 +26,8 @@ type Middleware struct {
 	replacers map[string]*urlreplacer.Replacers
 }
 
-func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{replacers: map[string]*urlreplacer.Replacers{}}, options)
-
-	helpers.AssertIsDefined(middleware.rewrite, "RewriteMiddleware: Rewriting options are not configured")
-
-	return middleware
+func NewMiddleware(rewrite *config.RewritingOption) *Middleware {
+	return &Middleware{rewrite: rewrite, replacers: map[string]*urlreplacer.Replacers{}}
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -173,12 +168,4 @@ func replace(template string, data map[string]string) string {
 	builder.WriteString(template)
 
 	return builder.String()
-}
-
-type MiddlewareOption = func(*Middleware)
-
-func WithRewritingOptions(rewrite *config.RewritingOption) MiddlewareOption {
-	return func(h *Middleware) {
-		h.rewrite = rewrite
-	}
 }

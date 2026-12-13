@@ -44,7 +44,7 @@ func TestWriterLogsFlushes(t *testing.T) {
 func TestWriterLogsEntriesItCannotEncode(t *testing.T) {
 	recorded := testutils.Telemetry(t)
 
-	writer := NewWriter("/out.har", WithFileSystem(afero.NewMemMapFs()))
+	writer := NewWriter("/out.har", afero.NewMemMapFs())
 	require.True(t, writer.AddEntry(harlib.Entry{Time: math.NaN()}))
 	require.NoError(t, writer.Close())
 
@@ -60,7 +60,7 @@ func (fullWriter) Path() string { return "out.har" }
 func TestMiddlewareLogsDroppedEntries(t *testing.T) {
 	recorded := testutils.Telemetry(t)
 
-	handler := NewMiddleware(WithWriter(fullWriter{}))
+	handler := NewMiddleware(fullWriter{})
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost/api", nil)
 	err := handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request,

@@ -42,13 +42,8 @@ type compiledScript struct {
 	proto  *lua.FunctionProto
 }
 
-func NewHandler(options ...HandlerOption) *Handler {
-	handler := helpers.ApplyOptions(&Handler{}, options)
-
-	helpers.AssertIsDefined(handler.script, "ScriptHandler: Script is not configured")
-	helpers.AssertIsDefined(handler.fs, "ScriptHandler: File system is not configured")
-
-	return handler
+func NewHandler(script *config.Script, fs afero.Fs) *Handler {
+	return &Handler{script: script, fs: fs}
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -237,18 +232,4 @@ func (h *Handler) proto(source string) (*lua.FunctionProto, error) {
 	h.compiled.Store(&compiledScript{source: source, proto: proto})
 
 	return proto, nil
-}
-
-type HandlerOption = func(*Handler)
-
-func WithScript(script *config.Script) HandlerOption {
-	return func(h *Handler) {
-		h.script = script
-	}
-}
-
-func WithFileSystem(fs afero.Fs) HandlerOption {
-	return func(h *Handler) {
-		h.fs = fs
-	}
 }

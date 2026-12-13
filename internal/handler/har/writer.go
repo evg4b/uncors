@@ -34,16 +34,8 @@ func WithVersion(version string) WriterOption {
 	}
 }
 
-func WithFileSystem(fs afero.Fs) WriterOption {
-	return func(c *writerConfig) {
-		c.fs = fs
-	}
-}
-
-func NewWriter(path string, options ...WriterOption) *harlib.Writer {
-	config := helpers.ApplyOptions(&writerConfig{publisher: events.NoopPublisher{}}, options)
-
-	helpers.AssertIsDefined(config.fs, "HARWriter: File system is not configured")
+func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer {
+	config := helpers.ApplyOptions(&writerConfig{fs: fs, publisher: events.NoopPublisher{}}, options)
 
 	creator := harlib.DefaultCreator
 	if config.version != "" {
