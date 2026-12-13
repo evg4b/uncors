@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -37,14 +36,14 @@ type Generation struct {
 	fs          afero.Fs
 	publisher   events.Publisher
 	version     string
+	resources   *resources
 	cacheConfig *config.CacheConfig
 	cacheStore  contracts.Cache
 	proxyURL    string
 	client      *http.Client
 
-	targets    []server.Target
-	closers    []io.Closer
-	harWriters []*harlib.Writer
+	targets  []server.Target
+	releases []func(discard bool) error
 }
 
 var _ router.Factory = (*Generation)(nil)
@@ -63,6 +62,7 @@ func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.Uncor
 		fs:          e.fs,
 		publisher:   e.publisher,
 		version:     e.version,
+		resources:   e.resources,
 		cacheConfig: &uncorsConfig.CacheConfig,
 		proxyURL:    uncorsConfig.Proxy,
 	}
@@ -92,7 +92,11 @@ func (g *Generation) Discard() error {
 }
 
 func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, error) {
-	replacers, err := urlreplacer.NewReplacers(mapping.From.String(), mapping.To.String())
+	from, to := mapping.From.String(), mapping.To.String()
+
+	replacers, err := acquire(g, g.resources.replacers, from+" "+to, func() (*urlreplacer.Replacers, error) {
+		return urlreplacer.NewReplacers(from, to)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to configure url mappings: %w", err)
 	}
@@ -109,12 +113,13 @@ func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middlewa
 }
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {
-	writer := register(g, har.NewWriter(harConfig.File,
-		har.WithFileSystem(g.fs),
-		har.WithPublisher(g.publisher),
-		har.WithVersion(g.version),
-	))
-	g.harWriters = append(g.harWriters, writer)
+	writer, _ := acquire(g, g.resources.harFiles, filepath.Clean(harConfig.File), func() (*harlib.Writer, error) {
+		return har.NewWriter(harConfig.File,
+			har.WithFileSystem(g.fs),
+			har.WithPublisher(g.publisher),
+			har.WithVersion(g.version),
+		), nil
+	})
 
 	return har.NewMiddleware(
 		har.WithWriter(writer),
@@ -162,40 +167,32 @@ func (g *Generation) ProxyHandler() contracts.Handler {
 	)
 }
 
-func (g *Generation) discardReplacedHAR(next *Generation) {
-	for _, writer := range g.harWriters {
-		if slices.ContainsFunc(next.harWriters, func(other *harlib.Writer) bool {
-			return filepath.Clean(other.Path()) == filepath.Clean(writer.Path())
-		}) {
-			_ = writer.Discard()
-		}
-	}
-}
-
 func (g *Generation) openCache() error {
-	store, err := cache.NewRistrettoCache(g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+	key := fmt.Sprintf("%d %s", g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+
+	store, err := acquire(g, g.resources.caches, key, func() (*cache.RistrettoCache, error) {
+		return cache.NewRistrettoCache(g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+	})
 	if err != nil {
 		return err
 	}
 
-	g.cacheStore = register(g, store)
+	g.cacheStore = store
 
 	return nil
 }
 
-// Shared by every listener of the generation; closing it drops idle upstream connections.
+// Shared by every listener, and by the next generation while the proxy stays
+// the same, so upstream connections outlive a reload.
 func (g *Generation) openClient() error {
-	client, err := infra.MakeHTTPClient(g.proxyURL)
+	client, err := acquire(g, g.resources.clients, g.proxyURL, func() (*http.Client, error) {
+		return infra.MakeHTTPClient(g.proxyURL)
+	})
 	if err != nil {
 		return err
 	}
 
 	g.client = client
-	register(g, closerFunc(func() error {
-		client.CloseIdleConnections()
-
-		return nil
-	}))
 
 	return nil
 }
@@ -238,41 +235,27 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 	return targets, nil
 }
 
-type closerFunc func() error
+func acquire[T any](generation *Generation, pool *shared[T], key string, create func() (T, error)) (T, error) {
+	value, err := pool.acquire(key, create)
+	if err != nil {
+		return value, err
+	}
 
-func (f closerFunc) Close() error {
-	return f()
-}
+	generation.releases = append(generation.releases, func(discard bool) error {
+		return pool.release(key, discard)
+	})
 
-func register[T io.Closer](generation *Generation, resource T) T {
-	generation.closers = append(generation.closers, resource)
-
-	return resource
-}
-
-type discarder interface {
-	Discard() error
+	return value, nil
 }
 
 func (g *Generation) release(discard bool) error {
-	errs := make([]error, 0, len(g.closers))
+	errs := make([]error, 0, len(g.releases))
 
-	for _, closer := range slices.Backward(g.closers) {
-		var err error
-
-		if resource, ok := closer.(discarder); ok && discard {
-			err = resource.Discard()
-		} else {
-			err = closer.Close()
-		}
-
-		if err != nil {
-			errs = append(errs, err)
-		}
+	for _, release := range slices.Backward(g.releases) {
+		errs = append(errs, release(discard))
 	}
 
-	g.closers = nil
-	g.harWriters = nil
+	g.releases = nil
 	g.cacheStore = nil
 	g.client = nil
 

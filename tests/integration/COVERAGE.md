@@ -18,13 +18,13 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 | [Scripts](#scripts)                             |       13/15 |     87% | `█████████░` |
 | [Static files](#static-files)                   |       13/13 |    100% | `██████████` |
 | [Rewrites](#rewrites)                           |        8/10 |     80% | `████████░░` |
-| [Cache](#cache)                                 |       11/15 |     73% | `███████░░░` |
+| [Cache](#cache)                                 |       12/15 |     80% | `████████░░` |
 | [HAR](#har)                                     |        9/11 |     82% | `████████░░` |
 | [WebSocket](#websocket)                         |         7/8 |     88% | `█████████░` |
 | [Lifecycle and reload](#lifecycle-and-reload)   |        9/10 |     90% | `█████████░` |
 | [Validation and errors](#validation-and-errors) |         8/9 |     89% | `█████████░` |
 | [CLI and tooling](#cli-and-tooling)             |         1/5 |     20% | `██░░░░░░░░` |
-| **Total**                                       | **125/152** | **82%** | `████████░░` |
+| **Total**                                       | **126/152** | **83%** | `████████░░` |
 
 ## Proxying
 
@@ -177,10 +177,10 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ Method not in `cache-config.methods` not stored — `cache/rules_test.go`
 - ✅ Hit reported as `HandlerCache` — `events/events_test.go`
 - ✅ WebSocket never cached — `websocket/websocket_test.go`
+- ✅ Kept across a reload with the same `cache-config` — `reload/reload_test.go`
 - ❌ Headers named in upstream `Vary` in the key
 - ❌ Body over 10 MiB passed through, not stored
 - ❌ Upstream `Age` added to the stored age
-- ❌ Cache emptied on reload
 
 ## HAR
 
@@ -193,7 +193,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ `capture-secure-headers: true` keeps them — `har/content_test.go`
 - ✅ Recorded: proxied, static miss, preflight, cache hit; not: mock, script, static file — `har/content_test.go`
 - ✅ Request `Content-Length` kept upstream — `har/har_test.go`
-- ✅ Reload starts a new recording — `reload/reload_test.go`
+- ✅ Reload with the same `file` continues the recording — `reload/reload_test.go`
 - ✅ WebSocket not recorded — `websocket/websocket_test.go`
 - ❌ Form, binary and over-10-MiB request bodies
 - ❌ Compressed response stored decoded
@@ -257,8 +257,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
    `to`, default config file, a valid change picked up by the watcher.
 2. **Header details:** `SameSite=None` → `Lax`, expose-headers list, upstream
    `Access-Control-Allow-Headers` removed, `304` `Content-Length`.
-3. **Cache edges:** `Vary` key, 10 MiB limit, upstream `Age`, reload, rewritten
-   path.
+3. **Cache edges:** `Vary` key, 10 MiB limit, upstream `Age`, rewritten path.
 4. **The rest:** HAR form/binary/compressed bodies, rewrite `host` without a
    scheme, mock/script filters and disconnects, WebSocket handshake answered by
    a mock, `generate-certs`.

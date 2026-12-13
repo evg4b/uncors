@@ -34,8 +34,8 @@ and body with an `Age` header (seconds since it was stored, plus the upstream
 headers for its own `Origin`, so a response cached for one page can be served
 to another, subject to [`allowed-origins`](Configuration#allowed-origins).
 
-The cache lives in memory only and is emptied when UNCORS stops or reloads its
-configuration.
+The cache lives in memory only and is emptied when UNCORS stops. A reload keeps
+it, unless it changes `cache-config` or removes caching from every mapping.
 
 > [!NOTE]
 > The cache key is the method, scheme, host, port, path, and query string

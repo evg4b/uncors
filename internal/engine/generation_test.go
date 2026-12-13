@@ -58,14 +58,14 @@ func TestBuildGeneration(t *testing.T) {
 		assert.Same(t, store, generation.CacheStore())
 	})
 
-	t.Run("every generation gets its own resources", func(t *testing.T) {
+	t.Run("a generation with the same cache settings keeps the store", func(t *testing.T) {
 		proxy := engine.New(afero.NewMemMapFs())
 
 		first := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
 		second := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
-		assert.NotSame(t, first.CacheStore(), second.CacheStore())
+		assert.Same(t, first.CacheStore(), second.CacheStore())
 
 		require.NoError(t, first.Close())
 		require.NoError(t, second.Close())

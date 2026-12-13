@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -211,15 +212,22 @@ func TestEngine(t *testing.T) {
 	})
 }
 
-func TestEngineClosesIdleUpstreamConnectionsOnRestart(t *testing.T) {
-	closed := make(chan struct{})
+func TestEngineUpstreamConnectionsOnRestart(t *testing.T) {
+	var (
+		opened atomic.Int32
+		once   sync.Once
+	)
 
-	var once sync.Once
+	closed := make(chan struct{})
 
 	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	upstream.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			opened.Add(1)
+		}
+
 		if state == http.StateClosed {
 			once.Do(func() { close(closed) })
 		}
@@ -237,21 +245,32 @@ func TestEngineClosesIdleUpstreamConnectionsOnRestart(t *testing.T) {
 
 	defer testutils.Close(t, proxy)
 
-	url := hosts.Localhost.HTTPPort(port).String() + "/"
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
-	require.NoError(t, err)
+	get := func() {
+		url := hosts.Localhost.HTTPPort(port).String() + "/"
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
+		require.NoError(t, err)
 
-	response, err := http.DefaultClient.Do(request)
-	require.NoError(t, err)
-	require.NoError(t, response.Body.Close())
-	require.Equal(t, http.StatusOK, response.StatusCode)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		require.NoError(t, response.Body.Close())
+		require.Equal(t, http.StatusOK, response.StatusCode)
+	}
 
+	get()
 	require.NoError(t, proxy.Restart(t.Context(), cfg))
+	get()
+
+	assert.Equal(t, int32(1), opened.Load(), "a reload with the same proxy reuses the upstream connection")
+
+	changed := proxyConfiguration(port)
+	changed.Mappings[0].To = hosts.Parse(upstream.URL)
+	changed.Proxy = "http://127.0.0.1:1"
+	require.NoError(t, proxy.Restart(t.Context(), changed))
 
 	select {
 	case <-closed:
 	case <-time.After(time.Second):
-		t.Fatal("the idle upstream connection of the previous generation was not closed")
+		t.Fatal("the idle upstream connection of the replaced client was not closed")
 	}
 }
 

@@ -21,6 +21,7 @@ type Engine struct {
 	version   string
 	certs     *certs.Manager
 	server    *server.Server
+	resources *resources
 
 	// Serialises Start, Restart, Shutdown and Close for their whole duration:
 	// guarding only the generation swap lets overlapping restarts orphan listeners.
@@ -48,6 +49,7 @@ func New(fs afero.Fs, options ...Option) *Engine {
 	engine := helpers.ApplyOptions(&Engine{
 		fs:        fs,
 		publisher: events.NoopPublisher{},
+		resources: newResources(),
 	}, options)
 
 	engine.certs = certs.NewManager(engine.fs, engine.publisher)
@@ -119,9 +121,6 @@ func (e *Engine) apply(
 		}
 
 		previous := e.swap(generation)
-		if previous != nil {
-			previous.discardReplacedHAR(generation)
-		}
 
 		e.tlsHosts = tlsHosts
 		e.certs.SetHosts(tlsHosts)

@@ -149,10 +149,11 @@ about once a second, through a temporary file, so the `.har` file is always
 complete and valid even while UNCORS runs. It is written a last time when
 UNCORS stops.
 
-A recording covers one run of one configuration. When UNCORS starts, and when
-it reloads the configuration, the recording starts empty and replaces the
-existing file. Requests still running during a reload are not recorded. Copy
-the file first if you want to keep an earlier session.
+A recording covers one run of UNCORS. When UNCORS starts, the recording starts
+empty and replaces the existing file, so copy the file first if you want to
+keep an earlier session. A reload that keeps the same `file` continues the
+recording, including requests still running during the reload. A reload that
+moves recording to a new file starts an empty recording there.
 
 <details>
 <summary>How the file is written</summary>
