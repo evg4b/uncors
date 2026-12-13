@@ -8,6 +8,7 @@ import (
 	lua "github.com/yuin/gopher-lua"
 
 	"github.com/evg4b/uncors/internal/contracts"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
 )
 
@@ -84,4 +85,38 @@ func createPathParamsTable(luaState *lua.LState, request *contracts.Request) *lu
 	}
 
 	return pathVarsTable
+}
+
+func addReplaceURLMethod(
+	luaState *lua.LState,
+	reqTable *lua.LTable,
+	replacers urlreplacer.ReplacerFactory,
+	request *contracts.Request,
+) {
+	var source *urlreplacer.Replacer
+
+	reqTable.RawSetString("ReplaceURL", luaState.NewFunction(func(state *lua.LState) int {
+		rawURL := state.CheckString(luaArgKey)
+
+		var err error
+		if source == nil {
+			_, source, err = replacers.Make(request.URL)
+		}
+
+		replaced := ""
+		if err == nil {
+			replaced, err = source.Replace(rawURL)
+		}
+
+		if err != nil {
+			state.Push(lua.LNil)
+			state.Push(lua.LString(err.Error()))
+
+			return luaReturnTwo
+		}
+
+		state.Push(lua.LString(replaced))
+
+		return luaReturnOne
+	}))
 }

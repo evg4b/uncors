@@ -10,7 +10,9 @@ import (
 	"github.com/evg4b/uncors/internal/handler/script"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testconstants"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -41,6 +43,7 @@ func serveScript(
 	handler := script.NewHandler(
 		script.WithScript(scriptConfig),
 		script.WithFileSystem(fs),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	recorder := httptest.NewRecorder()
@@ -459,6 +462,7 @@ func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
 	handler := script.NewHandler(
 		script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")}),
 		script.WithFileSystem(fs),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	serve := func() string {
@@ -475,4 +479,46 @@ func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
 	require.NoError(t, afero.WriteFile(fs, "/script.lua", []byte(`response:WriteString("second")`), 0o600))
 
 	assert.Equal(t, "second", serve())
+}
+
+func TestScriptHandlerReplaceURL(t *testing.T) {
+	replacers, err := urlreplacer.NewURLReplacerFactory(config.Mappings{{
+		From: hosts.Parse("http://localhost:3000"),
+		To:   hosts.Parse("https://api.example.com"),
+	}})
+	require.NoError(t, err)
+
+	tests := []struct {
+		name     string
+		script   string
+		expected string
+	}{
+		{
+			name:     "upstream url",
+			script:   `response:WriteString(request:ReplaceURL("https://api.example.com/users/1?x=1"))`,
+			expected: "http://localhost:3000/users/1?x=1",
+		},
+		{
+			name: "unknown url",
+			script: `local url, err = request:ReplaceURL("https://other.example.com/a")
+response:WriteString(tostring(url) .. " " .. err)`,
+			expected: "nil url 'https://other.example.com/a' is not matched",
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			handler := script.NewHandler(
+				script.WithScript(&config.Script{Script: config.InlineScript(testCase.script)}),
+				script.WithFileSystem(afero.NewMemMapFs()),
+				script.WithURLReplacerFactory(replacers),
+			)
+
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost:3000/", nil)
+			recorder := httptest.NewRecorder()
+			require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
+
+			assert.Equal(t, testCase.expected, recorder.Body.String())
+		})
+	}
 }

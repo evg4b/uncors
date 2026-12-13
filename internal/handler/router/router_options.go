@@ -2,6 +2,7 @@ package router
 
 import (
 	"github.com/evg4b/uncors/internal/contracts"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 )
 
 type Option = func(*Router)
@@ -15,6 +16,12 @@ func WithFactory(factory Factory) Option {
 func WithCacheMiddlewareFactory(factory CacheMiddlewareFactory) Option {
 	return func(r *Router) {
 		r.cacheMiddlewareFactory = factory
+	}
+}
+
+func WithURLReplacerFactory(replacers urlreplacer.ReplacerFactory) Option {
+	return func(r *Router) {
+		r.replacers = replacers
 	}
 }
 

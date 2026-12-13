@@ -110,6 +110,32 @@ scripts:
       response:WriteString('{"user": "' .. userId .. '", "post": "' .. postId .. '"}')
 ```
 
+### Replacing upstream URLs
+
+`request:ReplaceURL(url)` converts one URL from the mapping's `to` side into
+the matching URL on its `from` side, as the proxy does with `Location`
+headers. The path and query stay as they are. It uses the mapping that
+handles the current request. When `url` does not belong to the `to` host, it
+returns `nil` and an error message.
+
+The function works on a single URL, not on text. To update URLs inside a
+body, decode it and pass each URL field:
+
+```yaml
+mappings:
+  - from: http://localhost:3000
+    to: https://api.example.com
+    scripts:
+      - path: /api/user
+        script: |
+          local json = require("json")
+          local user = {name = "Alice", avatar = "https://api.example.com/avatars/1.png"}
+          user.avatar = request:ReplaceURL(user.avatar)
+          -- user.avatar == "http://localhost:3000/avatars/1.png"
+          response.headers["Content-Type"] = "application/json"
+          response:WriteString(json.encode(user))
+```
+
 ## The response object
 
 The global `response` object writes directly to the HTTP response, following

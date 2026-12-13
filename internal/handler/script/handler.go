@@ -21,6 +21,7 @@ import (
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 	"go.opentelemetry.io/otel/attribute"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
@@ -32,9 +33,10 @@ const (
 )
 
 type Handler struct {
-	script   *config.Script
-	fs       afero.Fs
-	compiled atomic.Pointer[compiledScript]
+	script    *config.Script
+	fs        afero.Fs
+	replacers urlreplacer.ReplacerFactory
+	compiled  atomic.Pointer[compiledScript]
 }
 
 type compiledScript struct {
@@ -47,6 +49,7 @@ func NewHandler(options ...HandlerOption) *Handler {
 
 	helpers.AssertIsDefined(handler.script, "ScriptHandler: Script is not configured")
 	helpers.AssertIsDefined(handler.fs, "ScriptHandler: File system is not configured")
+	helpers.AssertIsDefined(handler.replacers, "ScriptHandler: URL replacer factory is not configured")
 
 	return handler
 }
@@ -110,6 +113,8 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 	if err != nil {
 		return err
 	}
+
+	addReplaceURLMethod(luaState, reqTable, h.replacers, request)
 
 	corsWriter := infra.NewCorsWriter(writer, request)
 
@@ -242,6 +247,12 @@ type HandlerOption = func(*Handler)
 func WithScript(script *config.Script) HandlerOption {
 	return func(h *Handler) {
 		h.script = script
+	}
+}
+
+func WithURLReplacerFactory(replacers urlreplacer.ReplacerFactory) HandlerOption {
+	return func(h *Handler) {
+		h.replacers = replacers
 	}
 }
 

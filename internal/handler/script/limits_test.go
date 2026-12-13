@@ -15,6 +15,7 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/handler/script"
 	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +29,7 @@ func serveWithTimeout(t *testing.T, source string, timeout time.Duration, reques
 	handler := script.NewHandler(
 		script.WithScript(&config.Script{Script: config.InlineScript(source), Config: config.ScriptConfig{Timeout: timeout}}),
 		script.WithFileSystem(afero.NewMemMapFs()),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	return handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request)
@@ -96,6 +98,7 @@ func TestScriptHandlerOsExit(t *testing.T) {
 response:WriteString(tostring(ok))`),
 			}),
 			script.WithFileSystem(afero.NewMemMapFs()),
+			script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 		)
 
 		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
@@ -115,6 +118,7 @@ func serveBody(t *testing.T, maxBodySize int64, body io.Reader) (*httptest.Respo
 			Config: config.ScriptConfig{MaxBodySize: maxBodySize},
 		}),
 		script.WithFileSystem(afero.NewMemMapFs()),
+		script.WithURLReplacerFactory(mocks.NewReplacerFactoryMock(t)),
 	)
 
 	return recorder, handler.ServeHTTP(server.NewResponseRecorder(recorder), request)

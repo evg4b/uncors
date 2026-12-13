@@ -15,7 +15,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 | [CORS](#cors)                                   |        8/10 |     80% | `████████░░` |
 | [OPTIONS handling](#options-handling)           |         4/4 |    100% | `██████████` |
 | [Mocks](#mocks)                                 |       11/12 |     92% | `█████████░` |
-| [Scripts](#scripts)                             |       12/14 |     86% | `█████████░` |
+| [Scripts](#scripts)                             |       13/15 |     87% | `█████████░` |
 | [Static files](#static-files)                   |       13/13 |    100% | `██████████` |
 | [Rewrites](#rewrites)                           |        8/10 |     80% | `████████░░` |
 | [Cache](#cache)                                 |       11/15 |     73% | `███████░░░` |
@@ -24,7 +24,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 | [Lifecycle and reload](#lifecycle-and-reload)   |        9/10 |     90% | `█████████░` |
 | [Validation and errors](#validation-and-errors) |         8/9 |     89% | `█████████░` |
 | [CLI and tooling](#cli-and-tooling)             |         1/5 |     20% | `██░░░░░░░░` |
-| **Total**                                       | **124/151** | **82%** | `████████░░` |
+| **Total**                                       | **125/152** | **82%** | `████████░░` |
 
 ## Proxying
 
@@ -117,6 +117,7 @@ what the client got. Features follow the pages in [`docs/`](../../docs).
 - ✅ `file` script, re-read on each request — `script/request_test.go`
 - ✅ `request`: method, path, query, host, headers, body — `script/request_test.go`
 - ✅ `request.path_params` — `script/script_test.go`
+- ✅ `request:ReplaceURL`, using the mapping of the current request — `script/replace_url_test.go`
 - ✅ Response status, headers, body — `script/request_test.go`
 - ✅ `require("json")` — `script/request_test.go`
 - ✅ `method` filter, mismatch proxied — `script/request_test.go`

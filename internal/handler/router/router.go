@@ -8,6 +8,7 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/infra"
+	"github.com/evg4b/uncors/internal/urlreplacer"
 
 	"github.com/gorilla/mux"
 	"go.opentelemetry.io/otel/attribute"
@@ -25,7 +26,7 @@ type Factory interface {
 	StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware
 	RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware
 	HARMiddleware(harConfig *config.HARConfig) contracts.Middleware
-	ScriptHandler(scriptConfig *config.Script) contracts.Handler
+	ScriptHandler(scriptConfig *config.Script, replacers urlreplacer.ReplacerFactory) contracts.Handler
 	OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware
 	MockHandler(response *config.Response) contracts.Handler
 }
@@ -35,6 +36,7 @@ type Router struct {
 
 	defaultHandler contracts.Handler
 	factory        Factory
+	replacers      urlreplacer.ReplacerFactory
 
 	cacheMiddlewareFactory CacheMiddlewareFactory
 }
@@ -96,7 +98,7 @@ func (r *Router) registerMapping(mapping config.Mapping) {
 	registerMatchedRoutes(mapping.Scripts,
 		func(s *config.Script) *config.RequestMatcher { return &s.Matcher },
 		func(index int, def *config.Script) {
-			script := r.withPreflight(mapping, def.Matcher, r.factory.ScriptHandler(def))
+			script := r.withPreflight(mapping, def.Matcher, r.factory.ScriptHandler(def, r.replacers))
 			handler := traced(checkOrigin(mapping.AllowedOrigins, script), slices.Concat(
 				mappingAttributes(mapping, routeScript),
 				matcherAttributes(def.Matcher, index),
