@@ -5,8 +5,15 @@ import (
 	luajson "layeh.com/gopher-json"
 )
 
+const initialRegistrySize = 1024
+
 func newLuaState() *lua.LState {
-	luaState := lua.NewState()
+	luaState := lua.NewState(lua.Options{
+		RegistrySize:        initialRegistrySize,
+		RegistryMaxSize:     lua.RegistrySize,
+		CallStackSize:       lua.CallStackSize,
+		MinimizeStackMemory: true,
+	})
 	luajson.Preload(luaState)
 	replaceOsExit(luaState)
 

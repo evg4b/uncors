@@ -453,3 +453,26 @@ func TestScriptHandlerErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestScriptHandlerRecompilesEditedFile(t *testing.T) {
+	fs := testutils.FsFromMap(t, map[string]string{"/script.lua": `response:WriteString("first")`})
+	handler := script.NewHandler(
+		script.WithScript(&config.Script{Script: config.ScriptFile("/script.lua")}),
+		script.WithFileSystem(fs),
+	)
+
+	serve := func() string {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+		recorder := httptest.NewRecorder()
+		require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(recorder), request))
+
+		return recorder.Body.String()
+	}
+
+	assert.Equal(t, "first", serve())
+	assert.Equal(t, "first", serve())
+
+	require.NoError(t, afero.WriteFile(fs, "/script.lua", []byte(`response:WriteString("second")`), 0o600))
+
+	assert.Equal(t, "second", serve())
+}

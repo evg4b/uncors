@@ -88,7 +88,9 @@ func (s *Script) UnmarshalYAML(node *yaml.Node) error {
 
 	switch {
 	case raw.Script != "" && raw.File != "":
-		return &ValidationError{fmt.Sprintf("only one of 'script' or 'file' can be provided (line %d)", node.Line)}
+		return &ValidationError{
+			fmt.Sprintf("only one of 'script' or 'file' can be provided (line %d)", node.Line),
+		}
 	case raw.Script != "":
 		s.Script = InlineScript(raw.Script)
 	case raw.File != "":

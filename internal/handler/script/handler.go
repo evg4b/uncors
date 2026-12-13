@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/spf13/afero"
 	lua "github.com/yuin/gopher-lua"
+	"github.com/yuin/gopher-lua/parse"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
@@ -23,11 +26,20 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const DefaultTimeout = 30 * time.Second
+const (
+	DefaultTimeout = 30 * time.Second
+	chunkName      = "<string>"
+)
 
 type Handler struct {
-	script *config.Script
-	fs     afero.Fs
+	script   *config.Script
+	fs       afero.Fs
+	compiled atomic.Pointer[compiledScript]
+}
+
+type compiledScript struct {
+	source string
+	proto  *lua.FunctionProto
 }
 
 func NewHandler(options ...HandlerOption) *Handler {
@@ -195,10 +207,34 @@ func (h *Handler) compile(ctx context.Context, luaState *lua.LState) (*lua.LFunc
 		span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
 	}
 
-	function, err := luaState.LoadString(source)
-	telemetry.Fail(span, err)
+	proto, err := h.proto(source)
+	if err != nil {
+		telemetry.Fail(span, err)
 
-	return function, err
+		return nil, err
+	}
+
+	return luaState.NewFunctionFromProto(proto), nil
+}
+
+func (h *Handler) proto(source string) (*lua.FunctionProto, error) {
+	if cached := h.compiled.Load(); cached != nil && cached.source == source {
+		return cached.proto, nil
+	}
+
+	chunk, err := parse.Parse(strings.NewReader(source), chunkName)
+	if err != nil {
+		return nil, err
+	}
+
+	proto, err := lua.Compile(chunk, chunkName)
+	if err != nil {
+		return nil, err
+	}
+
+	h.compiled.Store(&compiledScript{source: source, proto: proto})
+
+	return proto, nil
 }
 
 type HandlerOption = func(*Handler)
