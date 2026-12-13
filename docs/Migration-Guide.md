@@ -75,7 +75,8 @@ UNCORS_TRACE=true uncors --config .uncors.yaml
 ### Cache settings
 
 `cache-config.clear-time` is gone and is an
-[unknown field](#unknown-keys-are-errors). The cache size is limited by the new`config.cache.max-size` in bytes (100 MB by default). `CONNECT` is no longer
+[unknown field](#unknown-keys-are-errors). The cache size is limited by the new
+`config.cache.max-size` in bytes (100 MB by default). `CONNECT` is no longer
 accepted in `config.cache.methods`; UNCORS never cached it.
 
 In 0.6.x:
