@@ -19,7 +19,7 @@ import (
 
 func TestMiddlewareLogs(t *testing.T) {
 	recorded := testutils.Telemetry(t)
-	middleware := rewrite.NewMiddleware(&config.RewritingOption{
+	middleware := rewrite.NewMiddleware(&config.Rewrite{
 		From: "/original",
 		To:   "/rewritten",
 		Host: urlt.Host{Hostname: "example.com"},
@@ -29,7 +29,7 @@ func TestMiddlewareLogs(t *testing.T) {
 	}))
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/original", nil)
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 	require.NoError(t, handler.ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request))
 
 	records := recorded.Records()

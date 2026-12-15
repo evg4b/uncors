@@ -20,14 +20,17 @@ import (
 )
 
 type Middleware struct {
-	rewrite *config.RewritingOption
+	rewrite *config.Rewrite
 
 	mu        sync.Mutex
 	replacers map[string]*urlreplacer.Replacers
 }
 
-func NewMiddleware(rewrite *config.RewritingOption) *Middleware {
-	return &Middleware{rewrite: rewrite, replacers: map[string]*urlreplacer.Replacers{}}
+func NewMiddleware(rewrite *config.Rewrite) *Middleware {
+	return &Middleware{
+		rewrite:   rewrite,
+		replacers: map[string]*urlreplacer.Replacers{},
+	}
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {

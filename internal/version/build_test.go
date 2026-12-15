@@ -12,7 +12,10 @@ import (
 const revision = "0123456789abcdef0123456789abcdef01234567"
 
 func buildInfo(settings ...debug.BuildSetting) *debug.BuildInfo {
-	return &debug.BuildInfo{GoVersion: "go1.99.0", Settings: settings}
+	return &debug.BuildInfo{
+		GoVersion: "go1.99.0",
+		Settings:  settings,
+	}
 }
 
 func TestNewBuild(t *testing.T) {
@@ -27,14 +30,20 @@ func TestNewBuild(t *testing.T) {
 		{
 			name:    "release build",
 			release: "v1.2.3",
-			info:    buildInfo(debug.BuildSetting{Key: "vcs.revision", Value: revision}),
+			info: buildInfo(debug.BuildSetting{
+				Key:   "vcs.revision",
+				Value: revision,
+			}),
 			version: "v1.2.3",
 			commit:  revision,
 			goVer:   "go1.99.0",
 		},
 		{
-			name:    "clean build without a release version",
-			info:    buildInfo(debug.BuildSetting{Key: "vcs.revision", Value: revision}),
+			name: "clean build without a release version",
+			info: buildInfo(debug.BuildSetting{
+				Key:   "vcs.revision",
+				Value: revision,
+			}),
 			version: "0123456",
 			commit:  revision,
 			goVer:   "go1.99.0",
@@ -42,8 +51,14 @@ func TestNewBuild(t *testing.T) {
 		{
 			name: "dirty build without a release version",
 			info: buildInfo(
-				debug.BuildSetting{Key: "vcs.revision", Value: revision},
-				debug.BuildSetting{Key: "vcs.modified", Value: "true"},
+				debug.BuildSetting{
+					Key:   "vcs.revision",
+					Value: revision,
+				},
+				debug.BuildSetting{
+					Key:   "vcs.modified",
+					Value: "true",
+				},
 			),
 			version: "0123456-dirty",
 			commit:  revision + "-dirty",
@@ -76,7 +91,12 @@ func TestNewBuild(t *testing.T) {
 }
 
 func TestBuildString(t *testing.T) {
-	build := version.Build{Release: "v1.2.3", GoVersion: "go1.99.0", Revision: revision, Modified: true}
+	build := version.Build{
+		Release:   "v1.2.3",
+		GoVersion: "go1.99.0",
+		Revision:  revision,
+		Modified:  true,
+	}
 
 	assert.Equal(t, "version: v1.2.3\ngo:      go1.99.0\ncommit:  "+revision+"-dirty\n", build.String())
 }

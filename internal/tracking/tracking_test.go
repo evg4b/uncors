@@ -71,7 +71,10 @@ func completed(t *testing.T, event events.Event) events.RequestCompleted {
 }
 
 func data() *contracts.RequestData {
-	return &contracts.RequestData{Method: http.MethodGet, Code: http.StatusOK}
+	return &contracts.RequestData{
+		Method: http.MethodGet,
+		Code:   http.StatusOK,
+	}
 }
 
 func TestScope(t *testing.T) {
@@ -126,7 +129,10 @@ func TestScope(t *testing.T) {
 		scope.Finish(data())
 
 		published := publisher.all()
-		rewrite := &events.Rewrite{From: "/users", To: "/v2/users"}
+		rewrite := &events.Rewrite{
+			From: "/users",
+			To:   "/v2/users",
+		}
 		assert.Equal(t, rewrite, started(t, published[0]).Rewrite)
 		assert.Equal(t, rewrite, completed(t, published[1]).Rewrite)
 	})

@@ -19,8 +19,12 @@ func TestStaticMiddleware(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://static.local"),
 			To:   backend.AsHost(),
-			Statics: config.StaticDirectories{
-				{Path: "/assets", Dir: "/www", Index: "/index.html"},
+			Statics: config.Statics{
+				{
+					Path:  "/assets",
+					Dir:   "/www",
+					Index: "/index.html",
+				},
 			},
 		}},
 	},
@@ -54,8 +58,11 @@ func TestStaticAtRoot(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://static.local"),
 			To:   backend.AsHost(),
-			Statics: config.StaticDirectories{
-				{Path: "/", Dir: "/www"},
+			Statics: config.Statics{
+				{
+					Path: "/",
+					Dir:  "/www",
+				},
 			},
 		}},
 	},
@@ -87,8 +94,12 @@ func TestStaticPrefixRedirect(t *testing.T) {
 		Mappings: config.Mappings{{
 			From: hosts.Parse("https://static.local"),
 			To:   backend.AsHost(),
-			Statics: config.StaticDirectories{
-				{Path: "/assets", Dir: "/www", Index: "/index.html"},
+			Statics: config.Statics{
+				{
+					Path:  "/assets",
+					Dir:   "/www",
+					Index: "/index.html",
+				},
 			},
 		}},
 	},
@@ -100,9 +111,21 @@ func TestStaticPrefixRedirect(t *testing.T) {
 		path     string
 		location string
 	}{
-		{name: "without query", path: "/assets", location: "/assets/"},
-		{name: "keeps the query", path: "/assets?lang=en&v=2", location: "/assets/?lang=en&v=2"},
-		{name: "keeps an escaped query", path: "/assets?q=a%26b%20c", location: "/assets/?q=a%26b%20c"},
+		{
+			name:     "without query",
+			path:     "/assets",
+			location: "/assets/",
+		},
+		{
+			name:     "keeps the query",
+			path:     "/assets?lang=en&v=2",
+			location: "/assets/?lang=en&v=2",
+		},
+		{
+			name:     "keeps an escaped query",
+			path:     "/assets?q=a%26b%20c",
+			location: "/assets/?q=a%26b%20c",
+		},
 	}
 
 	for _, testCase := range tests {

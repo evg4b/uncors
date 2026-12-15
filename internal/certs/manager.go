@@ -166,7 +166,10 @@ func (m *Manager) loadCA(ctx context.Context) error {
 	err = CheckExpiration(caCert)
 	if errors.Is(err, ErrCACertExpiringSoon) {
 		telemetry.Warn(ctx, "CA certificate expires soon", telemetry.Err(err))
-		m.publisher.Publish(events.Notice{Level: events.NoticeWarning, Text: "TLS: " + err.Error()})
+		m.publisher.Publish(events.Notice{
+			Level: events.NoticeWarning,
+			Text:  "TLS: " + err.Error(),
+		})
 	} else if err != nil {
 		return fmt.Errorf("CA certificate validation failed: %w", err)
 	}
@@ -252,7 +255,10 @@ func (m *Manager) reportOnce(host string, err error) {
 	}
 
 	m.reported[host] = true
-	m.publisher.Publish(events.Notice{Level: events.NoticeError, Text: "TLS: " + err.Error()})
+	m.publisher.Publish(events.Notice{
+		Level: events.NoticeError,
+		Text:  "TLS: " + err.Error(),
+	})
 }
 
 func annotateClientHello(span trace.Span, clientHello *tls.ClientHelloInfo) {

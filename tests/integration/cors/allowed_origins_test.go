@@ -44,8 +44,11 @@ func TestAllowedOrigins(t *testing.T) {
 			To:             backend.AsHost(),
 			AllowedOrigins: config.AllowedOrigins{"http://localhost:*"},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/mock"},
-				Response: config.Response{Code: http.StatusCreated, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/mock"},
+				Response: config.Response{
+					Code: http.StatusCreated,
+					Raw:  "mock",
+				},
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
@@ -59,9 +62,21 @@ func TestAllowedOrigins(t *testing.T) {
 		path   string
 		status int
 	}{
-		{name: "proxy", path: "/api", status: http.StatusOK},
-		{name: "mock", path: "/mock", status: http.StatusCreated},
-		{name: "script", path: "/script", status: http.StatusAccepted},
+		{
+			name:   "proxy",
+			path:   "/api",
+			status: http.StatusOK,
+		},
+		{
+			name:   "mock",
+			path:   "/mock",
+			status: http.StatusCreated,
+		},
+		{
+			name:   "script",
+			path:   "/script",
+			status: http.StatusAccepted,
+		},
 	}
 
 	for _, route := range routes {

@@ -18,7 +18,7 @@ browser accepts them.
 | `internal/cli`          | Command entry points (`RunUncors`, `GenerateCerts`), the supervisor that owns the engine, and the two frontends. |
 | `internal/commands`     | The `generate-certs` command implementation.                                                       |
 | `internal/engine`       | Runs the proxy without UI: `Engine` (serves a `Generation` and swaps it on reload), `Generation` (everything built from one config). |
-| `internal/config`       | Flag parsing, YAML loading, normalisation, validation, and the file watcher.                       |
+| `internal/config`       | Flag parsing, YAML loading, normalization, validation, and the file watcher.                       |
 | `internal/handler`      | Router, handlers, and middleware (see below).                                                      |
 | `internal/server`       | Listeners and the per-request scope, trace, and metrics.                                           |
 | `internal/certs`        | The local CA and the host certificates signed with it on the first TLS handshake.                  |
@@ -29,7 +29,7 @@ browser accepts them.
 | `internal/urlreplacer`  | Matching `from` hosts (with `{name}` placeholders) and building upstream URLs.                     |
 | `internal/tui`          | The interactive Bubble Tea UI: the app model and its widgets.                                      |
 | `internal/tui/render`   | Line formatting and console output shared by both frontends and the CLI commands; no Bubble Tea. |
-| `internal/tui/styles`   | Colours and block styles used by `render` and the widgets.                                         |
+| `internal/tui/styles`   | Colors and block styles used by `render` and the widgets.                                         |
 | `internal/version`      | Checks GitHub for a newer release at startup.                                                      |
 | `pkg/urlt`              | A fork of `net/url` with placeholder support.                                                      |
 | `pkg/har`               | HAR 1.2 types, builders from `net/http`, and the file `Writer`; imports nothing from `internal`.  |
@@ -38,7 +38,7 @@ browser accepts them.
 ## Configuration
 
 `config.LoadConfiguration` parses flags with `pflag`, decodes the YAML file
-with `gopkg.in/yaml.v3`, applies flag overrides, normalises mappings, and
+with `gopkg.in/yaml.v3`, applies flag overrides, normalizes mappings, and
 validates the result in Go code. Validation also checks that referenced files
 and directories exist and that the local CA exists when an HTTPS mapping is
 configured.
@@ -140,7 +140,7 @@ served from static directories get no CORS headers.
 When a mapping has `allowed-origins`, the router wraps its default handler,
 mocks, and scripts in a check that calls `tracking.RejectOrigin` for an
 `Origin` the patterns don't match. Every place that writes CORS headers (the
-proxy, `infra.CorsWriter` for mocks and scripts, OPTIONS handling, cache hits,
+proxy, `infra.CORSWriter` for mocks and scripts, OPTIONS handling, cache hits,
 and error pages) reads `tracking.OriginRejected` and withholds them instead;
 OPTIONS handling answers `403`. The flag lives on the request's scope, so it
 costs no allocation, and without `allowed-origins` there is no wrapper.

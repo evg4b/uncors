@@ -98,8 +98,11 @@ func TestTrackerWidget(t *testing.T) {
 			Method:  "POST",
 			URL:     reqURL,
 			Handler: events.HandlerScript,
-			Rewrite: &events.Rewrite{From: "/test", To: "/v2/test"},
-			At:      time.Now().Add(-5 * time.Second),
+			Rewrite: &events.Rewrite{
+				From: "/test",
+				To:   "/v2/test",
+			},
+			At: time.Now().Add(-5 * time.Second),
 		}
 
 		view := widget.View()
@@ -127,7 +130,11 @@ func TestTrackerWidget(t *testing.T) {
 
 		for _, id := range []uint64{3, 1, 2} {
 			reqURL, _ := url.Parse("http://localhost/" + strconv.FormatUint(id, 10))
-			widget.pending[id] = events.RequestStarted{ID: id, Method: "GET", URL: reqURL}
+			widget.pending[id] = events.RequestStarted{
+				ID:     id,
+				Method: "GET",
+				URL:    reqURL,
+			}
 		}
 
 		lines := strings.Split(ansi.Strip(widget.View().Content), "\n")

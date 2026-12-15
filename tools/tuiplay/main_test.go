@@ -41,7 +41,10 @@ func TestRunUnknownStory(t *testing.T) {
 func key(text string) tea.KeyPressMsg {
 	code, _ := utf8.DecodeRuneInString(text)
 
-	return tea.KeyPressMsg(tea.Key{Text: text, Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Text: text,
+		Code: code,
+	})
 }
 
 func special(code rune) tea.KeyPressMsg {
@@ -90,7 +93,10 @@ func TestViewer(t *testing.T) {
 
 	t.Run("shows the story with a status line", func(t *testing.T) {
 		view := newViewer(catalog[findStory(catalog, "help/short")])
-		view.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+		view.Update(tea.WindowSizeMsg{
+			Width:  60,
+			Height: 20,
+		})
 
 		content := ansi.Strip(view.View().Content)
 
@@ -100,14 +106,20 @@ func TestViewer(t *testing.T) {
 
 	t.Run("gives full-height stories the terminal minus the status line", func(t *testing.T) {
 		view := newViewer(catalog[findStory(catalog, "app/started")])
-		view.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+		view.Update(tea.WindowSizeMsg{
+			Width:  80,
+			Height: 12,
+		})
 
 		assert.Len(t, strings.Split(view.View().Content, "\n"), 12)
 	})
 
 	t.Run("sends keys to the story", func(t *testing.T) {
 		view := newViewer(catalog[findStory(catalog, "help/short")])
-		view.Update(tea.WindowSizeMsg{Width: 120, Height: 20})
+		view.Update(tea.WindowSizeMsg{
+			Width:  120,
+			Height: 20,
+		})
 
 		_, cmd := view.Update(key("?"))
 

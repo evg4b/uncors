@@ -37,7 +37,7 @@ func TestCacheMiddleware(t *testing.T) {
 		headers.ContentEncoding: {"deflate, gzip"},
 	}
 
-	expectedHeader := withCors(responseHeader, "")
+	expectedHeader := withCORS(responseHeader, "")
 
 	store := lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))
 	middleware := cache.NewMiddleware(
@@ -315,7 +315,7 @@ func TestCacheMiddleware(t *testing.T) {
 
 		testHandler := testutils.NewCounter(func(writer contracts.ResponseWriter, request *contracts.Request) error {
 			testutils.CopyHeaders(responseHeader, writer.Header())
-			infra.WriteCorsHeaders(writer.Header(), request.Header.Get(headers.Origin))
+			infra.WriteCORSHeaders(writer.Header(), request.Header.Get(headers.Origin))
 			writer.WriteHeader(http.StatusOK)
 			fmt.Fprint(writer, request.Method)
 
@@ -343,8 +343,16 @@ func TestCacheMiddlewareTruncatedCapture(t *testing.T) {
 		size   int
 		stored bool
 	}{
-		{name: "stores a body within the capture limit", size: 1024, stored: true},
-		{name: "does not store a body over the capture limit", size: 11 << 20, stored: false},
+		{
+			name:   "stores a body within the capture limit",
+			size:   1024,
+			stored: true,
+		},
+		{
+			name:   "does not store a body over the capture limit",
+			size:   11 << 20,
+			stored: false,
+		},
 	}
 
 	for _, testCase := range tests {
@@ -385,9 +393,9 @@ func TestCacheMiddlewareTruncatedCapture(t *testing.T) {
 	}
 }
 
-func withCors(header http.Header, origin string) http.Header {
+func withCORS(header http.Header, origin string) http.Header {
 	result := header.Clone()
-	infra.WriteCorsHeaders(result, origin)
+	infra.WriteCORSHeaders(result, origin)
 
 	return result
 }
@@ -395,7 +403,7 @@ func withCors(header http.Header, origin string) http.Header {
 func proxyLike(status int, header http.Header, body string) func(contracts.ResponseWriter, *contracts.Request) error {
 	return func(writer contracts.ResponseWriter, request *contracts.Request) error {
 		testutils.CopyHeaders(header, writer.Header())
-		infra.WriteCorsHeaders(writer.Header(), request.Header.Get(headers.Origin))
+		infra.WriteCORSHeaders(writer.Header(), request.Header.Get(headers.Origin))
 		writer.WriteHeader(status)
 		fmt.Fprint(writer, body)
 
@@ -410,15 +418,27 @@ func TestCacheMiddlewareAge(t *testing.T) {
 		upstream string
 		want     string
 	}{
-		{name: "counts the time in the cache", stored: 90 * time.Second, want: "90"},
-		{name: "adds the upstream age", stored: 90 * time.Second, upstream: "10", want: "100"},
+		{
+			name:   "counts the time in the cache",
+			stored: 90 * time.Second,
+			want:   "90",
+		},
+		{
+			name:     "adds the upstream age",
+			stored:   90 * time.Second,
+			upstream: "10",
+			want:     "100",
+		},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			stored := []contracts.CachedHeader{}
 			if testCase.upstream != "" {
-				stored = append(stored, contracts.CachedHeader{Name: "Age", Value: []string{testCase.upstream}})
+				stored = append(stored, contracts.CachedHeader{
+					Name:  "Age",
+					Value: []string{testCase.upstream},
+				})
 			}
 
 			storage := mocks.NewCacheMock(t).GetMock.Return(contracts.CachedResponse{

@@ -310,10 +310,28 @@ func TestHandler(t *testing.T) {
 			name     string
 			response config.Response
 		}{
-			{name: "204 with raw", response: config.Response{Code: http.StatusNoContent, Raw: "test content"}},
-			{name: "304 with raw", response: config.Response{Code: http.StatusNotModified, Raw: "test content"}},
-			{name: "204 without body", response: config.Response{Code: http.StatusNoContent}},
-			{name: "304 without body", response: config.Response{Code: http.StatusNotModified}},
+			{
+				name: "204 with raw",
+				response: config.Response{
+					Code: http.StatusNoContent,
+					Raw:  "test content",
+				},
+			},
+			{
+				name: "304 with raw",
+				response: config.Response{
+					Code: http.StatusNotModified,
+					Raw:  "test content",
+				},
+			},
+			{
+				name:     "204 without body",
+				response: config.Response{Code: http.StatusNoContent},
+			},
+			{
+				name:     "304 without body",
+				response: config.Response{Code: http.StatusNotModified},
+			},
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
@@ -342,22 +360,31 @@ func TestHandler(t *testing.T) {
 			body        string
 		}{
 			{
-				name:        "provide 404 code",
-				response:    config.Response{Code: http.StatusNotFound, File: jsonFile},
+				name: "provide 404 code",
+				response: config.Response{
+					Code: http.StatusNotFound,
+					File: jsonFile,
+				},
 				code:        http.StatusNotFound,
 				contentType: "application/json",
 				body:        jsonContent,
 			},
 			{
-				name:        "provide 201 code",
-				response:    config.Response{Code: http.StatusCreated, File: textFile},
+				name: "provide 201 code",
+				response: config.Response{
+					Code: http.StatusCreated,
+					File: textFile,
+				},
 				code:        http.StatusCreated,
 				contentType: textPlain,
 				body:        textContent,
 			},
 			{
-				name:        "sniff content type of a file without extension",
-				response:    config.Response{Code: http.StatusAccepted, File: bareFile},
+				name: "sniff content type of a file without extension",
+				response: config.Response{
+					Code: http.StatusAccepted,
+					File: bareFile,
+				},
 				code:        http.StatusAccepted,
 				contentType: "text/html; charset=utf-8",
 				body:        htmlContent,
@@ -374,8 +401,11 @@ func TestHandler(t *testing.T) {
 				body:        jsonContent,
 			},
 			{
-				name:        "provide 204 code without body",
-				response:    config.Response{Code: http.StatusNoContent, File: jsonFile},
+				name: "provide 204 code without body",
+				response: config.Response{
+					Code: http.StatusNoContent,
+					File: jsonFile,
+				},
 				code:        http.StatusNoContent,
 				contentType: "application/json",
 				body:        "",
@@ -410,7 +440,10 @@ func TestHandler(t *testing.T) {
 
 	t.Run("file with 200 code supports range requests", func(t *testing.T) {
 		handler := mock.NewHandler(
-			&config.Response{Code: http.StatusOK, File: textFile},
+			&config.Response{
+				Code: http.StatusOK,
+				File: textFile,
+			},
 			fileSystem,
 		)
 
@@ -426,7 +459,10 @@ func TestHandler(t *testing.T) {
 
 	t.Run("file with other code ignores range requests", func(t *testing.T) {
 		handler := mock.NewHandler(
-			&config.Response{Code: http.StatusNotFound, File: textFile},
+			&config.Response{
+				Code: http.StatusNotFound,
+				File: textFile,
+			},
 			fileSystem,
 		)
 

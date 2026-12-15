@@ -87,8 +87,11 @@ func startTunnel(t *testing.T, request *http.Request) *tunnelCase {
 	}
 
 	testCase := &tunnelCase{
-		request:  request,
-		recorder: &hijackableRecorder{ResponseRecorder: httptest.NewRecorder(), conn: proxyClient},
+		request: request,
+		recorder: &hijackableRecorder{
+			ResponseRecorder: httptest.NewRecorder(),
+			conn:             proxyClient,
+		},
 		client:   client,
 		upstream: upstream,
 		done:     make(chan error, 1),
@@ -247,8 +250,11 @@ func TestProxyHandlerUpgrade(t *testing.T) {
 		handler := upgradeHandler(t, func(*http.Request) *http.Response {
 			return &http.Response{
 				StatusCode: http.StatusSwitchingProtocols,
-				Header:     http.Header{"Connection": {"Upgrade"}, "Upgrade": {"echo"}},
-				Body:       io.NopCloser(strings.NewReader("")),
+				Header: http.Header{
+					"Connection": {"Upgrade"},
+					"Upgrade":    {"echo"},
+				},
+				Body: io.NopCloser(strings.NewReader("")),
 			}
 		}, &forwarded)
 
@@ -267,8 +273,11 @@ func TestProxyHandlerUpgrade(t *testing.T) {
 		handler := upgradeHandler(t, func(*http.Request) *http.Response {
 			return &http.Response{
 				StatusCode: http.StatusSwitchingProtocols,
-				Header:     http.Header{"Connection": {"Upgrade"}, "Upgrade": {"echo"}},
-				Body:       proxyUpstream,
+				Header: http.Header{
+					"Connection": {"Upgrade"},
+					"Upgrade":    {"echo"},
+				},
+				Body: proxyUpstream,
 			}
 		}, &forwarded)
 

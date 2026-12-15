@@ -79,7 +79,7 @@ func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 			attribute.Bool("uncors.static.index_used", stat.Name() != filepath.Base(filePath)),
 			attribute.Int64("uncors.static.file_bytes", stat.Size()),
 			attribute.String("uncors.static.modified", stat.ModTime().UTC().Format(time.RFC3339)),
-			semconv.HTTPResponseStatusCode(helpers.NormaliseStatusCode(writer.StatusCode())),
+			semconv.HTTPResponseStatusCode(helpers.NormalizeStatusCode(writer.StatusCode())),
 		)
 	}
 
@@ -90,7 +90,7 @@ func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 			slog.String("file", filePath),
 			slog.String("served", stat.Name()),
 			slog.Int64("bytes", stat.Size()),
-			slog.Int("status", helpers.NormaliseStatusCode(writer.StatusCode())),
+			slog.Int("status", helpers.NormalizeStatusCode(writer.StatusCode())),
 		)
 	}
 

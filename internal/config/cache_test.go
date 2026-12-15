@@ -29,23 +29,37 @@ func TestCacheConfigValidator(t *testing.T) {
 			error string
 		}{
 			{
-				name:  "empty expiration time",
-				value: config.CacheConfig{MaxSize: 100 * 1024 * 1024, Methods: []string{http.MethodGet}},
+				name: "empty expiration time",
+				value: config.CacheConfig{
+					MaxSize: 100 * 1024 * 1024,
+					Methods: []string{http.MethodGet},
+				},
 				error: "test.expiration-time must be greater than 0",
 			},
 			{
-				name:  "zero max size",
-				value: config.CacheConfig{ExpirationTime: 5 * time.Minute, MaxSize: 0, Methods: []string{http.MethodGet}},
+				name: "zero max size",
+				value: config.CacheConfig{
+					ExpirationTime: 5 * time.Minute,
+					MaxSize:        0,
+					Methods:        []string{http.MethodGet},
+				},
 				error: "test.max-size must be greater than 0",
 			},
 			{
-				name:  "negative max size",
-				value: config.CacheConfig{ExpirationTime: 5 * time.Minute, MaxSize: -1, Methods: []string{http.MethodGet}},
+				name: "negative max size",
+				value: config.CacheConfig{
+					ExpirationTime: 5 * time.Minute,
+					MaxSize:        -1,
+					Methods:        []string{http.MethodGet},
+				},
 				error: "test.max-size must be greater than 0",
 			},
 			{
-				name:  "empty methods",
-				value: config.CacheConfig{ExpirationTime: 5 * time.Minute, MaxSize: 100 * 1024 * 1024},
+				name: "empty methods",
+				value: config.CacheConfig{
+					ExpirationTime: 5 * time.Minute,
+					MaxSize:        100 * 1024 * 1024,
+				},
 				error: "test.methods must not be empty",
 			},
 			{

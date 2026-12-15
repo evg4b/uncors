@@ -17,9 +17,19 @@ var errFlush = errors.New("disk full")
 
 func TestWriterReportsOneNoticePerFailureStreak(t *testing.T) {
 	publisher := &testutils.EventRecorder{}
-	reporter := &flushReporter{path: "out.har", publisher: publisher}
-	failed := harlib.Flush{Path: "out.har", Start: time.Now(), Err: errFlush}
-	written := harlib.Flush{Path: "out.har", Start: time.Now()}
+	reporter := &flushReporter{
+		path:      "out.har",
+		publisher: publisher,
+	}
+	failed := harlib.Flush{
+		Path:  "out.har",
+		Start: time.Now(),
+		Err:   errFlush,
+	}
+	written := harlib.Flush{
+		Path:  "out.har",
+		Start: time.Now(),
+	}
 
 	reporter.flushed(failed)
 	reporter.flushed(failed)
@@ -64,6 +74,9 @@ func TestNewWriter(t *testing.T) {
 
 		archive, err := harlib.Decode(file)
 		require.NoError(t, err)
-		assert.Equal(t, harlib.Creator{Name: "uncors", Version: "v1.2.3"}, archive.Log.Creator)
+		assert.Equal(t, harlib.Creator{
+			Name:    "uncors",
+			Version: "v1.2.3",
+		}, archive.Log.Creator)
 	})
 }

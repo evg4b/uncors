@@ -40,7 +40,11 @@ var paletteTerminals = []paletteTerminal{
 func completedSample(handler events.HandlerKind, method, path string, code int) events.RequestCompleted {
 	return events.RequestCompleted{
 		Handler: handler,
-		Data:    &contracts.RequestData{Method: method, URL: parseURL(paletteHost + path), Code: code},
+		Data: &contracts.RequestData{
+			Method: method,
+			URL:    parseURL(paletteHost + path),
+			Code:   code,
+		},
 	}
 }
 
@@ -49,7 +53,10 @@ func paletteEvents() []events.Event {
 	failed.Err = errScript
 
 	rewritten := completedSample(events.HandlerProxy, http.MethodGet, "/old", http.StatusFound)
-	rewritten.Rewrite = &events.Rewrite{From: "/old", To: "/new"}
+	rewritten.Rewrite = &events.Rewrite{
+		From: "/old",
+		To:   "/new",
+	}
 
 	cancelled := completedSample(events.HandlerProxy, http.MethodGet, "/slow", 0)
 	cancelled.Data.Cancelled = true
@@ -65,15 +72,32 @@ func paletteEvents() []events.Event {
 		rewritten,
 		completedSample(events.HandlerProxy, http.MethodGet, "/missing", http.StatusNotFound),
 		cancelled,
-		events.Notice{Level: events.NoticeInfo, Text: "Recording HAR to ./traffic.har"},
-		events.Notice{Level: events.NoticeWarning, Text: "Cache directory is read-only"},
-		events.Notice{Level: events.NoticeError, Text: "mocks/login.lua failed"},
+		events.Notice{
+			Level: events.NoticeInfo,
+			Text:  "Recording HAR to ./traffic.har",
+		},
+		events.Notice{
+			Level: events.NoticeWarning,
+			Text:  "Cache directory is read-only",
+		},
+		events.Notice{
+			Level: events.NoticeError,
+			Text:  "mocks/login.lua failed",
+		},
 	}
 }
 
 var paletteRequests = []request{
-	{method: http.MethodGet, url: paletteHost + "/users", handler: events.HandlerProxy},
-	{method: http.MethodPut, url: paletteHost + "/users/42", handler: events.HandlerScript},
+	{
+		method:  http.MethodGet,
+		url:     paletteHost + "/users",
+		handler: events.HandlerProxy,
+	},
+	{
+		method:  http.MethodPut,
+		url:     paletteHost + "/users/42",
+		handler: events.HandlerScript,
+	},
 }
 
 func paletteSample(theme *styles.Theme) string {

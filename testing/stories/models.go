@@ -74,7 +74,10 @@ func (m *replayModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func widgetStory[T widget[T]](view T, resize func(T, tea.WindowSizeMsg), msgs ...tea.Msg) tea.Model {
-	return replay(&widgetModel[T]{widget: view, resize: resize}, msgs...)
+	return replay(&widgetModel[T]{
+		widget: view,
+		resize: resize,
+	}, msgs...)
 }
 
 func historyStory(lines []string, msgs ...tea.Msg) tea.Model {
@@ -104,5 +107,8 @@ func fixedMemoryWidget(mb float64) *tui.MemoryWidget {
 }
 
 func key(code rune) tea.Msg {
-	return tea.KeyPressMsg(tea.Key{Text: string(code), Code: code})
+	return tea.KeyPressMsg(tea.Key{
+		Text: string(code),
+		Code: code,
+	})
 }

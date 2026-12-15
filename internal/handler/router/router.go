@@ -28,8 +28,8 @@ type Factory interface {
 	ProxyHandler() contracts.Handler
 	CacheMiddleware(globs config.CacheGlobs) contracts.Middleware
 	HARMiddleware(harConfig *config.HARConfig) contracts.Middleware
-	StaticMiddleware(path string, dir config.StaticDirectory) contracts.Middleware
-	RewriteMiddleware(rewriting *config.RewritingOption) contracts.Middleware
+	StaticMiddleware(path string, dir config.Static) contracts.Middleware
+	RewriteMiddleware(rewriting *config.Rewrite) contracts.Middleware
 	OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware
 	MockHandler(response *config.Response) contracts.Handler
 	ScriptHandler(scriptConfig *config.Script) contracts.Handler

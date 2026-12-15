@@ -7,6 +7,7 @@ update your configuration.
   - [Placeholders replace the `*` wildcard](#placeholders-replace-the--wildcard)
   - [`debug` is replaced by `UNCORS_TRACE`](#debug-is-replaced-by-uncors_trace)
   - [Cache settings](#cache-settings)
+  - [`cache-config` moves to `config.cache`](#cache-config-moves-to-configcache)
   - [Durations without spaces](#durations-without-spaces)
   - [Terminal UI by default](#terminal-ui-by-default)
   - [Script limits and `os.exit`](#script-limits-and-osexit)
@@ -75,8 +76,8 @@ UNCORS_TRACE=true uncors --config .uncors.yaml
 
 `cache-config.clear-time` is gone and is an
 [unknown field](#unknown-keys-are-errors). The cache size is limited by the new
-`cache-config.max-size` in bytes (100 MB by default). `CONNECT` is no longer
-accepted in `cache-config.methods`; UNCORS never cached it.
+`config.cache.max-size` in bytes (100 MB by default). `CONNECT` is no longer
+accepted in `config.cache.methods`; UNCORS never cached it.
 
 In 0.6.x:
 
@@ -86,12 +87,37 @@ cache-config:
   clear-time: 5m
 ```
 
-Now:
+Now (see also
+[`cache-config` moves to `config.cache`](#cache-config-moves-to-configcache)):
+
+```yaml
+config:
+  cache:
+    expiration-time: 10m
+    max-size: 52428800
+```
+
+### `cache-config` moves to `config.cache`
+
+Application-wide settings now live in a top-level `config` section. The cache
+settings are `config.cache`; a top-level `cache-config` key is an
+[unknown field](#unknown-keys-are-errors).
+
+In 0.6.x:
 
 ```yaml
 cache-config:
   expiration-time: 10m
-  max-size: 52428800
+  methods: [GET]
+```
+
+Now:
+
+```yaml
+config:
+  cache:
+    expiration-time: 10m
+    methods: [GET]
 ```
 
 ### Durations without spaces
@@ -216,7 +242,7 @@ switch. Use a code from 200 to 599.
 
 Saving the configuration file used to empty the
 [response cache](Response-Caching). The cache now survives a reload unless the
-reload changes `cache-config`. To empty it, restart UNCORS.
+reload changes `config.cache`. To empty it, restart UNCORS.
 
 ## Upgrading from 0.5.x to 0.6.x
 

@@ -56,7 +56,10 @@ func (stubProxyFactory) ProxyHandler() contracts.Handler {
 func benchmarkRequest(b *testing.B) {
 	b.Helper()
 
-	benchmarkMapping(b, config.Mapping{From: hosts.Localhost.HTTP(), To: hosts.Github.HTTPS()})
+	benchmarkMapping(b, config.Mapping{
+		From: hosts.Localhost.HTTP(),
+		To:   hosts.Github.HTTPS(),
+	})
 }
 
 func benchmarkMapping(b *testing.B, mapping config.Mapping) {
@@ -87,7 +90,7 @@ func BenchmarkRequestRewriteHost(b *testing.B) {
 	benchmarkMapping(b, config.Mapping{
 		From: hosts.Localhost.HTTP(),
 		To:   hosts.Github.HTTPS(),
-		Rewrites: config.RewriteOptions{{
+		Rewrites: config.Rewrites{{
 			From: "/api/users",
 			To:   "/users",
 			Host: hosts.Parse("https://api.github.com"),
@@ -97,10 +100,13 @@ func BenchmarkRequestRewriteHost(b *testing.B) {
 
 func BenchmarkRequestEnabled(b *testing.B) {
 	signals := map[string]struct{ logs, metrics bool }{
-		"traces":              {},
-		"traces+metrics":      {metrics: true},
-		"traces+logs":         {logs: true},
-		"traces+logs+metrics": {logs: true, metrics: true},
+		"traces":         {},
+		"traces+metrics": {metrics: true},
+		"traces+logs":    {logs: true},
+		"traces+logs+metrics": {
+			logs:    true,
+			metrics: true,
+		},
 	}
 
 	for name, signal := range signals {

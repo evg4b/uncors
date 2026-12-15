@@ -94,15 +94,24 @@ func compileTemplate(pattern string, source *regexp.Regexp, hooks map[string]hoo
 		}
 
 		if match[0] > last {
-			parts = append(parts, templatePart{literal: pattern[last:match[0]], group: -1})
+			parts = append(parts, templatePart{
+				literal: pattern[last:match[0]],
+				group:   -1,
+			})
 		}
 
-		parts = append(parts, templatePart{group: group, hook: hooks[name]})
+		parts = append(parts, templatePart{
+			group: group,
+			hook:  hooks[name],
+		})
 		last = match[1]
 	}
 
 	if last < len(pattern) {
-		parts = append(parts, templatePart{literal: pattern[last:], group: -1})
+		parts = append(parts, templatePart{
+			literal: pattern[last:],
+			group:   -1,
+		})
 	}
 
 	return parts

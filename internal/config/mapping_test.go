@@ -94,9 +94,15 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From: hosts.Parse("localhost"),
 					To:   hosts.Github.Host(),
-					Statics: []config.StaticDirectory{
-						{Path: "/", Dir: "/tmp"},
-						{Path: "/", Dir: "/tmp"},
+					Statics: []config.Static{
+						{
+							Path: "/",
+							Dir:  "/tmp",
+						},
+						{
+							Path: "/",
+							Dir:  "/tmp",
+						},
 					},
 					Mocks: []config.Mock{
 						{
@@ -127,15 +133,18 @@ func TestMappingValidator(t *testing.T) {
 				},
 			},
 			{
-				name:  "mapping from the loopback address",
-				value: config.Mapping{From: hosts.Parse("http://127.0.0.1:3000"), To: hosts.Github.Host()},
+				name: "mapping from the loopback address",
+				value: config.Mapping{
+					From: hosts.Parse("http://127.0.0.1:3000"),
+					To:   hosts.Github.Host(),
+				},
 			},
 			{
 				name: "mapping without mocks and statics and caches",
 				value: config.Mapping{
 					From:    hosts.Parse("localhost"),
 					To:      hosts.Github.Host(),
-					Statics: []config.StaticDirectory{},
+					Statics: []config.Static{},
 					Mocks:   []config.Mock{},
 					Cache:   config.CacheGlobs{},
 				},
@@ -163,20 +172,26 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From:    hosts.Parse(""),
 					To:      hosts.Github.Host(),
-					Statics: []config.StaticDirectory{},
+					Statics: []config.Static{},
 					Mocks:   []config.Mock{},
 					Cache:   config.CacheGlobs{},
 				},
 				error: "mapping.from must not be empty",
 			},
 			{
-				name:  "mapping from an IPv6 address",
-				value: config.Mapping{From: hosts.Parse("http://[::1]:3000"), To: hosts.Github.Host()},
+				name: "mapping from an IPv6 address",
+				value: config.Mapping{
+					From: hosts.Parse("http://[::1]:3000"),
+					To:   hosts.Github.Host(),
+				},
 				error: "mapping.from: UNCORS listens on 127.0.0.1 only, so ::1 is never reached; use 127.0.0.1 or a host name",
 			},
 			{
-				name:  "mapping from a LAN address",
-				value: config.Mapping{From: hosts.Parse("http://192.168.1.10:3000"), To: hosts.Github.Host()},
+				name: "mapping from a LAN address",
+				value: config.Mapping{
+					From: hosts.Parse("http://192.168.1.10:3000"),
+					To:   hosts.Github.Host(),
+				},
 				error: "mapping.from: UNCORS listens on 127.0.0.1 only, so 192.168.1.10 is never reached; " +
 					"use 127.0.0.1 or a host name",
 			},
@@ -185,7 +200,7 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From:    hosts.Parse("localhost"),
 					To:      hosts.Parse(""),
-					Statics: []config.StaticDirectory{},
+					Statics: []config.Static{},
 					Mocks:   []config.Mock{},
 					Cache:   config.CacheGlobs{},
 				},
@@ -196,9 +211,15 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From: hosts.Parse("localhost"),
 					To:   hosts.Github.Host(),
-					Statics: []config.StaticDirectory{
-						{Path: "/", Dir: "/tmp"},
-						{Path: "/", Dir: ""},
+					Statics: []config.Static{
+						{
+							Path: "/",
+							Dir:  "/tmp",
+						},
+						{
+							Path: "/",
+							Dir:  "",
+						},
 					},
 					Mocks: []config.Mock{},
 					Cache: config.CacheGlobs{},
@@ -210,7 +231,7 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From:    hosts.Parse("localhost"),
 					To:      hosts.Github.Host(),
-					Statics: []config.StaticDirectory{},
+					Statics: []config.Static{},
 					Mocks: []config.Mock{
 						{
 							Matcher: config.RequestMatcher{
@@ -232,7 +253,7 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From:    hosts.Parse("localhost"),
 					To:      hosts.Github.Host(),
-					Statics: []config.StaticDirectory{},
+					Statics: []config.Static{},
 					Mocks:   []config.Mock{},
 					Cache: config.CacheGlobs{
 						"/api/info[",
@@ -254,9 +275,15 @@ func TestMappingValidator(t *testing.T) {
 				value: config.Mapping{
 					From: hosts.Parse("localhost"),
 					To:   hosts.Github.Host(),
-					Rewrites: config.RewriteOptions{
-						{From: "/api", To: "/v1/api"},
-						{From: "/old", To: ""},
+					Rewrites: config.Rewrites{
+						{
+							From: "/api",
+							To:   "/v1/api",
+						},
+						{
+							From: "/old",
+							To:   "",
+						},
 					},
 				},
 				error: "mapping.rewrites[1].to must not be empty",
@@ -273,7 +300,10 @@ func TestMappingValidator(t *testing.T) {
 func TestValidateTLS(t *testing.T) {
 	t.Run("skip validation for invalid URL", func(t *testing.T) {
 		err := config.ValidateTLS(
-			config.Mapping{From: hosts.Parse("://invalid-url"), To: hosts.Example.HTTP()},
+			config.Mapping{
+				From: hosts.Parse("://invalid-url"),
+				To:   hosts.Example.HTTP(),
+			},
 			afero.NewMemMapFs(),
 		)
 		assert.NoError(t, err)
@@ -281,7 +311,10 @@ func TestValidateTLS(t *testing.T) {
 
 	t.Run("skip validation for non-HTTPS", func(t *testing.T) {
 		err := config.ValidateTLS(
-			config.Mapping{From: hosts.Parse("http://localhost:8080"), To: hosts.Example.HTTP()},
+			config.Mapping{
+				From: hosts.Parse("http://localhost:8080"),
+				To:   hosts.Example.HTTP(),
+			},
 			afero.NewMemMapFs(),
 		)
 		assert.NoError(t, err)
@@ -294,7 +327,10 @@ func TestValidateTLS(t *testing.T) {
 		t.Setenv("HOME", fakeHome)
 
 		err := config.ValidateTLS(
-			config.Mapping{From: hosts.Parse("https://localhost:8443"), To: hosts.Example.HTTP()},
+			config.Mapping{
+				From: hosts.Parse("https://localhost:8443"),
+				To:   hosts.Example.HTTP(),
+			},
 			afero.NewOsFs())
 
 		require.Error(t, err)
@@ -314,7 +350,10 @@ func TestValidateTLS(t *testing.T) {
 		require.NoError(t, err)
 
 		err = config.ValidateTLS(
-			config.Mapping{From: hosts.Parse("https://localhost:8443"), To: hosts.Example.HTTP()},
+			config.Mapping{
+				From: hosts.Parse("https://localhost:8443"),
+				To:   hosts.Example.HTTP(),
+			},
 			fs)
 
 		assert.NoError(t, err)
@@ -336,8 +375,14 @@ func TestValidateGlobPatternForCache(t *testing.T) {
 
 	t.Run("should register errors for", func(t *testing.T) {
 		tests := []struct{ pattern, error string }{
-			{pattern: "/[12/demo", error: "cache is not a valid glob pattern"},
-			{pattern: "/{{12}/demo", error: "cache is not a valid glob pattern"},
+			{
+				pattern: "/[12/demo",
+				error:   "cache is not a valid glob pattern",
+			},
+			{
+				pattern: "/{{12}/demo",
+				error:   "cache is not a valid glob pattern",
+			},
 		}
 		for _, test := range tests {
 			t.Run(fmt.Sprintf("%s test", test.pattern), func(t *testing.T) {

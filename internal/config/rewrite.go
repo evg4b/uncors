@@ -6,15 +6,15 @@ import (
 	"github.com/evg4b/uncors/pkg/urlt"
 )
 
-type RewritingOption struct {
+type Rewrite struct {
 	From string    `yaml:"from"`
 	To   string    `yaml:"to"`
 	Host urlt.Host `yaml:"host,omitempty"`
 }
 
-type RewriteOptions []RewritingOption
+type Rewrites []Rewrite
 
-func (r RewritingOption) Validate(field string) error {
+func (r Rewrite) Validate(field string) error {
 	var errs []error
 
 	errs = append(errs, ValidatePath(joinPath(field, "from"), r.From, true))

@@ -56,7 +56,7 @@ func run(args []string, out io.Writer) error {
 	flags.StringVar(&opts.story, "story", "", "story to show; without it tuiplay asks")
 	flags.StringVar(&opts.render, "render", "", "print the first frame of this story and exit")
 	flags.IntVar(&opts.width, "width", defaultWidth, "with -render: terminal width")
-	flags.BoolVar(&opts.plain, "plain", false, "with -render: strip colours")
+	flags.BoolVar(&opts.plain, "plain", false, "with -render: strip colors")
 	flags.BoolVar(&opts.list, "list", false, "print the story names and exit")
 	flags.BoolVar(&opts.watch, "watch", true, "rebuild and reopen the story when a Go file changes")
 	flags.StringVar(&opts.state, "state", defaultStatePath(),

@@ -130,7 +130,11 @@ func TestPrintResponse_LongMethods(t *testing.T) {
 			cancelled := makeRequestData(method, "https://example.com/", http.StatusOK)
 			cancelled.Cancelled = true
 
-			pending := events.RequestStarted{Method: method, URL: cancelled.URL, Handler: events.HandlerOptions}
+			pending := events.RequestStarted{
+				Method:  method,
+				URL:     cancelled.URL,
+				Handler: events.HandlerOptions,
+			}
 
 			assert.Equal(t, 1, lipgloss.Height(strings.Trim(buf.String(), "\n")))
 			assert.Equal(t, 1, lipgloss.Height(formatter.Request(events.RequestCompleted{Data: cancelled})))
@@ -146,7 +150,10 @@ func TestFormatPending(t *testing.T) {
 		Method:  http.MethodDelete,
 		URL:     reqURL,
 		Handler: events.HandlerScript,
-		Rewrite: &events.Rewrite{From: "/test", To: "/v2/test"},
+		Rewrite: &events.Rewrite{
+			From: "/test",
+			To:   "/v2/test",
+		},
 	}, "▱▱▱"))
 
 	assert.Equal(t, " SCRPT  ▱▱▱ DEL    http://localhost/test → /v2/test", line)
@@ -166,19 +173,28 @@ func TestFormatRequest(t *testing.T) {
 			event: events.RequestCompleted{Data: data},
 		},
 		{
-			name:  "proxy handler",
-			event: events.RequestCompleted{Handler: events.HandlerProxy, Data: data},
+			name: "proxy handler",
+			event: events.RequestCompleted{
+				Handler: events.HandlerProxy,
+				Data:    data,
+			},
 		},
 		{
-			name:  "cache handler",
-			event: events.RequestCompleted{Handler: events.HandlerCache, Data: data},
+			name: "cache handler",
+			event: events.RequestCompleted{
+				Handler: events.HandlerCache,
+				Data:    data,
+			},
 		},
 		{
 			name: "rewritten path",
 			event: events.RequestCompleted{
 				Handler: events.HandlerProxy,
-				Rewrite: &events.Rewrite{From: "/api/user", To: "/api/v2/user"},
-				Data:    data,
+				Rewrite: &events.Rewrite{
+					From: "/api/user",
+					To:   "/api/v2/user",
+				},
+				Data: data,
 			},
 		},
 		{
@@ -218,7 +234,10 @@ func TestFormatRequest(t *testing.T) {
 		cancelled := makeRequestData(http.MethodGet, "https://api.domain.com/api/user", http.StatusOK)
 		cancelled.Cancelled = true
 
-		line := formatter.Request(events.RequestCompleted{Data: cancelled, Err: context.Canceled})
+		line := formatter.Request(events.RequestCompleted{
+			Data: cancelled,
+			Err:  context.Canceled,
+		})
 
 		assert.Equal(t, 1, lipgloss.Height(line))
 		assert.NotContains(t, line, context.Canceled.Error())

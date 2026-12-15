@@ -38,7 +38,11 @@ const contentTypeSniffLen = 512
 var ErrResponseIsNotDefined = errors.New("response is not defined")
 
 func NewHandler(response *config.Response, fs afero.Fs, options ...HandlerOption) *Handler {
-	return helpers.ApplyOptions(&Handler{response: response, fs: fs, after: time.After}, options)
+	return helpers.ApplyOptions(&Handler{
+		response: response,
+		fs:       fs,
+		after:    time.After,
+	}, options)
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -69,7 +73,7 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 		return err
 	}
 
-	telemetry.MockServed(request.Context(), helpers.NormaliseStatusCode(h.response.Code), h.response.Delay, false)
+	telemetry.MockServed(request.Context(), helpers.NormalizeStatusCode(h.response.Code), h.response.Delay, false)
 
 	if telemetry.Enabled() {
 		h.logServed(request)
@@ -80,7 +84,7 @@ func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.
 
 func (h *Handler) logServed(request *contracts.Request) {
 	attrs := []slog.Attr{
-		slog.Int("status", helpers.NormaliseStatusCode(h.response.Code)),
+		slog.Int("status", helpers.NormalizeStatusCode(h.response.Code)),
 		slog.Duration("delay", h.response.Delay),
 	}
 
@@ -94,7 +98,7 @@ func (h *Handler) logServed(request *contracts.Request) {
 func (h *Handler) attributes() []attribute.KeyValue {
 	response := h.response
 	attrs := []attribute.KeyValue{
-		attribute.Int("uncors.mock.status", helpers.NormaliseStatusCode(response.Code)),
+		attribute.Int("uncors.mock.status", helpers.NormalizeStatusCode(response.Code)),
 		attribute.String("uncors.mock.delay", response.Delay.String()),
 		attribute.Int("uncors.mock.headers", len(response.Headers)),
 	}
@@ -116,7 +120,7 @@ func (h *Handler) attributes() []attribute.KeyValue {
 }
 
 func (h *Handler) writeResponse(writer contracts.ResponseWriter, request *contracts.Request) error {
-	writer = infra.NewCorsWriter(writer, request)
+	writer = infra.NewCORSWriter(writer, request)
 	header := writer.Header()
 	response := h.response
 
@@ -127,7 +131,7 @@ func (h *Handler) writeResponse(writer contracts.ResponseWriter, request *contra
 	switch {
 	case response.IsFile():
 		return h.serveFileContent(writer, request)
-	case response.IsRaw(), !helpers.BodyAllowed(helpers.NormaliseStatusCode(response.Code)):
+	case response.IsRaw(), !helpers.BodyAllowed(helpers.NormalizeStatusCode(response.Code)):
 		return h.serveRawContent(writer)
 	default:
 		return ErrResponseIsNotDefined
@@ -137,7 +141,7 @@ func (h *Handler) writeResponse(writer contracts.ResponseWriter, request *contra
 func (h *Handler) serveRawContent(writer http.ResponseWriter) error {
 	response := h.response
 
-	code := helpers.NormaliseStatusCode(response.Code)
+	code := helpers.NormalizeStatusCode(response.Code)
 	if !helpers.BodyAllowed(code) {
 		writer.WriteHeader(code)
 
@@ -180,7 +184,7 @@ func (h *Handler) serveFileContent(writer http.ResponseWriter, request *http.Req
 		span.SetAttributes(attribute.Int64("uncors.mock.file_bytes", stat.Size()))
 	}
 
-	code := helpers.NormaliseStatusCode(h.response.Code)
+	code := helpers.NormalizeStatusCode(h.response.Code)
 	if code == http.StatusOK {
 		http.ServeContent(writer, request, stat.Name(), stat.ModTime(), file)
 

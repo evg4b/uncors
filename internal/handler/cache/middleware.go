@@ -244,11 +244,14 @@ func storedHeaders(header http.Header) []contracts.CachedHeader {
 
 	for name, values := range header {
 		// It names the trace of the request that filled the cache.
-		if name == telemetry.TraceIDHeader || name == headers.SetCookie || infra.IsCorsHeader(name) {
+		if name == telemetry.TraceIDHeader || name == headers.SetCookie || infra.IsCORSHeader(name) {
 			continue
 		}
 
-		cached = append(cached, contracts.CachedHeader{Name: name, Value: values})
+		cached = append(cached, contracts.CachedHeader{
+			Name:  name,
+			Value: values,
+		})
 	}
 
 	sort.Slice(cached, func(i, j int) bool {
@@ -274,7 +277,7 @@ func (m *Middleware) writeCachedResponse(
 	upstreamAge, _ := strconv.ParseInt(header.Get(ageHeader), 10, 64)
 	header.Set(ageHeader, strconv.FormatInt(upstreamAge+int64(time.Since(cachedResponse.Stored)/time.Second), 10))
 
-	infra.WriteRequestCorsHeaders(header, request)
+	infra.WriteRequestCORSHeaders(header, request)
 
 	writer.WriteHeader(cachedResponse.Code)
 

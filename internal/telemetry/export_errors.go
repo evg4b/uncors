@@ -61,7 +61,10 @@ func (h *exportErrorHook) claim(signal string, err error) func(string, error) {
 			}
 		}
 
-		h.pending = append(h.pending, exportError{signal: signal, err: err})
+		h.pending = append(h.pending, exportError{
+			signal: signal,
+			err:    err,
+		})
 
 		return nil
 	}

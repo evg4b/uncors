@@ -147,8 +147,11 @@ func TestScriptValidator(t *testing.T) {
 
 	t.Run("valid inline script", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "GET"},
-			Script:  config.InlineScript(testScriptContent),
+			Matcher: config.RequestMatcher{
+				Path:   testAPIPath,
+				Method: "GET",
+			},
+			Script: config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		assert.NoError(t, err)
 	})
@@ -157,8 +160,11 @@ func TestScriptValidator(t *testing.T) {
 		fs := testutils.FsFromMap(t, map[string]string{testScriptFilePath: testScriptContent})
 
 		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "POST"},
-			Script:  config.ScriptFile(testScriptFilePath),
+			Matcher: config.RequestMatcher{
+				Path:   testAPIPath,
+				Method: "POST",
+			},
+			Script: config.ScriptFile(testScriptFilePath),
 		}).Validate("script", fs)
 		assert.NoError(t, err)
 	})
@@ -203,8 +209,11 @@ func TestScriptValidator(t *testing.T) {
 
 	t.Run("invalid method", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "INVALID"},
-			Script:  config.InlineScript(testScriptContent),
+			Matcher: config.RequestMatcher{
+				Path:   testAPIPath,
+				Method: "INVALID",
+			},
+			Script: config.InlineScript(testScriptContent),
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "script.method")
@@ -212,7 +221,10 @@ func TestScriptValidator(t *testing.T) {
 
 	t.Run("neither script nor file provided", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: testAPIPath, Method: "GET"},
+			Matcher: config.RequestMatcher{
+				Path:   testAPIPath,
+				Method: "GET",
+			},
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), scriptScriptField)
@@ -269,7 +281,10 @@ func TestScriptValidator(t *testing.T) {
 
 	t.Run("multiple errors", func(t *testing.T) {
 		err := (&config.Script{
-			Matcher: config.RequestMatcher{Path: "", Method: "INVALID"},
+			Matcher: config.RequestMatcher{
+				Path:   "",
+				Method: "INVALID",
+			},
 		}).Validate("script", noFS)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "script.path")

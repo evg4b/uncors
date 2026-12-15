@@ -137,7 +137,10 @@ func dial(t *testing.T, env *integration.Env, host, path string) *websocket.Conn
 	require.NoError(t, err)
 
 	location := *target
-	location.Scheme = map[string]string{"http": "ws", "https": "wss"}[target.Scheme]
+	location.Scheme = map[string]string{
+		"http":  "ws",
+		"https": "wss",
+	}[target.Scheme]
 
 	wsConfig, err := websocket.NewConfig(location.String(), target.Scheme+"://"+target.Host)
 	require.NoError(t, err)
@@ -221,8 +224,14 @@ func TestWebSocket(t *testing.T) {
 	echo := newEchoServer(t)
 	env := integration.New(t, echo.Backend, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("http://ws.local"), To: echo.AsHost()},
-			{From: hosts.Parse("https://wss.local"), To: echo.AsHost()},
+			{
+				From: hosts.Parse("http://ws.local"),
+				To:   echo.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://wss.local"),
+				To:   echo.AsHost(),
+			},
 		},
 	})
 
@@ -340,13 +349,19 @@ func TestWebSocketSkipsHARAndCache(t *testing.T) {
 
 		entries = entries[:0]
 		for _, entry := range parsed.Log.Entries {
-			entries = append(entries, harEntry{URL: entry.Request.URL, Status: entry.Response.Status})
+			entries = append(entries, harEntry{
+				URL:    entry.Request.URL,
+				Status: entry.Response.Status,
+			})
 		}
 
 		return len(entries) >= 2
 	}, wait, pollTick)
 
-	expected := harEntry{URL: env.URL("recorded.local", "/socket"), Status: http.StatusOK}
+	expected := harEntry{
+		URL:    env.URL("recorded.local", "/socket"),
+		Status: http.StatusOK,
+	}
 	assert.Equal(t, []harEntry{expected, expected}, entries)
 }
 
@@ -354,8 +369,14 @@ func TestWebSocketServerShutdown(t *testing.T) {
 	echo := newEchoServer(t)
 	env := integration.New(t, echo.Backend, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("http://ws.local"), To: echo.AsHost()},
-			{From: hosts.Parse("https://wss.local"), To: echo.AsHost()},
+			{
+				From: hosts.Parse("http://ws.local"),
+				To:   echo.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://wss.local"),
+				To:   echo.AsHost(),
+			},
 		},
 	})
 
@@ -380,8 +401,14 @@ func TestWebSocketReload(t *testing.T) {
 	echo := newEchoServer(t)
 	cfg := &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("http://ws.local"), To: echo.AsHost()},
-			{From: hosts.Parse("https://wss.local"), To: echo.AsHost()},
+			{
+				From: hosts.Parse("http://ws.local"),
+				To:   echo.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://wss.local"),
+				To:   echo.AsHost(),
+			},
 		},
 	}
 	env := integration.New(t, echo.Backend, cfg)

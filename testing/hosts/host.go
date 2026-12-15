@@ -13,27 +13,47 @@ func (h host) Host() urlt.Host {
 }
 
 func (h host) HTTP() urlt.Host {
-	return urlt.Host{Scheme: "http", Hostname: string(h)}
+	return urlt.Host{
+		Scheme:   "http",
+		Hostname: string(h),
+	}
 }
 
 func (h host) HTTPS() urlt.Host {
-	return urlt.Host{Scheme: "https", Hostname: string(h)}
+	return urlt.Host{
+		Scheme:   "https",
+		Hostname: string(h),
+	}
 }
 
 func (h host) Port(port int) urlt.Host {
-	return urlt.Host{Hostname: string(h), Port: strconv.Itoa(port)}
+	return urlt.Host{
+		Hostname: string(h),
+		Port:     strconv.Itoa(port),
+	}
 }
 
 func (h host) HTTPSPort(port int) urlt.Host {
-	return urlt.Host{Scheme: "https", Hostname: string(h), Port: strconv.Itoa(port)}
+	return urlt.Host{
+		Scheme:   "https",
+		Hostname: string(h),
+		Port:     strconv.Itoa(port),
+	}
 }
 
 func (h host) HTTPPort(port int) urlt.Host {
-	return urlt.Host{Scheme: "http", Hostname: string(h), Port: strconv.Itoa(port)}
+	return urlt.Host{
+		Scheme:   "http",
+		Hostname: string(h),
+		Port:     strconv.Itoa(port),
+	}
 }
 
 func (h host) Scheme(scheme string) urlt.Host {
-	return urlt.Host{Scheme: scheme, Hostname: string(h)}
+	return urlt.Host{
+		Scheme:   scheme,
+		Hostname: string(h),
+	}
 }
 
 func Parse(raw string) urlt.Host {

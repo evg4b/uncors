@@ -68,7 +68,12 @@ func TestNewContent(t *testing.T) {
 		content := har.NewContent(gzipped(t, "hello"), "gzip", "text/plain")
 
 		compression := int64(5 - len(gzipped(t, "hello")))
-		assert.Equal(t, har.Content{Size: 5, Compression: &compression, MimeType: "text/plain", Text: "hello"}, content)
+		assert.Equal(t, har.Content{
+			Size:        5,
+			Compression: &compression,
+			MimeType:    "text/plain",
+			Text:        "hello",
+		}, content)
 	})
 
 	t.Run("leaves out compression for an uncompressed body", func(t *testing.T) {

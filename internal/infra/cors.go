@@ -20,20 +20,20 @@ const (
 	exposedHeadersCapacity = 32
 )
 
-func WriteRequestCorsHeaders(header http.Header, request *http.Request) {
+func WriteRequestCORSHeaders(header http.Header, request *http.Request) {
 	switch {
 	case tracking.OriginRejected(request.Context()):
-		WithholdCorsHeaders(header)
+		WithholdCORSHeaders(header)
 	case strings.EqualFold(request.Method, http.MethodOptions):
-		WriteCorsHeadersForOptions(header, request.Header)
+		WriteCORSHeadersForOptions(header, request.Header)
 	default:
-		WriteCorsHeaders(header, request.Header.Get(headers.Origin))
+		WriteCORSHeaders(header, request.Header.Get(headers.Origin))
 	}
 }
 
-func WithholdCorsHeaders(header http.Header) {
+func WithholdCORSHeaders(header http.Header) {
 	for name := range header {
-		if IsCorsHeader(name) {
+		if IsCORSHeader(name) {
 			delete(header, name)
 		}
 	}
@@ -41,12 +41,12 @@ func WithholdCorsHeaders(header http.Header) {
 	addVary(header, headers.Origin)
 }
 
-func WriteCorsHeaders(header http.Header, origin string) {
-	writeCorsHeaders(header, origin)
+func WriteCORSHeaders(header http.Header, origin string) {
+	writeCORSHeaders(header, origin)
 	writeExposeHeaders(header, origin)
 }
 
-func writeCorsHeaders(header http.Header, origin string) {
+func writeCORSHeaders(header http.Header, origin string) {
 	if origin != "" {
 		header.Set(headers.AccessControlAllowOrigin, origin)
 		addVary(header, headers.Origin)
@@ -99,10 +99,10 @@ func isExposedHeader(name string) bool {
 		return false
 	}
 
-	return !IsCorsHeader(name)
+	return !IsCORSHeader(name)
 }
 
-func IsCorsHeader(name string) bool {
+func IsCORSHeader(name string) bool {
 	return len(name) >= len(corsHeaderPrefix) && strings.EqualFold(name[:len(corsHeaderPrefix)], corsHeaderPrefix)
 }
 
@@ -126,7 +126,7 @@ var preflightHeaders = []preflightHeader{
 	{headers.AccessControlAllowHeaders, headers.AccessControlRequestHeaders, anyValue},
 }
 
-func WriteCorsHeadersForOptions(respHeader, reqHeader http.Header) {
+func WriteCORSHeadersForOptions(respHeader, reqHeader http.Header) {
 	for _, item := range preflightHeaders {
 		if value := reqHeader.Get(item.request); value != "" {
 			respHeader.Set(item.response, value)
@@ -141,7 +141,7 @@ func WriteCorsHeadersForOptions(respHeader, reqHeader http.Header) {
 	respHeader.Set(headers.AccessControlExposeHeaders, anyValue)
 }
 
-type CorsWriter struct {
+type CORSWriter struct {
 	contracts.ResponseWriter
 
 	origin   string
@@ -149,32 +149,32 @@ type CorsWriter struct {
 	exposed  bool
 }
 
-func NewCorsWriter(writer contracts.ResponseWriter, request *http.Request) *CorsWriter {
-	corsWriter := &CorsWriter{
+func NewCORSWriter(writer contracts.ResponseWriter, request *http.Request) *CORSWriter {
+	corsWriter := &CORSWriter{
 		ResponseWriter: writer,
 		origin:         request.Header.Get(headers.Origin),
 		rejected:       tracking.OriginRejected(request.Context()),
 	}
 
 	if !corsWriter.rejected {
-		writeCorsHeaders(writer.Header(), corsWriter.origin)
+		writeCORSHeaders(writer.Header(), corsWriter.origin)
 	}
 
 	return corsWriter
 }
 
-func (w *CorsWriter) WriteHeader(statusCode int) {
+func (w *CORSWriter) WriteHeader(statusCode int) {
 	w.ExposeHeaders()
 	w.ResponseWriter.WriteHeader(statusCode)
 }
 
-func (w *CorsWriter) Write(data []byte) (int, error) {
+func (w *CORSWriter) Write(data []byte) (int, error) {
 	w.ExposeHeaders()
 
 	return w.ResponseWriter.Write(data)
 }
 
-func (w *CorsWriter) ExposeHeaders() {
+func (w *CORSWriter) ExposeHeaders() {
 	if w.exposed {
 		return
 	}
@@ -183,7 +183,7 @@ func (w *CorsWriter) ExposeHeaders() {
 
 	header := w.Header()
 	if w.rejected {
-		WithholdCorsHeaders(header)
+		WithholdCORSHeaders(header)
 
 		return
 	}
@@ -193,6 +193,6 @@ func (w *CorsWriter) ExposeHeaders() {
 	}
 }
 
-func (w *CorsWriter) Unwrap() http.ResponseWriter {
+func (w *CORSWriter) Unwrap() http.ResponseWriter {
 	return w.ResponseWriter
 }

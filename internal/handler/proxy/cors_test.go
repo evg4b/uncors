@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestProxyHandlerCors(t *testing.T) {
+func TestProxyHandlerCORS(t *testing.T) {
 	origin := hosts.Localhost.HTTPPort(3000).String()
 
 	serve := func(t *testing.T, request *http.Request, upstream http.Header) http.Header {

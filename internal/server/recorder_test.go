@@ -59,7 +59,7 @@ func TestResponseRecorder_Captured(t *testing.T) {
 		assert.Equal(t, http.StatusCreated, rec.Captured().StatusCode)
 	})
 
-	t.Run("normalises missing WriteHeader to 200", func(t *testing.T) {
+	t.Run("normalizes missing WriteHeader to 200", func(t *testing.T) {
 		rec := server.NewResponseRecorder(httptest.NewRecorder())
 
 		assert.Equal(t, http.StatusOK, rec.Captured().StatusCode)

@@ -76,7 +76,10 @@ func Rewrote(ctx context.Context, from, to string) {
 		scope.mu.Lock()
 		defer scope.mu.Unlock()
 
-		scope.rewrite = &events.Rewrite{From: from, To: to}
+		scope.rewrite = &events.Rewrite{
+			From: from,
+			To:   to,
+		}
 
 		if root := rootSpan(ctx); root != nil {
 			root.SetAttributes(

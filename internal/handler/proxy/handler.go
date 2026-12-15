@@ -141,7 +141,7 @@ func (h *Handler) makeUncorsResponse(
 		}
 	}
 
-	infra.WriteRequestCorsHeaders(target.Header(), req)
+	infra.WriteRequestCORSHeaders(target.Header(), req)
 
 	target.WriteHeader(original.StatusCode)
 
@@ -152,7 +152,10 @@ func (h *Handler) makeUncorsResponse(
 	controller := http.NewResponseController(target)
 	_ = controller.Flush()
 
-	return copyBody(req.Context(), flushWriter{writer: target, controller: controller}, original.Body)
+	return copyBody(req.Context(), flushWriter{
+		writer:     target,
+		controller: controller,
+	}, original.Body)
 }
 
 func hasNoBody(request *http.Request, response *http.Response) bool {

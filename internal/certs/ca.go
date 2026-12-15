@@ -118,7 +118,10 @@ func writePEM(fs afero.Fs, path string, perm os.FileMode, blockType string, data
 		return err
 	}
 
-	return pem.Encode(file, &pem.Block{Type: blockType, Bytes: data})
+	return pem.Encode(file, &pem.Block{
+		Type:  blockType,
+		Bytes: data,
+	})
 }
 
 func Load(fs afero.Fs, certPath, keyPath string) (*x509.Certificate, *rsa.PrivateKey, error) {

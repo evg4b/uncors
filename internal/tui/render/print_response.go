@@ -42,7 +42,11 @@ type inline struct {
 func newInline(style lipgloss.Style) inline {
 	open, closing, _ := strings.Cut(style.Render(inlineSample), inlineSample)
 
-	return inline{style: style, open: open, close: closing}
+	return inline{
+		style: style,
+		open:  open,
+		close: closing,
+	}
 }
 
 func (i inline) render(text string) string {
@@ -84,9 +88,16 @@ func (f *Formatter) Request(event events.RequestCompleted) string {
 	builder.WriteString(f.theme.HandlerLabel(event.Handler))
 
 	if data.Cancelled {
-		builder.WriteString(f.block(blockKey{kind: cancelledBlock, text: "CXL " + method}))
+		builder.WriteString(f.block(blockKey{
+			kind: cancelledBlock,
+			text: "CXL " + method,
+		}))
 	} else {
-		key := blockKey{kind: statusBlock, code: data.Code, text: strconv.Itoa(data.Code) + " " + method}
+		key := blockKey{
+			kind: statusBlock,
+			code: data.Code,
+			text: strconv.Itoa(data.Code) + " " + method,
+		}
 		builder.WriteString(f.block(key))
 	}
 
@@ -111,7 +122,10 @@ func (f *Formatter) Pending(event events.RequestStarted, frame string) string {
 	var builder strings.Builder
 
 	builder.WriteString(f.theme.HandlerLabel(event.Handler))
-	builder.WriteString(f.block(blockKey{kind: pendingBlock, text: frame + " " + methodLabel(event.Method)}))
+	builder.WriteString(f.block(blockKey{
+		kind: pendingBlock,
+		text: frame + " " + methodLabel(event.Method),
+	}))
 	builder.WriteByte(' ')
 	builder.WriteString(f.dim.render(urlStr))
 	f.writeRewrite(&builder, event.Rewrite)

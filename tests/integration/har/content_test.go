@@ -55,14 +55,23 @@ func newRecordingEnv(t *testing.T, capture bool) *integration.Env {
 
 	return integration.New(t, backend, &config.UncorsConfig{
 		Mappings: config.Mappings{{
-			From:    hosts.Parse("https://har.local"),
-			To:      backend.AsHost(),
-			HAR:     config.HARConfig{File: recording, CaptureSecureHeaders: capture},
-			Cache:   config.CacheGlobs{"/cached"},
-			Statics: config.StaticDirectories{{Path: "/assets", Dir: "/www"}},
+			From: hosts.Parse("https://har.local"),
+			To:   backend.AsHost(),
+			HAR: config.HARConfig{
+				File:                 recording,
+				CaptureSecureHeaders: capture,
+			},
+			Cache: config.CacheGlobs{"/cached"},
+			Statics: config.Statics{{
+				Path: "/assets",
+				Dir:  "/www",
+			}},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/mock"},
-				Response: config.Response{Code: http.StatusOK, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/mock"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "mock",
+				},
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
@@ -116,7 +125,13 @@ func TestHARRecordsTheExchange(t *testing.T) {
 		assert.Equal(t, "uncors", parsed.Log.Creator.Name)
 		assert.Equal(t, http.MethodPost, recorded.Request.Method)
 		assert.Equal(t, env.RawURL("har.local", "/api/items?b=2&a=1"), recorded.Request.URL)
-		assert.Equal(t, []har.NameValue{{Name: "b", Value: "2"}, {Name: "a", Value: "1"}}, recorded.Request.QueryString)
+		assert.Equal(t, []har.NameValue{{
+			Name:  "b",
+			Value: "2",
+		}, {
+			Name:  "a",
+			Value: "1",
+		}}, recorded.Request.QueryString)
 
 		value, ok := headerValue(recorded.Request.Headers, "X-Request")
 		assert.True(t, ok)

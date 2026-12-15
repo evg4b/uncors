@@ -15,10 +15,12 @@ const (
 func defaultConfig() *UncorsConfig {
 	return &UncorsConfig{
 		Mappings: Mappings{},
-		CacheConfig: CacheConfig{
-			ExpirationTime: DefaultExpirationTime,
-			MaxSize:        DefaultMaxSize,
-			Methods:        []string{http.MethodGet},
+		Config: AppConfig{
+			Cache: CacheConfig{
+				ExpirationTime: DefaultExpirationTime,
+				MaxSize:        DefaultMaxSize,
+				Methods:        []string{http.MethodGet},
+			},
 		},
 		Interactive: true,
 	}

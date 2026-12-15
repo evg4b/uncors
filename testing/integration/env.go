@@ -65,7 +65,10 @@ func WithFile(path, content string) Option {
 func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Option) *Env {
 	t.Helper()
 
-	env := &Env{Backend: backend, FS: afero.NewMemMapFs()}
+	env := &Env{
+		Backend: backend,
+		FS:      afero.NewMemMapFs(),
+	}
 
 	for _, opt := range opts {
 		require.NoError(t, opt(env.FS))
@@ -82,7 +85,11 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 		port, err := strconv.Atoi(from.Port)
 		require.NoError(t, err)
 
-		env.routes = append(env.routes, route{match: matchHost(from.Hostname), port: port, scheme: from.Scheme})
+		env.routes = append(env.routes, route{
+			match:  matchHost(from.Hostname),
+			port:   port,
+			scheme: from.Scheme,
+		})
 	}
 
 	caDir, err := certs.Dir()
@@ -99,8 +106,11 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 
 	env.Client = &http.Client{
 		Transport: &http.Transport{
-			DialContext:     Dial,
-			TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool},
+			DialContext: Dial,
+			TLSClientConfig: &tls.Config{
+				MinVersion: tls.VersionTLS13,
+				RootCAs:    pool,
+			},
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -199,8 +209,8 @@ func (e *Env) load(t *testing.T, cfg *config.UncorsConfig) *config.UncorsConfig 
 func marshalConfig(t *testing.T, cfg *config.UncorsConfig) []byte {
 	t.Helper()
 
-	normalised := *cfg
-	normalised.Mappings = make(config.Mappings, 0, len(cfg.Mappings))
+	normalized := *cfg
+	normalized.Mappings = make(config.Mappings, 0, len(cfg.Mappings))
 
 	for _, mapping := range cfg.Mappings {
 		mapping.Scripts = slices.Clone(mapping.Scripts)
@@ -210,10 +220,10 @@ func marshalConfig(t *testing.T, cfg *config.UncorsConfig) []byte {
 			}
 		}
 
-		normalised.Mappings = append(normalised.Mappings, mapping)
+		normalized.Mappings = append(normalized.Mappings, mapping)
 	}
 
-	data, err := yaml.Marshal(&normalised)
+	data, err := yaml.Marshal(&normalized)
 	require.NoError(t, err)
 
 	return data

@@ -57,7 +57,10 @@ func (m Mappings) GroupByPort() (PortGroups, error) {
 			return nil, fmt.Errorf("invalid port number: %w", err)
 		}
 
-		key := portKey{port: port, scheme: mapping.From.Scheme}
+		key := portKey{
+			port:   port,
+			scheme: mapping.From.Scheme,
+		}
 		grouped[key] = append(grouped[key], mapping)
 	}
 
@@ -114,7 +117,10 @@ func validateListeners(mappings Mappings) error {
 		}
 
 		if owner, ok := listeners[port]; !ok {
-			listeners[port] = listener{scheme: from.Scheme, field: field}
+			listeners[port] = listener{
+				scheme: from.Scheme,
+				field:  field,
+			}
 		} else if owner.scheme != from.Scheme {
 			errs = append(errs, &ValidationError{fmt.Sprintf(
 				"%s: port %d is already used for %s by %s", field, port, owner.scheme, owner.field,

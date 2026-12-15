@@ -61,7 +61,10 @@ func (f *TrackingFs) track(name string, file afero.File, err error) (afero.File,
 
 	f.open.Add(1)
 
-	return &trackedFile{File: file, fs: f}, nil
+	return &trackedFile{
+		File: file,
+		fs:   f,
+	}, nil
 }
 
 type trackedFile struct {

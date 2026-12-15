@@ -45,7 +45,7 @@ func newRequest(t *testing.T) *http.Request {
 	return httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://api.local/data", nil)
 }
 
-func TestHttpError(t *testing.T) {
+func TestHTTPError(t *testing.T) {
 	recorder := writeError(t, newRequest(t), http.ErrAbortHandler)
 	body := testutils.ReadBody(t, recorder)
 
@@ -69,7 +69,7 @@ func TestHttpError(t *testing.T) {
 	})
 }
 
-func TestHttpErrorCorsHeaders(t *testing.T) {
+func TestHTTPErrorCORSHeaders(t *testing.T) {
 	t.Run("allows the request origin", func(t *testing.T) {
 		request := newRequest(t)
 		request.Header.Set(headers.Origin, "http://localhost:3000")
@@ -120,18 +120,30 @@ func TestHttpErrorCorsHeaders(t *testing.T) {
 	})
 }
 
-func TestHttpErrorStatus(t *testing.T) {
+func TestHTTPErrorStatus(t *testing.T) {
 	refused := &url.Error{
 		Op:  "Get",
 		URL: "http://upstream.local",
-		Err: &net.OpError{Op: "dial", Net: "tcp", Err: syscall.ECONNREFUSED},
+		Err: &net.OpError{
+			Op:  "dial",
+			Net: "tcp",
+			Err: syscall.ECONNREFUSED,
+		},
 	}
 	timedOut := &url.Error{
 		Op:  "Get",
 		URL: "http://upstream.local",
-		Err: &net.DNSError{Err: "i/o timeout", Name: "upstream.local", IsTimeout: true},
+		Err: &net.DNSError{
+			Err:       "i/o timeout",
+			Name:      "upstream.local",
+			IsTimeout: true,
+		},
 	}
-	parseErr := &url.Error{Op: "parse", URL: "http://[::1", Err: errHandler}
+	parseErr := &url.Error{
+		Op:  "parse",
+		URL: "http://[::1",
+		Err: errHandler,
+	}
 
 	tests := []struct {
 		name     string
@@ -149,8 +161,11 @@ func TestHttpErrorStatus(t *testing.T) {
 			expected: http.StatusBadGateway,
 		},
 		{
-			name:     "upstream dial error",
-			err:      &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED},
+			name: "upstream dial error",
+			err: &net.OpError{
+				Op:  "dial",
+				Err: syscall.ECONNREFUSED,
+			},
 			expected: http.StatusBadGateway,
 		},
 		{
@@ -185,7 +200,7 @@ func TestHttpErrorStatus(t *testing.T) {
 	}
 }
 
-func TestHttpErrorCancelledRequest(t *testing.T) {
+func TestHTTPErrorCancelledRequest(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -201,7 +216,7 @@ func TestHttpErrorCancelledRequest(t *testing.T) {
 	assert.Empty(t, recorder.Header())
 }
 
-func TestHttpErrorStartedResponse(t *testing.T) {
+func TestHTTPErrorStartedResponse(t *testing.T) {
 	tests := []struct {
 		name  string
 		start func(http.ResponseWriter)

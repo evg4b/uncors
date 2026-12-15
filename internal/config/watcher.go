@@ -43,10 +43,8 @@ func (w *Watcher) Watch(ctx context.Context, onChange func(), onError func(error
 		return fmt.Errorf("failed to create file watcher: %w", err)
 	}
 
-	// Watch the parent directory rather than the file itself. Many editors save
-	// via write-to-temp + rename, which replaces the file's inode; a watch bound
-	// to the inode goes silent after the first save. Watching the directory and
-	// filtering by file name survives atomic replaces.
+	// Editors save by renaming a temp file over the target, which replaces its
+	// inode: a watch on the file itself goes silent after the first save.
 	dir := filepath.Dir(w.filePath)
 
 	err = fsWatcher.Add(dir)

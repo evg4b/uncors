@@ -58,7 +58,7 @@ func withHeader(header http.Header, name string, values ...string) http.Header {
 	return header
 }
 
-func TestWriteCorsHeaders(t *testing.T) {
+func TestWriteCORSHeaders(t *testing.T) {
 	origin := hosts.Localhost.HTTPPort(4000).String()
 
 	tests := []struct {
@@ -174,7 +174,7 @@ func TestWriteCorsHeaders(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			infra.WriteCorsHeaders(tt.header, tt.origin)
+			infra.WriteCORSHeaders(tt.header, tt.origin)
 
 			assert.Equal(t, tt.expected, tt.header)
 		})
@@ -183,7 +183,7 @@ func TestWriteCorsHeaders(t *testing.T) {
 	t.Run("Exposes Date written by the server later", func(t *testing.T) {
 		header := http.Header{}
 
-		infra.WriteCorsHeaders(header, origin)
+		infra.WriteCORSHeaders(header, origin)
 
 		assert.Equal(t, "Date, Vary", header.Get(headers.AccessControlExposeHeaders))
 	})
@@ -191,7 +191,7 @@ func TestWriteCorsHeaders(t *testing.T) {
 	t.Run("Exposes Date once", func(t *testing.T) {
 		header := http.Header{"Date": []string{"Wed, 21 Oct 2015 07:28:00 GMT"}}
 
-		infra.WriteCorsHeaders(header, origin)
+		infra.WriteCORSHeaders(header, origin)
 
 		assert.Equal(t, "Date, Vary", header.Get(headers.AccessControlExposeHeaders))
 	})
@@ -199,8 +199,8 @@ func TestWriteCorsHeaders(t *testing.T) {
 	t.Run("Is idempotent", func(t *testing.T) {
 		header := http.Header{"X-Total-Count": []string{"10"}}
 
-		infra.WriteCorsHeaders(header, origin)
-		infra.WriteCorsHeaders(header, origin)
+		infra.WriteCORSHeaders(header, origin)
+		infra.WriteCORSHeaders(header, origin)
 
 		assert.Equal(t, withHeader(
 			corsHeaders(origin, "Date, Vary, X-Total-Count"),
@@ -209,7 +209,7 @@ func TestWriteCorsHeaders(t *testing.T) {
 	})
 }
 
-func TestWriteCorsHeadersForOptions(t *testing.T) {
+func TestWriteCORSHeadersForOptions(t *testing.T) {
 	testAllowHeaders := "Content-Type, Authorization"
 	xCustomHeader := "X-Custom-Header"
 
@@ -277,7 +277,7 @@ func TestWriteCorsHeadersForOptions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			respHeader := http.Header{}
-			infra.WriteCorsHeadersForOptions(respHeader, tt.reqHeader)
+			infra.WriteCORSHeadersForOptions(respHeader, tt.reqHeader)
 
 			assert.Equal(t, tt.expectedHeaders, respHeader)
 		})
@@ -290,7 +290,7 @@ func TestWriteCorsHeadersForOptions(t *testing.T) {
 			headers.Vary:                      []string{"Accept-Encoding, Origin"},
 		}
 
-		infra.WriteCorsHeadersForOptions(respHeader, http.Header{
+		infra.WriteCORSHeadersForOptions(respHeader, http.Header{
 			headers.Origin:                     []string{hosts.Example.HTTP().String()},
 			headers.AccessControlRequestMethod: []string{"DELETE"},
 		})
@@ -302,13 +302,13 @@ func TestWriteCorsHeadersForOptions(t *testing.T) {
 	})
 }
 
-func TestCorsWriter(t *testing.T) {
+func TestCORSWriter(t *testing.T) {
 	origin := hosts.Localhost.HTTPPort(4000).String()
 
-	newWriter := func(origin string) (*httptest.ResponseRecorder, *infra.CorsWriter) {
+	newWriter := func(origin string) (*httptest.ResponseRecorder, *infra.CORSWriter) {
 		recorder := httptest.NewRecorder()
 
-		return recorder, infra.NewCorsWriter(server.NewResponseRecorder(recorder), originRequest(t, origin))
+		return recorder, infra.NewCORSWriter(server.NewResponseRecorder(recorder), originRequest(t, origin))
 	}
 
 	t.Run("exposes the headers set before WriteHeader", func(t *testing.T) {
@@ -376,7 +376,7 @@ func TestCorsWriter(t *testing.T) {
 		recorder.Header().Set(headers.AccessControlAllowHeaders, "*")
 		recorder.Header().Set(headers.AccessControlExposeHeaders, "*")
 
-		writer := infra.NewCorsWriter(server.NewResponseRecorder(recorder), originRequest(t, origin))
+		writer := infra.NewCORSWriter(server.NewResponseRecorder(recorder), originRequest(t, origin))
 		writer.WriteHeader(http.StatusOK)
 
 		assert.Empty(t, recorder.Header().Values(headers.AccessControlAllowHeaders))
@@ -387,7 +387,7 @@ func TestCorsWriter(t *testing.T) {
 		recorder := httptest.NewRecorder()
 		inner := server.NewResponseRecorder(recorder)
 
-		assert.Same(t, inner, infra.NewCorsWriter(inner, originRequest(t, origin)).Unwrap())
+		assert.Same(t, inner, infra.NewCORSWriter(inner, originRequest(t, origin)).Unwrap())
 	})
 
 	t.Run("withholds CORS headers from a rejected origin", func(t *testing.T) {
@@ -395,7 +395,7 @@ func TestCorsWriter(t *testing.T) {
 		recorder.Header().Set(headers.AccessControlAllowOrigin, "*")
 
 		request := testutils.RejectOrigin(t, originRequest(t, origin))
-		writer := infra.NewCorsWriter(server.NewResponseRecorder(recorder), request)
+		writer := infra.NewCORSWriter(server.NewResponseRecorder(recorder), request)
 
 		writer.Header().Set("X-Total-Count", "10")
 		writer.Header().Set(headers.AccessControlAllowCredentials, "true")
@@ -408,13 +408,13 @@ func TestCorsWriter(t *testing.T) {
 	})
 }
 
-func TestWriteRequestCorsHeaders(t *testing.T) {
+func TestWriteRequestCORSHeaders(t *testing.T) {
 	origin := hosts.Localhost.HTTPPort(4000).String()
 
 	t.Run("writes CORS headers for the request origin", func(t *testing.T) {
 		header := http.Header{}
 
-		infra.WriteRequestCorsHeaders(header, originRequest(t, origin))
+		infra.WriteRequestCORSHeaders(header, originRequest(t, origin))
 
 		assert.Equal(t, corsHeaders(origin, "Date, Vary"), header)
 	})
@@ -422,7 +422,7 @@ func TestWriteRequestCorsHeaders(t *testing.T) {
 	t.Run("writes CORS headers without an origin", func(t *testing.T) {
 		header := http.Header{}
 
-		infra.WriteRequestCorsHeaders(header, originRequest(t, ""))
+		infra.WriteRequestCORSHeaders(header, originRequest(t, ""))
 
 		assert.Equal(t, corsHeaders("*", "*"), header)
 	})
@@ -432,7 +432,7 @@ func TestWriteRequestCorsHeaders(t *testing.T) {
 		request := originRequest(t, origin)
 		request.Method = "options"
 
-		infra.WriteRequestCorsHeaders(header, request)
+		infra.WriteRequestCORSHeaders(header, request)
 
 		assert.Equal(t, preflightHeaders(origin, "*", expectedAllowMethods, headers.Origin), header)
 	})
@@ -441,7 +441,7 @@ func TestWriteRequestCorsHeaders(t *testing.T) {
 		header := corsHeaders(origin, "X-Total-Count")
 		header.Set("X-Total-Count", "10")
 
-		infra.WriteRequestCorsHeaders(header, testutils.RejectOrigin(t, originRequest(t, origin)))
+		infra.WriteRequestCORSHeaders(header, testutils.RejectOrigin(t, originRequest(t, origin)))
 
 		assert.Equal(t, http.Header{
 			"X-Total-Count": []string{"10"},
@@ -450,7 +450,7 @@ func TestWriteRequestCorsHeaders(t *testing.T) {
 	})
 }
 
-func TestWithholdCorsHeaders(t *testing.T) {
+func TestWithholdCORSHeaders(t *testing.T) {
 	header := http.Header{
 		headers.AccessControlAllowOrigin:   []string{"*"},
 		headers.AccessControlExposeHeaders: []string{"*"},
@@ -460,7 +460,7 @@ func TestWithholdCorsHeaders(t *testing.T) {
 		headers.ContentType:                []string{"text/plain"},
 	}
 
-	infra.WithholdCorsHeaders(header)
+	infra.WithholdCORSHeaders(header)
 
 	assert.Equal(t, http.Header{
 		"Access-Control":    []string{"kept"},

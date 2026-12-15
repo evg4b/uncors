@@ -26,7 +26,10 @@ func serveWithTimeout(t *testing.T, source string, timeout time.Duration, reques
 	t.Helper()
 
 	handler := script.NewHandler(
-		&config.Script{Script: config.InlineScript(source), Config: config.ScriptConfig{Timeout: timeout}},
+		&config.Script{
+			Script: config.InlineScript(source),
+			Config: config.ScriptConfig{Timeout: timeout},
+		},
 		afero.NewMemMapFs(),
 	)
 
@@ -38,8 +41,14 @@ func TestScriptHandlerTimeout(t *testing.T) {
 		name   string
 		script string
 	}{
-		{name: "infinite loop", script: "while true do end"},
-		{name: "loop that catches errors", script: "while true do pcall(function() while true do end end) end"},
+		{
+			name:   "infinite loop",
+			script: "while true do end",
+		},
+		{
+			name:   "loop that catches errors",
+			script: "while true do pcall(function() while true do end end) end",
+		},
 	}
 
 	for _, testCase := range tests {
@@ -72,8 +81,14 @@ func TestScriptHandlerOsExit(t *testing.T) {
 		name   string
 		script string
 	}{
-		{name: "global os", script: "os.exit(0)"},
-		{name: "required os", script: `require("os").exit(1)`},
+		{
+			name:   "global os",
+			script: "os.exit(0)",
+		},
+		{
+			name:   "required os",
+			script: `require("os").exit(1)`,
+		},
 	}
 
 	for _, testCase := range tests {
@@ -126,8 +141,16 @@ func TestScriptHandlerRequestBody(t *testing.T) {
 		maxBodySize int64
 		limit       int64
 	}{
-		{name: "default limit", maxBodySize: 0, limit: script.DefaultMaxBodySize},
-		{name: "configured limit", maxBodySize: 16, limit: 16},
+		{
+			name:        "default limit",
+			maxBodySize: 0,
+			limit:       script.DefaultMaxBodySize,
+		},
+		{
+			name:        "configured limit",
+			maxBodySize: 16,
+			limit:       16,
+		},
 		{
 			name:        "configured limit above default",
 			maxBodySize: script.DefaultMaxBodySize + 8,

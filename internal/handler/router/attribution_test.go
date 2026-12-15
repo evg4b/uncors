@@ -28,19 +28,28 @@ func attributionRouter(t *testing.T) (http.Handler, *cache.RistrettoCache) {
 
 	mappings := config.Mappings{
 		{
-			From:    hosts.Localhost.HTTP(),
-			To:      hosts.Localhost.HTTPS(),
-			Statics: config.StaticDirectories{{Dir: "/assets", Path: "/static/"}},
+			From: hosts.Localhost.HTTP(),
+			To:   hosts.Localhost.HTTPS(),
+			Statics: config.Statics{{
+				Dir:  "/assets",
+				Path: "/static/",
+			}},
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/mock"},
-				Response: config.Response{Code: http.StatusOK, Raw: "mock"},
+				Matcher: config.RequestMatcher{Path: "/mock"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "mock",
+				},
 			}},
 			Scripts: config.Scripts{{
 				Matcher: config.RequestMatcher{Path: "/script"},
 				Script:  config.InlineScript(`response:WriteHeader(200)`),
 			}},
-			Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
-			Cache:    config.CacheGlobs{"/cached/**"},
+			Rewrites: config.Rewrites{{
+				From: "/old",
+				To:   "/new",
+			}},
+			Cache: config.CacheGlobs{"/cached/**"},
 		},
 	}
 
@@ -70,13 +79,17 @@ func serveTracked(
 	subscription := bus.Subscribe(2)
 
 	request := httptest.NewRequestWithContext(t.Context(), method, url, nil)
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 
 	ctx, scope := tracking.Begin(request.Context(), bus, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 
 	serveHTTP(t, handler, recorder, request.WithContext(ctx))
-	scope.Finish(&contracts.RequestData{Method: request.Method, URL: request.URL, Code: recorder.Code})
+	scope.Finish(&contracts.RequestData{
+		Method: request.Method,
+		URL:    request.URL,
+		Code:   recorder.Code,
+	})
 	bus.Close()
 
 	var received []events.Event
@@ -104,18 +117,48 @@ func TestRouterAttribution(t *testing.T) {
 		url     string
 		handler events.HandlerKind
 	}{
-		{name: "mock", method: http.MethodGet, url: "http://localhost/mock", handler: events.HandlerMock},
-		{name: "script", method: http.MethodGet, url: "http://localhost/script", handler: events.HandlerScript},
-		{name: "static file", method: http.MethodGet, url: "http://localhost/static/app.js", handler: events.HandlerStatic},
+		{
+			name:    "mock",
+			method:  http.MethodGet,
+			url:     "http://localhost/mock",
+			handler: events.HandlerMock,
+		},
+		{
+			name:    "script",
+			method:  http.MethodGet,
+			url:     "http://localhost/script",
+			handler: events.HandlerScript,
+		},
+		{
+			name:    "static file",
+			method:  http.MethodGet,
+			url:     "http://localhost/static/app.js",
+			handler: events.HandlerStatic,
+		},
 		{
 			name:    "static fall-through",
 			method:  http.MethodGet,
 			url:     "http://localhost/static/missing.js",
 			handler: events.HandlerProxy,
 		},
-		{name: "preflight", method: http.MethodOptions, url: "http://localhost/api", handler: events.HandlerOptions},
-		{name: "proxied request", method: http.MethodGet, url: "http://localhost/api", handler: events.HandlerProxy},
-		{name: "unmapped host", method: http.MethodGet, url: "http://unknown.local/api", handler: events.HandlerNone},
+		{
+			name:    "preflight",
+			method:  http.MethodOptions,
+			url:     "http://localhost/api",
+			handler: events.HandlerOptions,
+		},
+		{
+			name:    "proxied request",
+			method:  http.MethodGet,
+			url:     "http://localhost/api",
+			handler: events.HandlerProxy,
+		},
+		{
+			name:    "unmapped host",
+			method:  http.MethodGet,
+			url:     "http://unknown.local/api",
+			handler: events.HandlerNone,
+		},
 	}
 
 	for _, testCase := range tests {
@@ -143,7 +186,10 @@ func TestRouterAttribution(t *testing.T) {
 	t.Run("rewrite is proxied and reports the path change", func(t *testing.T) {
 		started, completed := serveTracked(t, handler, http.MethodGet, "http://localhost/old")
 
-		rewrite := &events.Rewrite{From: "/old", To: "/new"}
+		rewrite := &events.Rewrite{
+			From: "/old",
+			To:   "/new",
+		}
 
 		assert.Equal(t, events.HandlerProxy, started.Handler)
 		assert.Equal(t, rewrite, started.Rewrite)

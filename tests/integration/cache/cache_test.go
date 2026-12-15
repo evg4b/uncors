@@ -73,10 +73,14 @@ func TestCacheKeepsRewriteHostsApart(t *testing.T) {
 	legacy := integration.NewBackend(t, answer(t, "legacy"))
 	env := integration.New(t, main, &config.UncorsConfig{
 		Mappings: config.Mappings{{
-			From:     hosts.Parse("https://cache.local"),
-			To:       main.AsHost(),
-			Cache:    config.CacheGlobs{"/users"},
-			Rewrites: config.RewriteOptions{{From: "/legacy/users", To: "/users", Host: legacy.AsHost()}},
+			From:  hosts.Parse("https://cache.local"),
+			To:    main.AsHost(),
+			Cache: config.CacheGlobs{"/users"},
+			Rewrites: config.Rewrites{{
+				From: "/legacy/users",
+				To:   "/users",
+				Host: legacy.AsHost(),
+			}},
 		}},
 	})
 

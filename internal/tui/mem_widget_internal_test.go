@@ -43,7 +43,10 @@ func TestMemoryWidget(t *testing.T) {
 		widget := NewMemoryWidget()
 		widget.memMB = 10.0
 
-		msg := tea.KeyPressMsg(tea.Key{Text: "a", Code: 'a'})
+		msg := tea.KeyPressMsg(tea.Key{
+			Text: "a",
+			Code: 'a',
+		})
 		newWidget, cmd := widget.Update(msg)
 
 		assert.InDelta(t, 10.0, newWidget.memMB, 0.0001)

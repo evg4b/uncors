@@ -17,20 +17,38 @@ const (
 func TestRewritingOptionValidatorIsValidNoError(t *testing.T) {
 	tests := []struct {
 		name  string
-		value config.RewritingOption
+		value config.Rewrite
 	}{
 		{
-			name:  "valid paths and host",
-			value: config.RewritingOption{From: fromPath, To: toPath, Host: hosts.Github.Host()},
+			name: "valid paths and host",
+			value: config.Rewrite{
+				From: fromPath,
+				To:   toPath,
+				Host: hosts.Github.Host(),
+			},
 		},
-		{name: "no host", value: config.RewritingOption{From: fromPath, To: toPath}},
 		{
-			name:  "relative from path",
-			value: config.RewritingOption{From: "../relative/from/path", To: toPath, Host: hosts.Github.Host()},
+			name: "no host",
+			value: config.Rewrite{
+				From: fromPath,
+				To:   toPath,
+			},
 		},
 		{
-			name:  "relative to path",
-			value: config.RewritingOption{From: fromPath, To: "../relative/to/path", Host: hosts.Github.Host()},
+			name: "relative from path",
+			value: config.Rewrite{
+				From: "../relative/from/path",
+				To:   toPath,
+				Host: hosts.Github.Host(),
+			},
+		},
+		{
+			name: "relative to path",
+			value: config.Rewrite{
+				From: fromPath,
+				To:   "../relative/to/path",
+				Host: hosts.Github.Host(),
+			},
 		},
 	}
 
@@ -44,22 +62,34 @@ func TestRewritingOptionValidatorIsValidNoError(t *testing.T) {
 func TestRewritingOptionValidatorIsValidWithError(t *testing.T) {
 	tests := []struct {
 		name  string
-		value config.RewritingOption
+		value config.Rewrite
 		error string
 	}{
 		{
-			name:  "invalid from path",
-			value: config.RewritingOption{From: "", To: toPath, Host: hosts.Github.Host()},
+			name: "invalid from path",
+			value: config.Rewrite{
+				From: "",
+				To:   toPath,
+				Host: hosts.Github.Host(),
+			},
 			error: "testField.from must not be empty",
 		},
 		{
-			name:  "invalid to path",
-			value: config.RewritingOption{From: fromPath, To: "", Host: hosts.Github.Host()},
+			name: "invalid to path",
+			value: config.Rewrite{
+				From: fromPath,
+				To:   "",
+				Host: hosts.Github.Host(),
+			},
 			error: "testField.to must not be empty",
 		},
 		{
-			name:  "invalid host scheme",
-			value: config.RewritingOption{From: fromPath, To: toPath, Host: hosts.Github.Scheme("ftp")},
+			name: "invalid host scheme",
+			value: config.Rewrite{
+				From: fromPath,
+				To:   toPath,
+				Host: hosts.Github.Scheme("ftp"),
+			},
 			error: "testField.host scheme must be http or https",
 		},
 	}

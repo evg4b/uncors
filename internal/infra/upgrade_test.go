@@ -15,23 +15,35 @@ func TestIsUpgrade(t *testing.T) {
 		expected bool
 	}{
 		{
-			name:     "websocket handshake",
-			header:   http.Header{"Connection": {"Upgrade"}, "Upgrade": {"websocket"}},
+			name: "websocket handshake",
+			header: http.Header{
+				"Connection": {"Upgrade"},
+				"Upgrade":    {"websocket"},
+			},
 			expected: true,
 		},
 		{
-			name:     "upgrade among other connection tokens",
-			header:   http.Header{"Connection": {"keep-alive, upgrade"}, "Upgrade": {"h2c"}},
+			name: "upgrade among other connection tokens",
+			header: http.Header{
+				"Connection": {"keep-alive, upgrade"},
+				"Upgrade":    {"h2c"},
+			},
 			expected: true,
 		},
 		{
-			name:     "upgrade in a repeated connection header",
-			header:   http.Header{"Connection": {"keep-alive", " UPGRADE "}, "Upgrade": {"websocket"}},
+			name: "upgrade in a repeated connection header",
+			header: http.Header{
+				"Connection": {"keep-alive", " UPGRADE "},
+				"Upgrade":    {"websocket"},
+			},
 			expected: true,
 		},
 		{
-			name:     "upgrade header without the connection token",
-			header:   http.Header{"Connection": {"keep-alive"}, "Upgrade": {"websocket"}},
+			name: "upgrade header without the connection token",
+			header: http.Header{
+				"Connection": {"keep-alive"},
+				"Upgrade":    {"websocket"},
+			},
 			expected: false,
 		},
 		{
@@ -40,8 +52,11 @@ func TestIsUpgrade(t *testing.T) {
 			expected: false,
 		},
 		{
-			name:     "token that only contains upgrade",
-			header:   http.Header{"Connection": {"upgrade-insecure"}, "Upgrade": {"websocket"}},
+			name: "token that only contains upgrade",
+			header: http.Header{
+				"Connection": {"upgrade-insecure"},
+				"Upgrade":    {"websocket"},
+			},
 			expected: false,
 		},
 		{

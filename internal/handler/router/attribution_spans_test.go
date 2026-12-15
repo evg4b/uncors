@@ -31,14 +31,18 @@ func serveTraced(
 	t.Helper()
 
 	request := httptest.NewRequestWithContext(t.Context(), method, url, nil)
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 
 	ctx, root := telemetry.StartServer(request.Context(), rootSpanName)
 	ctx, scope := tracking.Begin(ctx, events.NoopPublisher{}, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 
 	serveHTTP(t, handler, recorder, request.WithContext(ctx))
-	scope.Finish(&contracts.RequestData{Method: request.Method, URL: request.URL, Code: recorder.Code})
+	scope.Finish(&contracts.RequestData{
+		Method: request.Method,
+		URL:    request.URL,
+		Code:   recorder.Code,
+	})
 	root.End()
 
 	traceID := root.SpanContext().TraceID()

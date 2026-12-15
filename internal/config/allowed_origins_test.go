@@ -21,17 +21,72 @@ func TestAllowedOriginsAllows(t *testing.T) {
 		origin   string
 		expected bool
 	}{
-		{name: "any origin without patterns", origins: nil, origin: "https://attacker.test", expected: true},
-		{name: "request without origin", origins: origins, origin: "", expected: true},
-		{name: "port wildcard", origins: origins, origin: "http://localhost:3000", expected: true},
-		{name: "subdomain wildcard", origins: origins, origin: "https://app.example.test", expected: true},
-		{name: "alternatives", origins: origins, origin: "http://127.0.0.1:5173", expected: true},
-		{name: "other port", origins: origins, origin: "http://127.0.0.1:8080", expected: false},
-		{name: "other scheme", origins: origins, origin: "https://localhost:3000", expected: false},
-		{name: "other host", origins: origins, origin: "https://attacker.test", expected: false},
-		{name: "suffix of an allowed host", origins: origins, origin: "https://example.test.attacker.test", expected: false},
-		{name: "opaque origin", origins: origins, origin: "null", expected: false},
-		{name: "exact origin", origins: config.AllowedOrigins{"null"}, origin: "null", expected: true},
+		{
+			name:     "any origin without patterns",
+			origins:  nil,
+			origin:   "https://attacker.test",
+			expected: true,
+		},
+		{
+			name:     "request without origin",
+			origins:  origins,
+			origin:   "",
+			expected: true,
+		},
+		{
+			name:     "port wildcard",
+			origins:  origins,
+			origin:   "http://localhost:3000",
+			expected: true,
+		},
+		{
+			name:     "subdomain wildcard",
+			origins:  origins,
+			origin:   "https://app.example.test",
+			expected: true,
+		},
+		{
+			name:     "alternatives",
+			origins:  origins,
+			origin:   "http://127.0.0.1:5173",
+			expected: true,
+		},
+		{
+			name:     "other port",
+			origins:  origins,
+			origin:   "http://127.0.0.1:8080",
+			expected: false,
+		},
+		{
+			name:     "other scheme",
+			origins:  origins,
+			origin:   "https://localhost:3000",
+			expected: false,
+		},
+		{
+			name:     "other host",
+			origins:  origins,
+			origin:   "https://attacker.test",
+			expected: false,
+		},
+		{
+			name:     "suffix of an allowed host",
+			origins:  origins,
+			origin:   "https://example.test.attacker.test",
+			expected: false,
+		},
+		{
+			name:     "opaque origin",
+			origins:  origins,
+			origin:   "null",
+			expected: false,
+		},
+		{
+			name:     "exact origin",
+			origins:  config.AllowedOrigins{"null"},
+			origin:   "null",
+			expected: true,
+		},
 	}
 
 	for _, test := range tests {
@@ -60,8 +115,16 @@ func TestAllowedOriginsValidate(t *testing.T) {
 		pattern string
 		error   string
 	}{
-		{name: "empty", pattern: "", error: "allowed-origins[0] must not be empty"},
-		{name: "invalid glob", pattern: "http://[localhost", error: "allowed-origins[0] is not a valid glob pattern"},
+		{
+			name:    "empty",
+			pattern: "",
+			error:   "allowed-origins[0] must not be empty",
+		},
+		{
+			name:    "invalid glob",
+			pattern: "http://[localhost",
+			error:   "allowed-origins[0] is not a valid glob pattern",
+		},
 		{
 			name:    "trailing slash",
 			pattern: "http://localhost:3000/",

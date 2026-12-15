@@ -56,7 +56,10 @@ type sharedEntry[T any] struct {
 }
 
 func newShared[T any](closeValue func(value T, discard bool) error) *shared[T] {
-	return &shared[T]{entries: map[string]*sharedEntry[T]{}, close: closeValue}
+	return &shared[T]{
+		entries: map[string]*sharedEntry[T]{},
+		close:   closeValue,
+	}
 }
 
 func (s *shared[T]) acquire(key string, create func() (T, error)) (T, error) {
@@ -74,7 +77,10 @@ func (s *shared[T]) acquire(key string, create func() (T, error)) (T, error) {
 		return value, err
 	}
 
-	s.entries[key] = &sharedEntry[T]{value: value, refs: 1}
+	s.entries[key] = &sharedEntry[T]{
+		value: value,
+		refs:  1,
+	}
 
 	return value, nil
 }

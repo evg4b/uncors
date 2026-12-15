@@ -35,7 +35,10 @@ type blocking struct {
 }
 
 func newBlocking() *blocking {
-	return &blocking{entered: make(chan struct{}), release: make(chan struct{})}
+	return &blocking{
+		entered: make(chan struct{}),
+		release: make(chan struct{}),
+	}
 }
 
 func (b *blocking) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
@@ -93,7 +96,10 @@ func newInstance(t *testing.T) *server.Server {
 }
 
 func target(port int, handler http.Handler) server.Target {
-	return server.Target{Address: hosts.Loopback.Port(port).String(), Handler: handler}
+	return server.Target{
+		Address: hosts.Loopback.Port(port).String(),
+		Handler: handler,
+	}
 }
 
 func TestRestartKeepsUnchangedListeners(t *testing.T) {
@@ -266,7 +272,11 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	secure.EnableTLS = true
 
 	httpsClient := &http.Client{Transport: &http.Transport{
-		TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool, ServerName: "127.0.0.1"},
+		TLSClientConfig: &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			RootCAs:    pool,
+			ServerName: "127.0.0.1",
+		},
 	}}
 	httpURL := hosts.Loopback.HTTPPort(port).String()
 	httpsURL := hosts.Loopback.HTTPSPort(port).String()

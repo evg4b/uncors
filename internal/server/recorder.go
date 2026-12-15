@@ -97,7 +97,7 @@ func (r *ResponseRecorder) Captured() contracts.ResponseCapture {
 	}
 
 	return contracts.ResponseCapture{
-		StatusCode: helpers.NormaliseStatusCode(r.statusCode),
+		StatusCode: helpers.NormalizeStatusCode(r.statusCode),
 		Header:     r.Header(),
 		Body:       body,
 		Truncated:  r.truncated,

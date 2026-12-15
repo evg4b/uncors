@@ -38,7 +38,10 @@ func TestWritersSharingAFile(t *testing.T) {
 		group.Go(func() {
 			for range 200 {
 				writer.append(Entry{
-					Request: Request{Method: http.MethodGet, URL: fmt.Sprintf("http://writer-%d/", index)},
+					Request: Request{
+						Method: http.MethodGet,
+						URL:    fmt.Sprintf("http://writer-%d/", index),
+					},
 				})
 				writer.flush()
 			}
@@ -92,7 +95,13 @@ func TestWriterSpoolsFlushedEntries(t *testing.T) {
 
 	started := time.Date(2026, time.October, 29, 12, 0, 0, 0, time.UTC)
 	entry := func(offset time.Duration, url string) Entry {
-		return Entry{StartedDateTime: started.Add(offset), Request: Request{Method: http.MethodGet, URL: url}}
+		return Entry{
+			StartedDateTime: started.Add(offset),
+			Request: Request{
+				Method: http.MethodGet,
+				URL:    url,
+			},
+		}
 	}
 
 	readURLs := func() []string {

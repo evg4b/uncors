@@ -37,7 +37,7 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
 
 - `internal/engine`: runs the proxy headless. `Engine` serves one `Generation`
   (everything built from one `UncorsConfig`) and swaps it on reload; Start,
-  Restart, Shutdown, and Close are serialised. Register anything
+  Restart, Shutdown, and Close are serialized. Register anything
   config-derived that holds resources on the `Generation` so a reload releases
   it.
 - `internal/events`: the engine reports only by publishing events on a `Bus`

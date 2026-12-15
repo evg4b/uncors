@@ -37,7 +37,10 @@ func TestHistoryWidget(t *testing.T) {
 
 		defer cleanup(widget)
 
-		msg := tea.WindowSizeMsg{Width: 100, Height: 50}
+		msg := tea.WindowSizeMsg{
+			Width:  100,
+			Height: 50,
+		}
 		newWidget, cmd := widget.Update(msg)
 
 		assert.Same(t, widget, newWidget)
@@ -47,7 +50,10 @@ func TestHistoryWidget(t *testing.T) {
 
 	t.Run("AppendLine adds the lines to the view", func(t *testing.T) {
 		widget := NewHistoryWidget(keys)
-		widget.Update(tea.WindowSizeMsg{Width: 40, Height: 5})
+		widget.Update(tea.WindowSizeMsg{
+			Width:  40,
+			Height: 5,
+		})
 		widget.SetHeight(5)
 
 		widget.AppendLine("first\nsecond")
@@ -119,7 +125,10 @@ func TestHistoryWidget(t *testing.T) {
 
 		defer cleanup(widget)
 
-		widget.Update(tea.WindowSizeMsg{Width: 40, Height: 3})
+		widget.Update(tea.WindowSizeMsg{
+			Width:  40,
+			Height: 3,
+		})
 		widget.SetHeight(3)
 
 		for index := range historyCapacity {
@@ -145,7 +154,10 @@ func TestHistoryWidget(t *testing.T) {
 
 		defer cleanup(widget)
 
-		widget.Update(tea.WindowSizeMsg{Width: 5, Height: 1})
+		widget.Update(tea.WindowSizeMsg{
+			Width:  5,
+			Height: 1,
+		})
 		widget.SetHeight(1)
 		widget.AppendLine("0123456789")
 
@@ -157,17 +169,26 @@ func TestHistoryWidget(t *testing.T) {
 
 		defer cleanup(widget)
 
-		widget.Update(tea.WindowSizeMsg{Width: 10, Height: 3})
+		widget.Update(tea.WindowSizeMsg{
+			Width:  10,
+			Height: 3,
+		})
 		widget.SetHeight(3)
 		widget.AppendLine("1\n2\n3")
 		widget.SetTail([]string{"a", "b"})
 
 		assert.Equal(t, []string{"3", "a", "b"}, strings.Fields(widget.View().Content))
 
-		widget.Update(tea.KeyPressMsg(tea.Key{Text: "g", Code: 'g'}))
+		widget.Update(tea.KeyPressMsg(tea.Key{
+			Text: "g",
+			Code: 'g',
+		}))
 		assert.Equal(t, []string{"1", "2", "3"}, strings.Fields(widget.View().Content))
 
-		widget.Update(tea.KeyPressMsg(tea.Key{Text: "G", Code: 'G'}))
+		widget.Update(tea.KeyPressMsg(tea.Key{
+			Text: "G",
+			Code: 'G',
+		}))
 		widget.SetTail([]string{"a"})
 		assert.Equal(t, []string{"2", "3", "a"}, strings.Fields(widget.View().Content))
 	})

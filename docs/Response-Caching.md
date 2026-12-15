@@ -16,7 +16,7 @@ mappings:
 ## What gets cached
 
 A response is cached when the request was proxied (mock, script, and static
-responses never are), its method is in `cache-config.methods`, and its path
+responses never are), its method is in `config.cache.methods`, and its path
 matches one of the globs. The upstream response must also:
 
 - have a 2xx status other than `206 Partial Content`;
@@ -35,7 +35,7 @@ headers for its own `Origin`, so a response cached for one page can be served
 to another, subject to [`allowed-origins`](Configuration#allowed-origins).
 
 The cache lives in memory only and is emptied when UNCORS stops. A reload keeps
-it, unless it changes `cache-config` or removes caching from every mapping.
+it, unless it changes `config.cache` or removes caching from every mapping.
 
 > [!NOTE]
 > The cache key is the method, scheme, host, port, path, and query string
@@ -87,13 +87,14 @@ special character with a backslash, for example `\*`.
 
 ## Global cache settings
 
-`cache-config` is a top-level section shared by all mappings:
+`config.cache`, in the top-level `config` section, is shared by all mappings:
 
 ```yaml
-cache-config:
-  methods: [GET, POST]
-  expiration-time: 10m
-  max-size: 52428800
+config:
+  cache:
+    methods: [GET, POST]
+    expiration-time: 10m
+    max-size: 52428800
 ```
 
 | Option            | Type     | Default     | Description                                                           |

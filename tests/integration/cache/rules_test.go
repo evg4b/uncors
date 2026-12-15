@@ -35,7 +35,10 @@ func newCacheEnv(t *testing.T) (*integration.Env, *integration.Backend) {
 		case "/cached/error":
 			writer.WriteHeader(http.StatusInternalServerError)
 		case "/cached/cookie":
-			http.SetCookie(writer, &http.Cookie{Name: "sid", Value: hit})
+			http.SetCookie(writer, &http.Cookie{
+				Name:  "sid",
+				Value: hit,
+			})
 		case "/cached/no-store":
 			writer.Header().Set("Cache-Control", "no-store")
 		case "/cached/private":
@@ -51,10 +54,12 @@ func newCacheEnv(t *testing.T) (*integration.Env, *integration.Backend) {
 	})
 
 	env := integration.New(t, backend, &config.UncorsConfig{
-		CacheConfig: config.CacheConfig{
-			ExpirationTime: cacheTTL,
-			MaxSize:        1 << 20,
-			Methods:        []string{http.MethodGet},
+		Config: config.AppConfig{
+			Cache: config.CacheConfig{
+				ExpirationTime: cacheTTL,
+				MaxSize:        1 << 20,
+				Methods:        []string{http.MethodGet},
+			},
 		},
 		Mappings: config.Mappings{{
 			From:  hosts.Parse("https://cache.local"),
@@ -162,7 +167,7 @@ func TestCacheSkips(t *testing.T) {
 		})
 	}
 
-	t.Run("a method not in cache-config.methods is not stored", func(t *testing.T) {
+	t.Run("a method not in config.cache.methods is not stored", func(t *testing.T) {
 		backend.Reset()
 
 		const count = 3

@@ -33,7 +33,10 @@ var zstdDecoder = sync.OnceValues(func() (*zstd.Decoder, error) {
 
 func NewContent(raw []byte, contentEncoding, mimeType string) Content {
 	if len(raw) == 0 {
-		return Content{Size: 0, MimeType: mimeType}
+		return Content{
+			Size:     0,
+			MimeType: mimeType,
+		}
 	}
 
 	decoded, err := DecodeBody(raw, contentEncoding)
@@ -41,7 +44,10 @@ func NewContent(raw []byte, contentEncoding, mimeType string) Content {
 		decoded = raw
 	}
 
-	content := Content{Size: int64(len(decoded)), MimeType: mimeType}
+	content := Content{
+		Size:     int64(len(decoded)),
+		MimeType: mimeType,
+	}
 	if errors.Is(err, ErrDecodedBodyTooLarge) {
 		content.Comment = "Body is stored as received: " + err.Error()
 	}
@@ -118,9 +124,7 @@ func decodeGzip(data []byte) ([]byte, error) {
 }
 
 func decodeDeflate(data []byte) ([]byte, error) {
-	// HTTP "deflate" is technically zlib-wrapped DEFLATE (RFC 1950), but many
-	// servers incorrectly send raw DEFLATE (RFC 1951). Try zlib first, then
-	// fall back to raw flate so both variants are handled correctly.
+	// "deflate" is zlib-wrapped (RFC 1950), but many servers send raw DEFLATE (RFC 1951).
 	decoded, err := decodeZlib(data)
 	if err == nil || errors.Is(err, ErrDecodedBodyTooLarge) {
 		return decoded, err

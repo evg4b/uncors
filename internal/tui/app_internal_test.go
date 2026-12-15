@@ -40,7 +40,11 @@ func newTestApp(t *testing.T) testApp {
 		require.NoError(t, app.historyWidget.Close())
 	})
 
-	return testApp{UncorsApp: app, bus: bus, commands: commands}
+	return testApp{
+		UncorsApp: app,
+		bus:       bus,
+		commands:  commands,
+	}
 }
 
 func historyText(app testApp) string {
@@ -48,7 +52,10 @@ func historyText(app testApp) string {
 }
 
 func mappings() config.Mappings {
-	return config.Mappings{{From: hosts.Localhost.HTTPPort(3000), To: hosts.Github.HTTPS()}}
+	return config.Mappings{{
+		From: hosts.Localhost.HTTPPort(3000),
+		To:   hosts.Github.HTTPS(),
+	}}
 }
 
 func TestNewUncorsAppAndKeyMap(t *testing.T) {
@@ -73,7 +80,10 @@ func TestNewUncorsAppAndKeyMap(t *testing.T) {
 func TestUncorsAppUpdateViewAndLayout(t *testing.T) {
 	app := newTestApp(t)
 
-	model, cmd := app.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+	model, cmd := app.Update(tea.WindowSizeMsg{
+		Width:  80,
+		Height: 12,
+	})
 	require.Same(t, app.UncorsApp, model)
 	assert.Nil(t, cmd)
 	assert.Equal(t, 80, app.termWidth)
@@ -103,7 +113,11 @@ func TestUncorsAppUpdateViewAndLayout(t *testing.T) {
 	model, cmd = app.Update(requestCompletedMsg{
 		ID:      7,
 		Handler: events.HandlerProxy,
-		Data:    &contracts.RequestData{Method: "GET", URL: requestURL, Code: 200},
+		Data: &contracts.RequestData{
+			Method: "GET",
+			URL:    requestURL,
+			Code:   200,
+		},
 	})
 	require.Same(t, app.UncorsApp, model)
 	require.NotNil(t, cmd)
@@ -146,7 +160,11 @@ func TestUncorsAppRendersLifecycleEvents(t *testing.T) {
 
 	t.Run("server restarted keeps requests still in flight", func(t *testing.T) {
 		app := newTestApp(t)
-		app.trackerWidget.pending[1] = events.RequestStarted{ID: 1, Method: "GET", At: time.Now()}
+		app.trackerWidget.pending[1] = events.RequestStarted{
+			ID:     1,
+			Method: "GET",
+			At:     time.Now(),
+		}
 
 		_, cmd := app.Update(lifecycleMsg{event: events.ServerRestarted{Mappings: mappings()}})
 		require.NotNil(t, cmd)
@@ -166,7 +184,10 @@ func TestUncorsAppRendersLifecycleEvents(t *testing.T) {
 	t.Run("a new version is announced", func(t *testing.T) {
 		app := newTestApp(t)
 
-		_, _ = app.Update(lifecycleMsg{event: events.NewVersionAvailable{Current: "0.6.0", Latest: "0.7.0"}})
+		_, _ = app.Update(lifecycleMsg{event: events.NewVersionAvailable{
+			Current: "0.6.0",
+			Latest:  "0.7.0",
+		}})
 
 		assert.Contains(t, historyText(app), "0.6.0 is not the latest version, you should upgrade to 0.7.0")
 	})
@@ -194,8 +215,16 @@ func TestUncorsAppWatchEvents(t *testing.T) {
 	requestURL, err := url.Parse("https://example.com/watch")
 	require.NoError(t, err)
 
-	started := events.RequestStarted{ID: 9, Method: "GET", URL: requestURL, Handler: events.HandlerCache}
-	completed := events.RequestCompleted{ID: 9, Handler: events.HandlerCache}
+	started := events.RequestStarted{
+		ID:      9,
+		Method:  "GET",
+		URL:     requestURL,
+		Handler: events.HandlerCache,
+	}
+	completed := events.RequestCompleted{
+		ID:      9,
+		Handler: events.HandlerCache,
+	}
 	restarted := events.ServerRestarted{Mappings: mappings()}
 
 	app.bus.Publish(started)
@@ -212,13 +241,21 @@ func TestUncorsAppWatchEvents(t *testing.T) {
 
 func TestUncorsAppOverflowedSubscription(t *testing.T) {
 	app := newTestApp(t)
-	app.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	app.Update(tea.WindowSizeMsg{
+		Width:  120,
+		Height: 40,
+	})
 
 	requestURL, err := url.Parse("https://example.com/overflow")
 	require.NoError(t, err)
 
 	for id := range uint64(30) {
-		app.bus.Publish(events.RequestStarted{ID: id, Method: "GET", URL: requestURL, Handler: events.HandlerProxy})
+		app.bus.Publish(events.RequestStarted{
+			ID:      id,
+			Method:  "GET",
+			URL:     requestURL,
+			Handler: events.HandlerProxy,
+		})
 	}
 
 	app.bus.Publish(events.ReloadFailed{Err: errBoom})
@@ -227,7 +264,11 @@ func TestUncorsAppOverflowedSubscription(t *testing.T) {
 		app.bus.Publish(events.RequestCompleted{
 			ID:      id,
 			Handler: events.HandlerProxy,
-			Data:    &contracts.RequestData{Method: "GET", URL: requestURL, Code: 200},
+			Data: &contracts.RequestData{
+				Method: "GET",
+				URL:    requestURL,
+				Code:   200,
+			},
 		})
 	}
 
@@ -249,10 +290,16 @@ func TestUncorsAppOverflowedSubscription(t *testing.T) {
 func TestUncorsAppKeyHandling(t *testing.T) {
 	app := newTestApp(t)
 
-	_, _ = app.Update(tea.WindowSizeMsg{Width: 80, Height: 12})
+	_, _ = app.Update(tea.WindowSizeMsg{
+		Width:  80,
+		Height: 12,
+	})
 	_, _ = app.Update(outputLineMsg("one\ntwo\nthree\nfour\nfive"))
 
-	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{Text: "?", Code: '?'}))
+	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{
+		Text: "?",
+		Code: '?',
+	}))
 	assert.Nil(t, cmd)
 	assert.True(t, app.helpWidget.help.ShowAll)
 
@@ -276,12 +323,18 @@ func TestUncorsAppKeyHandling(t *testing.T) {
 	assert.Nil(t, cmd)
 	assert.True(t, app.historyWidget.autoScroll)
 
-	_, cmd = app.Update(tea.KeyPressMsg(tea.Key{Text: "r", Code: 'r'}))
+	_, cmd = app.Update(tea.KeyPressMsg(tea.Key{
+		Text: "r",
+		Code: 'r',
+	}))
 	require.NotNil(t, cmd)
 	assert.Nil(t, cmd())
 	assert.Equal(t, events.Restart{}, <-app.commands)
 
-	_, cmd = app.Update(tea.KeyPressMsg(tea.Key{Text: "q", Code: 'q'}))
+	_, cmd = app.Update(tea.KeyPressMsg(tea.Key{
+		Text: "q",
+		Code: 'q',
+	}))
 	require.NotNil(t, cmd)
 	assert.Nil(t, cmd())
 	assert.Equal(t, events.Shutdown{}, <-app.commands)
@@ -292,7 +345,10 @@ func TestUncorsAppCommandsDoNotBlockAfterStop(t *testing.T) {
 
 	app.commands <- events.Restart{}
 
-	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{Text: "q", Code: 'q'}))
+	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{
+		Text: "q",
+		Code: 'q',
+	}))
 	require.NotNil(t, cmd)
 
 	done := make(chan struct{})
@@ -328,7 +384,10 @@ func TestWithMemoryWidget(t *testing.T) {
 func TestTracingBadge(t *testing.T) {
 	t.Run("hidden while tracing is off", func(t *testing.T) {
 		app := newTestApp(t)
-		app.Update(tea.WindowSizeMsg{Width: 120, Height: 20})
+		app.Update(tea.WindowSizeMsg{
+			Width:  120,
+			Height: 20,
+		})
 
 		assert.NotContains(t, ansi.Strip(app.View().Content), "TRACING")
 	})
@@ -337,7 +396,10 @@ func TestTracingBadge(t *testing.T) {
 		testutils.Telemetry(t)
 
 		app := newTestApp(t)
-		app.Update(tea.WindowSizeMsg{Width: 120, Height: 20})
+		app.Update(tea.WindowSizeMsg{
+			Width:  120,
+			Height: 20,
+		})
 
 		assert.Contains(t, ansi.Strip(app.View().Content), " TRACING  [ ")
 	})

@@ -22,9 +22,20 @@ func TestWriterLogsFlushes(t *testing.T) {
 	recorded := testutils.Telemetry(t)
 
 	start := time.Date(2026, time.October, 16, 12, 0, 0, 0, time.UTC)
-	reporter := &flushReporter{path: "out.har", publisher: events.NoopPublisher{}}
-	reporter.flushed(harlib.Flush{Path: "out.har", Start: start, Err: errFlush})
-	reporter.flushed(harlib.Flush{Path: "out.har", Start: start, Duration: time.Millisecond})
+	reporter := &flushReporter{
+		path:      "out.har",
+		publisher: events.NoopPublisher{},
+	}
+	reporter.flushed(harlib.Flush{
+		Path:  "out.har",
+		Start: start,
+		Err:   errFlush,
+	})
+	reporter.flushed(harlib.Flush{
+		Path:     "out.har",
+		Start:    start,
+		Duration: time.Millisecond,
+	})
 
 	records := recorded.Records()
 	require.Len(t, records, 2)

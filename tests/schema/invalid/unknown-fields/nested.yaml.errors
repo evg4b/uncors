@@ -1,4 +1,4 @@
-cache-config: Additional property methds is not allowed
+config.cache: Additional property methds is not allowed
 mappings.0: Must validate one and only one schema (oneOf)
 mappings.0.har: Must validate one and only one schema (oneOf)
 mappings.0.har: file is required

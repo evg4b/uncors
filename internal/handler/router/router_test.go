@@ -124,7 +124,7 @@ func serve(
 		request.Header.Add(key, value)
 	}
 
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 
 	recorder := httptest.NewRecorder()
 	serveHTTP(t, handler, recorder, request)
@@ -169,8 +169,11 @@ func upstream(t *testing.T, code int, body string) contracts.HTTPClient {
 
 func mockResponse(path string, code int, body string) config.Mock {
 	return config.Mock{
-		Matcher:  config.RequestMatcher{Path: path},
-		Response: config.Response{Code: code, Raw: body},
+		Matcher: config.RequestMatcher{Path: path},
+		Response: config.Response{
+			Code: code,
+			Raw:  body,
+		},
 	}
 }
 
@@ -221,21 +224,38 @@ func TestRouter(t *testing.T) {
 		{
 			From: hosts.Localhost.HTTP(),
 			To:   hosts.Localhost.HTTPS(),
-			Statics: []config.StaticDirectory{
-				{Dir: "/assets", Path: "/cc/", Index: indexHTML},
-				{Dir: "/assets", Path: "/pnp/", Index: "index.php"},
-				{Dir: "/images", Path: "/img/"},
+			Statics: []config.Static{
+				{
+					Dir:   "/assets",
+					Path:  "/cc/",
+					Index: indexHTML,
+				},
+				{
+					Dir:   "/assets",
+					Path:  "/pnp/",
+					Index: "index.php",
+				},
+				{
+					Dir:  "/images",
+					Path: "/img/",
+				},
 			},
 			Mocks: config.Mocks{
 				mockResponse("/api/mocks/1", http.StatusOK, "mock-1"),
 				{
-					Matcher:  config.RequestMatcher{Path: "/api/mocks/2"},
-					Response: config.Response{Code: http.StatusOK, File: "/mock.json"},
+					Matcher: config.RequestMatcher{Path: "/api/mocks/2"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						File: "/mock.json",
+					},
 				},
 				mockResponse("/api/mocks/3", http.StatusMultiStatus, "mock-3"),
 				{
-					Matcher:  config.RequestMatcher{Path: "/api/mocks/4"},
-					Response: config.Response{Code: http.StatusOK, File: "/unknown.json"},
+					Matcher: config.RequestMatcher{Path: "/api/mocks/4"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						File: "/unknown.json",
+					},
 				},
 			},
 		},
@@ -244,16 +264,66 @@ func TestRouter(t *testing.T) {
 	routerInstance := newRouter(t, fs, mappings, upstream(t, http.StatusOK, "original.png"))
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "static index.html", url: "/cc/index.html", statusCode: http.StatusOK, expected: indexHTML},
-		{name: "static index.js", url: "/cc/js/index.js", statusCode: http.StatusOK, expected: indexJS},
-		{name: "static styles.css", url: "/cc/css/styles.css", statusCode: http.StatusOK, expected: styleCSS},
-		{name: "static index fallback", url: "/cc/unknown.html", statusCode: http.StatusOK, expected: indexHTML},
-		{name: "static background.png", url: "/img/background.png", statusCode: http.StatusOK, expected: backgroundPng},
-		{name: "static icons.svg", url: "/img/svg/icons.svg", statusCode: http.StatusOK, expected: iconsSvg},
-		{name: "missing static is proxied", url: "/img/original.png", statusCode: http.StatusOK, expected: "original.png"},
-		{name: "raw content mock", url: "/api/mocks/1", statusCode: http.StatusOK, expected: "mock-1"},
-		{name: "file content mock", url: "/api/mocks/2", statusCode: http.StatusOK, expected: mockJSON},
-		{name: "MultiStatus mock", url: "/api/mocks/3", statusCode: http.StatusMultiStatus, expected: "mock-3"},
+		{
+			name:       "static index.html",
+			url:        "/cc/index.html",
+			statusCode: http.StatusOK,
+			expected:   indexHTML,
+		},
+		{
+			name:       "static index.js",
+			url:        "/cc/js/index.js",
+			statusCode: http.StatusOK,
+			expected:   indexJS,
+		},
+		{
+			name:       "static styles.css",
+			url:        "/cc/css/styles.css",
+			statusCode: http.StatusOK,
+			expected:   styleCSS,
+		},
+		{
+			name:       "static index fallback",
+			url:        "/cc/unknown.html",
+			statusCode: http.StatusOK,
+			expected:   indexHTML,
+		},
+		{
+			name:       "static background.png",
+			url:        "/img/background.png",
+			statusCode: http.StatusOK,
+			expected:   backgroundPng,
+		},
+		{
+			name:       "static icons.svg",
+			url:        "/img/svg/icons.svg",
+			statusCode: http.StatusOK,
+			expected:   iconsSvg,
+		},
+		{
+			name:       "missing static is proxied",
+			url:        "/img/original.png",
+			statusCode: http.StatusOK,
+			expected:   "original.png",
+		},
+		{
+			name:       "raw content mock",
+			url:        "/api/mocks/1",
+			statusCode: http.StatusOK,
+			expected:   "mock-1",
+		},
+		{
+			name:       "file content mock",
+			url:        "/api/mocks/2",
+			statusCode: http.StatusOK,
+			expected:   mockJSON,
+		},
+		{
+			name:       "MultiStatus mock",
+			url:        "/api/mocks/3",
+			statusCode: http.StatusMultiStatus,
+			expected:   "mock-3",
+		},
 	})
 
 	errorCases := []struct {
@@ -293,20 +363,38 @@ func TestRouterScripts(t *testing.T) {
 	}}, nil)
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "script", url: "/api/script", statusCode: http.StatusOK, expected: "from-script"},
+		{
+			name:       "script",
+			url:        "/api/script",
+			statusCode: http.StatusOK,
+			expected:   "from-script",
+		},
 	})
 }
 
 func TestRouterRewrites(t *testing.T) {
 	routerInstance := newRouter(t, afero.NewMemMapFs(), config.Mappings{{
-		From:     hosts.Parse("{host}"),
-		To:       hosts.Parse("{host}"),
-		Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
+		From: hosts.Parse("{host}"),
+		To:   hosts.Parse("{host}"),
+		Rewrites: config.Rewrites{{
+			From: "/old",
+			To:   "/new",
+		}},
 	}}, upstream(t, http.StatusAccepted, "rewritten"))
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "exact path", url: "/old", statusCode: http.StatusAccepted, expected: "rewritten"},
-		{name: "sub path", url: "/old/sub", statusCode: http.StatusAccepted, expected: "rewritten"},
+		{
+			name:       "exact path",
+			url:        "/old",
+			statusCode: http.StatusAccepted,
+			expected:   "rewritten",
+		},
+		{
+			name:       "sub path",
+			url:        "/old/sub",
+			statusCode: http.StatusAccepted,
+			expected:   "rewritten",
+		},
 	})
 }
 
@@ -338,7 +426,12 @@ func TestRouterHAR(t *testing.T) {
 	}}, nil)
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "mock", url: api, statusCode: http.StatusOK, expected: mock1Body},
+		{
+			name:       "mock",
+			url:        api,
+			statusCode: http.StatusOK,
+			expected:   mock1Body,
+		},
 	})
 }
 
@@ -360,7 +453,12 @@ func TestRouterMockMethods(t *testing.T) {
 			http.MethodPatch, http.MethodDelete, http.MethodTrace,
 		} {
 			t.Run(method, func(t *testing.T) {
-				routeCase{method: method, url: api, statusCode: http.StatusOK, expected: mock1Body}.run(t, routerInstance)
+				routeCase{
+					method:     method,
+					url:        api,
+					statusCode: http.StatusOK,
+					expected:   mock1Body,
+				}.run(t, routerInstance)
 			})
 		}
 	})
@@ -380,13 +478,29 @@ func TestRouterMockMethods(t *testing.T) {
 			http.MethodPatch, http.MethodDelete, http.MethodTrace,
 		} {
 			t.Run(method, func(t *testing.T) {
-				routeCase{method: method, url: api, statusCode: forwardedCode, expected: forwardedBody}.run(t, routerInstance)
+				routeCase{
+					method:     method,
+					url:        api,
+					statusCode: forwardedCode,
+					expected:   forwardedBody,
+				}.run(t, routerInstance)
 			})
 		}
 
 		runRouteCases(t, routerInstance, []routeCase{
-			{name: http.MethodOptions, method: http.MethodOptions, url: api, statusCode: http.StatusOK},
-			{name: http.MethodPut, method: http.MethodPut, url: api, statusCode: http.StatusOK, expected: mock1Body},
+			{
+				name:       http.MethodOptions,
+				method:     http.MethodOptions,
+				url:        api,
+				statusCode: http.StatusOK,
+			},
+			{
+				name:       http.MethodPut,
+				method:     http.MethodPut,
+				url:        api,
+				statusCode: http.StatusOK,
+				expected:   mock1Body,
+			},
 		})
 	})
 }
@@ -409,7 +523,12 @@ func TestRouterMockPaths(t *testing.T) {
 	}}, upstream(t, forwardedCode, forwardedBody))
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "direct path", url: apiUser, statusCode: http.StatusOK, expected: mock1Body},
+		{
+			name:       "direct path",
+			url:        apiUser,
+			statusCode: http.StatusOK,
+			expected:   mock1Body,
+		},
 		{
 			name:       "direct path with ending slash",
 			url:        "https://localhost/api/user/",
@@ -450,7 +569,10 @@ func TestRouterMockQueries(t *testing.T) {
 	byID.Matcher.Queries = map[string]string{"id": "17"}
 
 	byIDAndToken := mockResponse(userPath, http.StatusAccepted, mock3Body)
-	byIDAndToken.Matcher.Queries = map[string]string{"id": "99", "token": token}
+	byIDAndToken.Matcher.Queries = map[string]string{
+		"id":    "99",
+		"token": token,
+	}
 
 	routerInstance := newRouter(t, afero.NewMemMapFs(), config.Mappings{{
 		From:  hosts.Parse("{host}"),
@@ -459,9 +581,24 @@ func TestRouterMockQueries(t *testing.T) {
 	}}, nil)
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "queries is not set", url: "/api/user", statusCode: http.StatusOK, expected: mock1Body},
-		{name: "passed unsetted parameter", url: "/api/user?id=16", statusCode: http.StatusOK, expected: mock1Body},
-		{name: "passed parameter", url: "/api/user?id=17", statusCode: http.StatusCreated, expected: mock2Body},
+		{
+			name:       "queries is not set",
+			url:        "/api/user",
+			statusCode: http.StatusOK,
+			expected:   mock1Body,
+		},
+		{
+			name:       "passed unsetted parameter",
+			url:        "/api/user?id=16",
+			statusCode: http.StatusOK,
+			expected:   mock1Body,
+		},
+		{
+			name:       "passed parameter",
+			url:        "/api/user?id=17",
+			statusCode: http.StatusCreated,
+			expected:   mock2Body,
+		},
 		{
 			name:       "passed one of multiple parameters",
 			url:        "/api/user?id=99",
@@ -493,7 +630,10 @@ func TestRouterMockHeaders(t *testing.T) {
 	byCSRF.Matcher.Headers = map[string]string{csrfHeader: csrfToken}
 
 	byUserAndCSRF := mockResponse(userPath, http.StatusAccepted, mock3Body)
-	byUserAndCSRF.Matcher.Headers = map[string]string{userIDHeader: "99", csrfHeader: token}
+	byUserAndCSRF.Matcher.Headers = map[string]string{
+		userIDHeader: "99",
+		csrfHeader:   token,
+	}
 
 	routerInstance := newRouter(t, afero.NewMemMapFs(), config.Mappings{{
 		From:  hosts.Parse("{host}"),
@@ -502,7 +642,13 @@ func TestRouterMockHeaders(t *testing.T) {
 	}}, nil)
 
 	runRouteCases(t, routerInstance, []routeCase{
-		{name: "headers is not set", method: http.MethodPost, url: apiUser, statusCode: http.StatusOK, expected: mock1Body},
+		{
+			name:       "headers is not set",
+			method:     http.MethodPost,
+			url:        apiUser,
+			statusCode: http.StatusOK,
+			expected:   mock1Body,
+		},
 		{
 			name:       "passed unsetted headers",
 			method:     http.MethodPost,
@@ -528,18 +674,25 @@ func TestRouterMockHeaders(t *testing.T) {
 			expected:   mock1Body,
 		},
 		{
-			name:       "passed all of multiple headers",
-			method:     http.MethodPost,
-			url:        apiUser,
-			headers:    map[string]string{userIDHeader: "99", csrfHeader: token},
+			name:   "passed all of multiple headers",
+			method: http.MethodPost,
+			url:    apiUser,
+			headers: map[string]string{
+				userIDHeader: "99",
+				csrfHeader:   token,
+			},
 			statusCode: http.StatusAccepted,
 			expected:   mock3Body,
 		},
 		{
-			name:       "passed extra headers",
-			method:     http.MethodPost,
-			url:        apiUser,
-			headers:    map[string]string{userIDHeader: "99", csrfHeader: token, headers.AcceptEncoding: "deflate"},
+			name:   "passed extra headers",
+			method: http.MethodPost,
+			url:    apiUser,
+			headers: map[string]string{
+				userIDHeader:           "99",
+				csrfHeader:             token,
+				headers.AcceptEncoding: "deflate",
+			},
 			statusCode: http.StatusAccepted,
 			expected:   mock3Body,
 		},
@@ -568,10 +721,13 @@ func TestRouterKeepsUncleanPaths(t *testing.T) {
 	})
 
 	routerInstance := newRouter(t, fs, config.Mappings{{
-		From:    hosts.Localhost.HTTP(),
-		To:      hosts.Parse("https://api.example.com"),
-		Statics: []config.StaticDirectory{{Dir: "/assets", Path: "/cc/"}},
-		Mocks:   config.Mocks{mockResponse("/api/mock", http.StatusOK, mock1Body)},
+		From: hosts.Localhost.HTTP(),
+		To:   hosts.Parse("https://api.example.com"),
+		Statics: []config.Static{{
+			Dir:  "/assets",
+			Path: "/cc/",
+		}},
+		Mocks: config.Mocks{mockResponse("/api/mock", http.StatusOK, mock1Body)},
 	}}, httpClient)
 
 	tests := []struct {
@@ -635,9 +791,12 @@ func TestRouterStaticRedirect(t *testing.T) {
 	})
 
 	routerInstance := newRouter(t, fs, config.Mappings{{
-		From:    hosts.Parse("{host}"),
-		To:      hosts.Parse("{host}"),
-		Statics: []config.StaticDirectory{{Dir: "/assets", Path: "/static"}},
+		From: hosts.Parse("{host}"),
+		To:   hosts.Parse("{host}"),
+		Statics: []config.Static{{
+			Dir:  "/assets",
+			Path: "/static",
+		}},
 	}}, nil)
 
 	tests := []struct {
@@ -645,9 +804,21 @@ func TestRouterStaticRedirect(t *testing.T) {
 		url      string
 		location string
 	}{
-		{name: "without query", url: "/static", location: "/static/"},
-		{name: "keeps query", url: "/static?lang=en&v=2", location: "/static/?lang=en&v=2"},
-		{name: "keeps escaped query", url: "/static?q=a%26b%20c", location: "/static/?q=a%26b%20c"},
+		{
+			name:     "without query",
+			url:      "/static",
+			location: "/static/",
+		},
+		{
+			name:     "keeps query",
+			url:      "/static?lang=en&v=2",
+			location: "/static/?lang=en&v=2",
+		},
+		{
+			name:     "keeps escaped query",
+			url:      "/static?q=a%26b%20c",
+			location: "/static/?q=a%26b%20c",
+		},
 	}
 
 	for _, testCase := range tests {
@@ -686,25 +857,88 @@ func TestRouterStaticAtRoot(t *testing.T) {
 		status int
 		body   string
 	}{
-		{name: "file", path: "/index.js", status: http.StatusOK, body: indexJS},
-		{name: "nested file", path: "/css/styles.css?v=2", status: http.StatusOK, body: styleCSS},
-		{name: "missing file", path: "/missing.js", status: http.StatusCreated, body: "proxied /missing.js"},
-		{name: "root", path: "/", status: http.StatusCreated, body: "proxied /"},
-		{name: "empty path", path: origin, status: http.StatusCreated, body: "proxied /"},
-		{name: "root with query", path: "/?lang=en", status: http.StatusCreated, body: "proxied /?lang=en"},
-		{name: "directory", path: "/icons", status: http.StatusCreated, body: "proxied /icons"},
-		{name: "file with index", index: "/index.html", path: "/index.js", status: http.StatusOK, body: indexJS},
-		{name: "root with index", index: "/index.html", path: "/", status: http.StatusOK, body: indexHTML},
-		{name: "empty path with index", index: "/index.html", path: origin, status: http.StatusOK, body: indexHTML},
-		{name: "missing file with index", index: "/index.html", path: "/users/1", status: http.StatusOK, body: indexHTML},
+		{
+			name:   "file",
+			path:   "/index.js",
+			status: http.StatusOK,
+			body:   indexJS,
+		},
+		{
+			name:   "nested file",
+			path:   "/css/styles.css?v=2",
+			status: http.StatusOK,
+			body:   styleCSS,
+		},
+		{
+			name:   "missing file",
+			path:   "/missing.js",
+			status: http.StatusCreated,
+			body:   "proxied /missing.js",
+		},
+		{
+			name:   "root",
+			path:   "/",
+			status: http.StatusCreated,
+			body:   "proxied /",
+		},
+		{
+			name:   "empty path",
+			path:   origin,
+			status: http.StatusCreated,
+			body:   "proxied /",
+		},
+		{
+			name:   "root with query",
+			path:   "/?lang=en",
+			status: http.StatusCreated,
+			body:   "proxied /?lang=en",
+		},
+		{
+			name:   "directory",
+			path:   "/icons",
+			status: http.StatusCreated,
+			body:   "proxied /icons",
+		},
+		{
+			name:   "file with index",
+			index:  "/index.html",
+			path:   "/index.js",
+			status: http.StatusOK,
+			body:   indexJS,
+		},
+		{
+			name:   "root with index",
+			index:  "/index.html",
+			path:   "/",
+			status: http.StatusOK,
+			body:   indexHTML,
+		},
+		{
+			name:   "empty path with index",
+			index:  "/index.html",
+			path:   origin,
+			status: http.StatusOK,
+			body:   indexHTML,
+		},
+		{
+			name:   "missing file with index",
+			index:  "/index.html",
+			path:   "/users/1",
+			status: http.StatusOK,
+			body:   indexHTML,
+		},
 	}
 
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			routerInstance := newRouter(t, fs, config.Mappings{{
-				From:    hosts.Localhost.HTTP(),
-				To:      hosts.Parse("https://api.example.com"),
-				Statics: []config.StaticDirectory{{Dir: "/dist", Path: "/", Index: testCase.index}},
+				From: hosts.Localhost.HTTP(),
+				To:   hosts.Parse("https://api.example.com"),
+				Statics: []config.Static{{
+					Dir:   "/dist",
+					Path:  "/",
+					Index: testCase.index,
+				}},
 			}}, httpClient)
 
 			recorder := serve(t, routerInstance, http.MethodGet, testCase.path, nil)

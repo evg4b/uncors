@@ -35,14 +35,20 @@ func WithVersion(version string) WriterOption {
 }
 
 func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer {
-	config := helpers.ApplyOptions(&writerConfig{fs: fs, publisher: events.NoopPublisher{}}, options)
+	config := helpers.ApplyOptions(&writerConfig{
+		fs:        fs,
+		publisher: events.NoopPublisher{},
+	}, options)
 
 	creator := harlib.DefaultCreator
 	if config.version != "" {
 		creator.Version = config.version
 	}
 
-	reporter := &flushReporter{path: path, publisher: config.publisher}
+	reporter := &flushReporter{
+		path:      path,
+		publisher: config.publisher,
+	}
 
 	return harlib.NewWriter(path,
 		harlib.WithFileSystem(config.fs),

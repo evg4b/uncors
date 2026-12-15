@@ -23,14 +23,14 @@ const (
 
 func TestStaticDirectoriesUnmarshalYAML(t *testing.T) {
 	type testType struct {
-		Statics config.StaticDirectories `yaml:"statics"`
+		Statics config.Statics `yaml:"statics"`
 	}
 
 	t.Run("map form", func(t *testing.T) {
 		tests := []struct {
 			name     string
 			input    string
-			expected config.StaticDirectories
+			expected config.Statics
 		}{
 			{
 				name: "plain map shorthand",
@@ -39,9 +39,15 @@ statics:
   /path: /static-dir
   /another-path: /another-static-dir
 `,
-				expected: config.StaticDirectories{
-					{Path: path, Dir: staticDir},
-					{Path: anotherPath, Dir: anotherStaticDir},
+				expected: config.Statics{
+					{
+						Path: path,
+						Dir:  staticDir,
+					},
+					{
+						Path: anotherPath,
+						Dir:  anotherStaticDir,
+					},
 				},
 			},
 			{
@@ -51,9 +57,15 @@ statics:
   /path: { dir: /static-dir }
   /another-path: { dir: /another-static-dir }
 `,
-				expected: config.StaticDirectories{
-					{Path: path, Dir: staticDir},
-					{Path: anotherPath, Dir: anotherStaticDir},
+				expected: config.Statics{
+					{
+						Path: path,
+						Dir:  staticDir,
+					},
+					{
+						Path: anotherPath,
+						Dir:  anotherStaticDir,
+					},
 				},
 			},
 			{
@@ -63,9 +75,17 @@ statics:
   /path: { dir: /static-dir, index: index.html }
   /another-path: { dir: /another-static-dir, index: default.html }
 `,
-				expected: config.StaticDirectories{
-					{Path: path, Dir: staticDir, Index: indexHTML},
-					{Path: anotherPath, Dir: anotherStaticDir, Index: "default.html"},
+				expected: config.Statics{
+					{
+						Path:  path,
+						Dir:   staticDir,
+						Index: indexHTML,
+					},
+					{
+						Path:  anotherPath,
+						Dir:   anotherStaticDir,
+						Index: "default.html",
+					},
 				},
 			},
 			{
@@ -75,9 +95,16 @@ statics:
   /path: { dir: /static-dir, index: index.html }
   /another-path: /another-static-dir
 `,
-				expected: config.StaticDirectories{
-					{Path: path, Dir: staticDir, Index: indexHTML},
-					{Path: anotherPath, Dir: anotherStaticDir},
+				expected: config.Statics{
+					{
+						Path:  path,
+						Dir:   staticDir,
+						Index: indexHTML,
+					},
+					{
+						Path: anotherPath,
+						Dir:  anotherStaticDir,
+					},
 				},
 			},
 		}
@@ -116,9 +143,16 @@ statics:
 		var actual testType
 
 		require.NoError(t, yaml.Unmarshal([]byte(input), &actual))
-		assert.Equal(t, config.StaticDirectories{
-			{Path: path, Dir: staticDir},
-			{Path: anotherPath, Dir: anotherStaticDir, Index: indexHTML},
+		assert.Equal(t, config.Statics{
+			{
+				Path: path,
+				Dir:  staticDir,
+			},
+			{
+				Path:  anotherPath,
+				Dir:   anotherStaticDir,
+				Index: indexHTML,
+			},
 		}, actual.Statics)
 	})
 }
@@ -135,15 +169,22 @@ func TestStaticValidator(t *testing.T) {
 	t.Run("should not register errors if response is valid", func(t *testing.T) {
 		tests := []struct {
 			name  string
-			value config.StaticDirectory
+			value config.Static
 		}{
 			{
-				name:  "valid static directory with index",
-				value: config.StaticDirectory{Path: assetsPath, Dir: staticPath, Index: "index.html"},
+				name: "valid static directory with index",
+				value: config.Static{
+					Path:  assetsPath,
+					Dir:   staticPath,
+					Index: "index.html",
+				},
 			},
 			{
-				name:  "valid static directory without index",
-				value: config.StaticDirectory{Path: assetsPath, Dir: staticPath},
+				name: "valid static directory without index",
+				value: config.Static{
+					Path: assetsPath,
+					Dir:  staticPath,
+				},
 			},
 		}
 		for _, test := range tests {
@@ -156,22 +197,32 @@ func TestStaticValidator(t *testing.T) {
 	t.Run("should register errors if response is invalid", func(t *testing.T) {
 		tests := []struct {
 			name  string
-			value config.StaticDirectory
+			value config.Static
 			error string
 		}{
 			{
-				name:  "empty path",
-				value: config.StaticDirectory{Path: "", Dir: staticPath},
+				name: "empty path",
+				value: config.Static{
+					Path: "",
+					Dir:  staticPath,
+				},
 				error: "test.path must not be empty",
 			},
 			{
-				name:  "empty directory",
-				value: config.StaticDirectory{Path: assetsPath, Dir: ""},
+				name: "empty directory",
+				value: config.Static{
+					Path: assetsPath,
+					Dir:  "",
+				},
 				error: "test.dir must not be empty",
 			},
 			{
-				name:  "missing index file",
-				value: config.StaticDirectory{Path: assetsPath, Dir: staticPath, Index: "index.php"},
+				name: "missing index file",
+				value: config.Static{
+					Path:  assetsPath,
+					Dir:   staticPath,
+					Index: "index.php",
+				},
 				error: "test.index /static/index.php does not exist",
 			},
 		}

@@ -26,7 +26,10 @@ func ExampleEncode() {
 		har.NewResponse(resp, []byte("found")),
 	)
 
-	_ = har.Encode(os.Stdout, har.New(har.Creator{Name: "example", Version: "1.0"}, entry))
+	_ = har.Encode(os.Stdout, har.New(har.Creator{
+		Name:    "example",
+		Version: "1.0",
+	}, entry))
 	// Output:
 	// {
 	//   "log": {
@@ -90,8 +93,14 @@ func ExampleNewWriter() {
 	path := filepath.Join(os.TempDir(), "example.har")
 	defer os.Remove(path)
 
-	writer := har.NewWriter(path, har.WithCreator(har.Creator{Name: "example", Version: "1.0"}))
-	writer.AddEntry(har.Entry{Request: har.Request{Method: http.MethodGet, URL: "http://example.com/"}})
+	writer := har.NewWriter(path, har.WithCreator(har.Creator{
+		Name:    "example",
+		Version: "1.0",
+	}))
+	writer.AddEntry(har.Entry{Request: har.Request{
+		Method: http.MethodGet,
+		URL:    "http://example.com/",
+	}})
 	_ = writer.Close()
 
 	file, _ := os.Open(path)

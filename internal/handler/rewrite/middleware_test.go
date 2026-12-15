@@ -25,7 +25,7 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			&config.RewritingOption{
+			&config.Rewrite{
 				To:   expectedURL,
 				Host: expectedHost,
 			},
@@ -33,7 +33,7 @@ func TestMiddlewareWrap(t *testing.T) {
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/original", nil)
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 
 		next := infra.HandlerFunc(func(_ contracts.ResponseWriter, request *contracts.Request) error {
 			nextCalled = true
@@ -55,7 +55,7 @@ func TestMiddlewareWrap(t *testing.T) {
 
 	t.Run("preserves the query string", func(t *testing.T) {
 		middleware := rewrite.NewMiddleware(
-			&config.RewritingOption{
+			&config.Rewrite{
 				From: "/api/v1/users",
 				To:   "/v2/users",
 			},
@@ -63,7 +63,7 @@ func TestMiddlewareWrap(t *testing.T) {
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/users?page=2&sort=name", nil)
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 
 		var rewritten string
 
@@ -84,14 +84,14 @@ func TestMiddlewareWrap(t *testing.T) {
 		nextCalled := false
 
 		middleware := rewrite.NewMiddleware(
-			&config.RewritingOption{
+			&config.Rewrite{
 				To: expectedURL,
 			},
 		)
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/original", nil)
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 
 		next := infra.HandlerFunc(func(_ contracts.ResponseWriter, request *contracts.Request) error {
 			nextCalled = true
@@ -121,7 +121,10 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 		{
 			name: "value that looks like another placeholder",
 			to:   "/api/{name}/{id}",
-			vars: map[string]string{"id": "{name}", "name": "bob"},
+			vars: map[string]string{
+				"id":   "{name}",
+				"name": "bob",
+			},
 			want: "/api/bob/{name}",
 		},
 		{
@@ -141,12 +144,12 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			middleware := rewrite.NewMiddleware(
-				&config.RewritingOption{To: testCase.to},
+				&config.Rewrite{To: testCase.to},
 			)
 
 			for range 50 {
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/original", nil)
-				helpers.NormaliseRequest(request)
+				helpers.NormalizeRequest(request)
 				request = mux.SetURLVars(request, testCase.vars)
 
 				var path string
@@ -166,16 +169,19 @@ func TestMiddlewareSubstitutesPathVariablesOnce(t *testing.T) {
 }
 
 func TestMiddlewareReplacers(t *testing.T) {
-	middleware := rewrite.NewMiddleware(&config.RewritingOption{
-		To:   "/rewritten",
-		Host: urlt.Host{Scheme: "https", Hostname: "auth.api.com"},
+	middleware := rewrite.NewMiddleware(&config.Rewrite{
+		To: "/rewritten",
+		Host: urlt.Host{
+			Scheme:   "https",
+			Hostname: "auth.api.com",
+		},
 	})
 
 	serve := func(rawURL string) *urlreplacer.Replacers {
 		var replacers *urlreplacer.Replacers
 
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, rawURL, nil)
-		helpers.NormaliseRequest(request)
+		helpers.NormalizeRequest(request)
 
 		next := infra.HandlerFunc(func(_ contracts.ResponseWriter, request *contracts.Request) error {
 			var err error

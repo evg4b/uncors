@@ -68,18 +68,18 @@ From here, [Configuration](Configuration) covers every option,
 
 ## Terms used in these docs
 
-| Term           | Meaning                                                                                                   |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| Mapping        | One entry under `mappings`: a `from` URL where UNCORS listens and a `to` URL it forwards to.              |
-| Source         | The `from` URL, for example `http://api.local:3000`. Its port is the port UNCORS listens on.              |
-| Target         | The `to` URL, the upstream server, for example `https://api.example.com`.                                 |
-| Global options | Top-level keys that apply to all mappings: `proxy` and `cache-config`.                                    |
-| Mock           | A fixed response returned for matching requests without contacting the target.                           |
-| Static         | A local directory served under a URL path prefix.                                                         |
-| Script         | A Lua script that builds the response for matching requests.                                              |
-| Cache          | Stored upstream responses for paths that match a glob pattern.                                            |
-| Rewrite        | A rule that changes the request path (and optionally the upstream host) before the request is proxied.    |
-| OPTIONS handling | UNCORS answering CORS preflight `OPTIONS` requests itself instead of forwarding them.                   |
+| Term             | Meaning                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------ |
+| Mapping          | One entry under `mappings`: a `from` URL where UNCORS listens and a `to` URL it forwards to.           |
+| Source           | The `from` URL, for example `http://api.local:3000`. Its port is the port UNCORS listens on.           |
+| Target           | The `to` URL, the upstream server, for example `https://api.example.com`.                              |
+| Global options   | Top-level keys that apply to all mappings: `proxy` and the `config` section.                           |
+| Mock             | A fixed response returned for matching requests without contacting the target.                         |
+| Static           | A local directory served under a URL path prefix.                                                      |
+| Script           | A Lua script that builds the response for matching requests.                                           |
+| Cache            | Stored upstream responses for paths that match a glob pattern.                                         |
+| Rewrite          | A rule that changes the request path (and optionally the upstream host) before the request is proxied. |
+| OPTIONS handling | UNCORS answering CORS preflight `OPTIONS` requests itself instead of forwarding them.                  |
 
 ## Documentation
 

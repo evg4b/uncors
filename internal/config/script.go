@@ -14,7 +14,7 @@ type ScriptSource interface {
 	fmt.Stringer
 	Load(fs afero.Fs) (string, error)
 	validate(field string, fs afero.Fs) error
-	toYaml(raw *scriptYaml)
+	toYAML(raw *scriptYAML)
 }
 
 type InlineScript string
@@ -31,7 +31,7 @@ func (s InlineScript) validate(string, afero.Fs) error {
 	return nil
 }
 
-func (s InlineScript) toYaml(raw *scriptYaml) {
+func (s InlineScript) toYAML(raw *scriptYAML) {
 	raw.Script = string(s)
 }
 
@@ -51,7 +51,7 @@ func (f ScriptFile) validate(field string, fs afero.Fs) error {
 	return ValidateFile(joinPath(field, "file"), string(f), fs)
 }
 
-func (f ScriptFile) toYaml(raw *scriptYaml) {
+func (f ScriptFile) toYAML(raw *scriptYAML) {
 	raw.File = string(f)
 }
 
@@ -66,7 +66,7 @@ type ScriptConfig struct {
 	MaxBodySize int64         `yaml:"max-body-size"`
 }
 
-type scriptYaml struct {
+type scriptYAML struct {
 	Matcher RequestMatcher `yaml:",inline"`
 	Config  ScriptConfig   `yaml:"config,omitempty"`
 	Script  string         `yaml:"script,omitempty"`
@@ -74,7 +74,7 @@ type scriptYaml struct {
 }
 
 func (s *Script) UnmarshalYAML(node *yaml.Node) error {
-	var raw scriptYaml
+	var raw scriptYAML
 
 	err := node.Decode(&raw)
 	if err != nil {
@@ -101,9 +101,12 @@ func (s *Script) UnmarshalYAML(node *yaml.Node) error {
 }
 
 func (s Script) MarshalYAML() (any, error) {
-	raw := scriptYaml{Matcher: s.Matcher, Config: s.Config}
+	raw := scriptYAML{
+		Matcher: s.Matcher,
+		Config:  s.Config,
+	}
 	if s.Script != nil {
-		s.Script.toYaml(&raw)
+		s.Script.toYAML(&raw)
 	}
 
 	return raw, nil
@@ -144,5 +147,5 @@ func (s *Script) Validate(field string, fs afero.Fs) error {
 }
 
 func (s *Script) checkKnownFields(field string, node *yaml.Node) error {
-	return expectKind(field, node, yaml.MappingNode, checkStructFields(field, node, reflect.TypeFor[scriptYaml]()))
+	return expectKind(field, node, yaml.MappingNode, checkStructFields(field, node, reflect.TypeFor[scriptYAML]()))
 }

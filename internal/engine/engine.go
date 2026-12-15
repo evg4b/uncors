@@ -23,7 +23,7 @@ type Engine struct {
 	server    *server.Server
 	resources *resources
 
-	// Serialises Start, Restart, Shutdown and Close for their whole duration:
+	// Serializes Start, Restart, Shutdown and Close for their whole duration:
 	// guarding only the generation swap lets overlapping restarts orphan listeners.
 	mu         sync.Mutex
 	generation *Generation

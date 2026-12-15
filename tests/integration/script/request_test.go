@@ -40,11 +40,20 @@ func TestScriptRequestAndResponse(t *testing.T) {
 			From: hosts.Parse("https://script.local"),
 			To:   backend.AsHost(),
 			Scripts: config.Scripts{
-				{Matcher: config.RequestMatcher{Path: "/echo"}, Script: config.InlineScript(echoScript)},
-				{Matcher: config.RequestMatcher{Path: "/from-file"}, Script: config.ScriptFile("/scripts/handler.lua")},
 				{
-					Matcher: config.RequestMatcher{Path: "/only-post", Method: http.MethodPost},
-					Script:  config.InlineScript(`response:WriteHeader(201)`),
+					Matcher: config.RequestMatcher{Path: "/echo"},
+					Script:  config.InlineScript(echoScript),
+				},
+				{
+					Matcher: config.RequestMatcher{Path: "/from-file"},
+					Script:  config.ScriptFile("/scripts/handler.lua"),
+				},
+				{
+					Matcher: config.RequestMatcher{
+						Path:   "/only-post",
+						Method: http.MethodPost,
+					},
+					Script: config.InlineScript(`response:WriteHeader(201)`),
 				},
 			},
 		}},
@@ -115,9 +124,18 @@ func TestScriptFailures(t *testing.T) {
 			From: hosts.Parse("https://script.local"),
 			To:   backend.AsHost(),
 			Scripts: config.Scripts{
-				{Matcher: config.RequestMatcher{Path: "/error"}, Script: config.InlineScript(`error("boom")`)},
-				{Matcher: config.RequestMatcher{Path: "/syntax"}, Script: config.InlineScript(`response:WriteHeader(`)},
-				{Matcher: config.RequestMatcher{Path: "/exit"}, Script: config.InlineScript(`os.exit(1)`)},
+				{
+					Matcher: config.RequestMatcher{Path: "/error"},
+					Script:  config.InlineScript(`error("boom")`),
+				},
+				{
+					Matcher: config.RequestMatcher{Path: "/syntax"},
+					Script:  config.InlineScript(`response:WriteHeader(`),
+				},
+				{
+					Matcher: config.RequestMatcher{Path: "/exit"},
+					Script:  config.InlineScript(`os.exit(1)`),
+				},
 				{
 					Matcher: config.RequestMatcher{Path: "/loop"},
 					Script:  config.InlineScript(`while true do end`),
@@ -128,8 +146,14 @@ func TestScriptFailures(t *testing.T) {
 					Script:  config.InlineScript(`response:WriteString(request.body)`),
 					Config:  config.ScriptConfig{MaxBodySize: 3},
 				},
-				{Matcher: config.RequestMatcher{Path: "/missing"}, Script: config.ScriptFile("/scripts/missing.lua")},
-				{Matcher: config.RequestMatcher{Path: "/silent"}, Script: config.InlineScript(`local unused = 1`)},
+				{
+					Matcher: config.RequestMatcher{Path: "/missing"},
+					Script:  config.ScriptFile("/scripts/missing.lua"),
+				},
+				{
+					Matcher: config.RequestMatcher{Path: "/silent"},
+					Script:  config.InlineScript(`local unused = 1`),
+				},
 				{
 					Matcher: config.RequestMatcher{Path: "/late-error"},
 					Script:  config.InlineScript("response:WriteHeader(200)\nerror(\"late\")"),
@@ -153,14 +177,24 @@ func TestScriptFailures(t *testing.T) {
 			status:  http.StatusInternalServerError,
 			message: "script error: <string>:1: boom",
 		},
-		{name: "syntax error", path: "/syntax", status: http.StatusInternalServerError, message: "syntax error"},
+		{
+			name:    "syntax error",
+			path:    "/syntax",
+			status:  http.StatusInternalServerError,
+			message: "syntax error",
+		},
 		{
 			name:    "os.exit",
 			path:    "/exit",
 			status:  http.StatusInternalServerError,
 			message: "os.exit is not supported in scripts",
 		},
-		{name: "timeout", path: "/loop", status: http.StatusInternalServerError, message: "script timed out"},
+		{
+			name:    "timeout",
+			path:    "/loop",
+			status:  http.StatusInternalServerError,
+			message: "script timed out",
+		},
 		{
 			name:    "body over the limit",
 			path:    "/upload",

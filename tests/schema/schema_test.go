@@ -29,7 +29,7 @@ func loadFileSchema(t *testing.T, fs afero.Fs, file string) gojsonschema.JSONLoa
 	return gojsonschema.NewReferenceLoader("file://" + targetJSONFile)
 }
 
-func TestJsonSchema(t *testing.T) {
+func TestJSONSchema(t *testing.T) {
 	schemaLoader := gojsonschema.NewReferenceLoader("http://json-schema.org/draft-07/schema#")
 	documentLoader := loadUncorsSchema(t)
 
@@ -39,7 +39,7 @@ func TestJsonSchema(t *testing.T) {
 	assert.Empty(t, result.Errors(), "The document is not valid")
 }
 
-func TestInvalidJsonSchema(t *testing.T) {
+func TestInvalidJSONSchema(t *testing.T) {
 	fs := afero.NewOsFs()
 	testCases := schema.LoadTestCasesWithErrors(t, fs, testutils.CurrentDir(t), "invalid")
 	schemaLoader := loadUncorsSchema(t)
@@ -60,7 +60,7 @@ func TestInvalidJsonSchema(t *testing.T) {
 	}
 }
 
-func TestValidJsonSchema(t *testing.T) {
+func TestValidJSONSchema(t *testing.T) {
 	fs := afero.NewOsFs()
 	testCases := schema.LoadTestCases(t, fs, testutils.CurrentDir(t), "valid")
 	schemaLoader := loadUncorsSchema(t)

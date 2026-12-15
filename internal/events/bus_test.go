@@ -94,8 +94,14 @@ func TestBusOverflow(t *testing.T) {
 		bus.Publish(events.ServerStarted{})
 		bus.Publish(events.RequestStarted{ID: 2})
 		bus.Publish(events.ReloadFailed{Err: errInvalidConfig})
-		bus.Publish(events.Notice{Level: events.NoticeError, Text: "certificate"})
-		bus.Publish(events.NewVersionAvailable{Current: "1", Latest: "2"})
+		bus.Publish(events.Notice{
+			Level: events.NoticeError,
+			Text:  "certificate",
+		})
+		bus.Publish(events.NewVersionAvailable{
+			Current: "1",
+			Latest:  "2",
+		})
 		bus.Publish(events.ServerRestarted{})
 		bus.Publish(events.RequestStarted{ID: 3})
 		bus.Publish(events.ServerStopped{})
@@ -104,8 +110,14 @@ func TestBusOverflow(t *testing.T) {
 			events.RequestStarted{ID: 1},
 			events.ServerStarted{},
 			events.ReloadFailed{Err: errInvalidConfig},
-			events.Notice{Level: events.NoticeError, Text: "certificate"},
-			events.NewVersionAvailable{Current: "1", Latest: "2"},
+			events.Notice{
+				Level: events.NoticeError,
+				Text:  "certificate",
+			},
+			events.NewVersionAvailable{
+				Current: "1",
+				Latest:  "2",
+			},
 			events.ServerRestarted{},
 			events.ServerStopped{},
 		}, collect(bus, subscription))

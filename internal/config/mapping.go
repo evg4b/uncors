@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/url"
 	"os"
 	"reflect"
 	"strings"
@@ -23,16 +22,16 @@ const (
 var ErrMappingShorthandValue = errors.New("mapping shorthand value must be a string URL")
 
 type Mapping struct {
-	From            urlt.Host         `yaml:"from"`
-	To              urlt.Host         `yaml:"to"`
-	Statics         StaticDirectories `yaml:"statics"`
-	Mocks           Mocks             `yaml:"mocks"`
-	Scripts         Scripts           `yaml:"scripts"`
-	Cache           CacheGlobs        `yaml:"cache"`
-	Rewrites        RewriteOptions    `yaml:"rewrites"`
-	OptionsHandling OptionsHandling   `yaml:"options-handling"`
-	AllowedOrigins  AllowedOrigins    `yaml:"allowed-origins"`
-	HAR             HARConfig         `yaml:"har"`
+	From            urlt.Host       `yaml:"from"`
+	To              urlt.Host       `yaml:"to"`
+	Statics         Statics         `yaml:"statics"`
+	Mocks           Mocks           `yaml:"mocks"`
+	Scripts         Scripts         `yaml:"scripts"`
+	Cache           CacheGlobs      `yaml:"cache"`
+	Rewrites        Rewrites        `yaml:"rewrites"`
+	OptionsHandling OptionsHandling `yaml:"options-handling"`
+	AllowedOrigins  AllowedOrigins  `yaml:"allowed-origins"`
+	HAR             HARConfig       `yaml:"har"`
 }
 
 type mappingAlias Mapping
@@ -53,19 +52,6 @@ func isShorthandMapping(value *yaml.Node) bool {
 	key := value.Content[0].Value
 
 	return strings.ContainsAny(key, ".:") || strings.EqualFold(key, "localhost")
-}
-
-func ValidateProxy(field, value string) error {
-	if value == "" {
-		return nil
-	}
-
-	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return &ValidationError{fmt.Sprintf("%s is not a valid URL", field)}
-	}
-
-	return nil
 }
 
 func ValidateTLS(mapping Mapping, fs afero.Fs) error {

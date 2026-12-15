@@ -49,8 +49,14 @@ func originsRouter(t *testing.T) http.Handler {
 			AllowedOrigins: config.AllowedOrigins{"http://localhost:*"},
 			Mocks:          config.Mocks{mockResponse("/mock", http.StatusCreated, "mock")},
 			Scripts: config.Scripts{
-				{Matcher: config.RequestMatcher{Path: "/script"}, Script: config.InlineScript(`response:WriteHeader(202)`)},
-				{Matcher: config.RequestMatcher{Path: "/fail"}, Script: config.InlineScript(`error("boom")`)},
+				{
+					Matcher: config.RequestMatcher{Path: "/script"},
+					Script:  config.InlineScript(`response:WriteHeader(202)`),
+				},
+				{
+					Matcher: config.RequestMatcher{Path: "/fail"},
+					Script:  config.InlineScript(`error("boom")`),
+				},
 			},
 			Cache: config.CacheGlobs{"/cached/**"},
 		}
@@ -82,13 +88,16 @@ func serveOrigin(t *testing.T, handler http.Handler, method, url, origin string)
 		request.Header.Set(headers.Origin, origin)
 	}
 
-	helpers.NormaliseRequest(request)
+	helpers.NormalizeRequest(request)
 
 	ctx, scope := tracking.Begin(request.Context(), events.NoopPublisher{}, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 
 	serveHTTP(t, handler, recorder, request.WithContext(ctx))
-	scope.Finish(&contracts.RequestData{Method: method, Code: recorder.Code})
+	scope.Finish(&contracts.RequestData{
+		Method: method,
+		Code:   recorder.Code,
+	})
 
 	return recorder
 }
@@ -114,11 +123,36 @@ func TestAllowedOrigins(t *testing.T) {
 		url    string
 		status int
 	}{
-		{name: "mock", method: http.MethodGet, url: "http://localhost/mock", status: http.StatusCreated},
-		{name: "script", method: http.MethodGet, url: "http://localhost/script", status: http.StatusAccepted},
-		{name: "proxy", method: http.MethodGet, url: "http://localhost/api", status: http.StatusOK},
-		{name: "error page", method: http.MethodGet, url: "http://localhost/fail", status: http.StatusInternalServerError},
-		{name: "forwarded preflight", method: http.MethodOptions, url: "http://forwarded.local/api", status: http.StatusOK},
+		{
+			name:   "mock",
+			method: http.MethodGet,
+			url:    "http://localhost/mock",
+			status: http.StatusCreated,
+		},
+		{
+			name:   "script",
+			method: http.MethodGet,
+			url:    "http://localhost/script",
+			status: http.StatusAccepted,
+		},
+		{
+			name:   "proxy",
+			method: http.MethodGet,
+			url:    "http://localhost/api",
+			status: http.StatusOK,
+		},
+		{
+			name:   "error page",
+			method: http.MethodGet,
+			url:    "http://localhost/fail",
+			status: http.StatusInternalServerError,
+		},
+		{
+			name:   "forwarded preflight",
+			method: http.MethodOptions,
+			url:    "http://forwarded.local/api",
+			status: http.StatusOK,
+		},
 	}
 
 	for _, route := range routes {

@@ -86,7 +86,10 @@ func findRequest(received []events.Event, method, url string) (Request, bool) {
 			started[typed.ID] = typed
 		case events.RequestCompleted:
 			if typed.Data.Method == method && urlt.URL_String(typed.Data.URL) == url {
-				return Request{Started: started[typed.ID], Completed: typed}, true
+				return Request{
+					Started:   started[typed.ID],
+					Completed: typed,
+				}, true
 			}
 		}
 	}

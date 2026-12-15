@@ -87,12 +87,24 @@ func Stories() []Story {
 		{Name: "app/notices", Height: screenHeight, New: func() tea.Model {
 			return appStory(eventMsgs(
 				events.ServerStarted{Mappings: mappings},
-				events.Notice{Level: events.NoticeInfo, Text: "Recording HAR to ./traffic.har"},
-				events.Notice{Level: events.NoticeWarning, Text: "Cache directory is not writable, caching in memory"},
-				events.Notice{Level: events.NoticeError, Text: "script mocks/login.lua: attempt to index a nil value"},
+				events.Notice{
+					Level: events.NoticeInfo,
+					Text:  "Recording HAR to ./traffic.har",
+				},
+				events.Notice{
+					Level: events.NoticeWarning,
+					Text:  "Cache directory is not writable, caching in memory",
+				},
+				events.Notice{
+					Level: events.NoticeError,
+					Text:  "script mocks/login.lua: attempt to index a nil value",
+				},
 				events.ReloadFailed{Err: errReload},
 				events.ServerRestarted{Mappings: mappings},
-				events.NewVersionAvailable{Current: "0.5.0", Latest: "0.6.0"},
+				events.NewVersionAvailable{
+					Current: "0.5.0",
+					Latest:  "0.6.0",
+				},
 			))
 		}},
 	}
@@ -112,7 +124,10 @@ func Find(name string) (Story, bool) {
 // way Bubble Tea does: lines longer than the width are cut, not wrapped.
 func Render(story Story, width int) string {
 	height := story.Height
-	model, _ := story.New().Update(tea.WindowSizeMsg{Width: width, Height: max(height, screenHeight)})
+	model, _ := story.New().Update(tea.WindowSizeMsg{
+		Width:  width,
+		Height: max(height, screenHeight),
+	})
 	content := model.View().Content
 
 	if height == 0 {

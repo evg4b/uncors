@@ -51,14 +51,12 @@ func (h Host) bracketedHostname() string {
 	return h.Hostname
 }
 
-// MarshalText implements encoding.TextMarshaler, allowing a Host to be encoded
-// to YAML/JSON as its canonical string form.
+// MarshalText encodes the Host as its String form.
 func (h Host) MarshalText() ([]byte, error) {
 	return []byte(h.String()), nil
 }
 
-// UnmarshalText implements encoding.TextUnmarshaler, allowing a Host to be
-// decoded from a YAML/JSON string scalar via ParseHost.
+// UnmarshalText decodes the Host with ParseHost.
 func (h *Host) UnmarshalText(text []byte) error {
 	parsed, err := ParseHost(string(text))
 	if err != nil {

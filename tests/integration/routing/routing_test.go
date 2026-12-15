@@ -33,8 +33,11 @@ func TestRouting(t *testing.T) {
 			From: hosts.Parse("https://routing.local"),
 			To:   backend.AsHost(),
 			Mocks: config.Mocks{{
-				Matcher:  config.RequestMatcher{Path: "/health"},
-				Response: config.Response{Code: http.StatusOK, Raw: "healthy"},
+				Matcher: config.RequestMatcher{Path: "/health"},
+				Response: config.Response{
+					Code: http.StatusOK,
+					Raw:  "healthy",
+				},
 			}},
 		}},
 	})
@@ -86,10 +89,26 @@ func TestUncleanPaths(t *testing.T) {
 		method string
 		path   string
 	}{
-		{name: "repeated slashes", method: http.MethodPost, path: "//api//v1"},
-		{name: "dot segments", method: http.MethodPut, path: "/api/./v1/../v2"},
-		{name: "escaped slashes", method: http.MethodPost, path: "/api/a%2F%2Fb"},
-		{name: "repeated slashes with query", method: http.MethodGet, path: "/api//v1?page=2"},
+		{
+			name:   "repeated slashes",
+			method: http.MethodPost,
+			path:   "//api//v1",
+		},
+		{
+			name:   "dot segments",
+			method: http.MethodPut,
+			path:   "/api/./v1/../v2",
+		},
+		{
+			name:   "escaped slashes",
+			method: http.MethodPost,
+			path:   "/api/a%2F%2Fb",
+		},
+		{
+			name:   "repeated slashes with query",
+			method: http.MethodGet,
+			path:   "/api//v1?page=2",
+		},
 	}
 
 	for _, testCase := range tests {

@@ -28,7 +28,10 @@ const (
 )
 
 var (
-	DefaultCreator = Creator{Name: "uncors", Version: "dev"}
+	DefaultCreator = Creator{
+		Name:    "uncors",
+		Version: "dev",
+	}
 
 	ErrEncodeEntry = errors.New("har: cannot encode entry")
 )
@@ -235,7 +238,10 @@ func (w *Writer) append(entry Entry) {
 		index--
 	}
 
-	w.encoded = slices.Insert(w.encoded, index, encodedEntry{started: entry.StartedDateTime, data: data})
+	w.encoded = slices.Insert(w.encoded, index, encodedEntry{
+		started: entry.StartedDateTime,
+		data:    data,
+	})
 	w.size += len(data)
 }
 
@@ -296,7 +302,11 @@ func (w *Writer) spoolEncoded() error {
 
 	for _, entry := range w.encoded {
 		_, _ = buffered.Write(entry.data)
-		added = append(added, spooledEntry{started: entry.started, offset: offset, size: int64(len(entry.data))})
+		added = append(added, spooledEntry{
+			started: entry.started,
+			offset:  offset,
+			size:    int64(len(entry.data)),
+		})
 		offset += int64(len(entry.data))
 	}
 

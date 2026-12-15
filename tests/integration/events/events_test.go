@@ -26,19 +26,28 @@ func newEnv(t *testing.T) *integration.Env {
 	return integration.New(t, backend, &config.UncorsConfig{
 		Mappings: config.Mappings{
 			{
-				From:    hosts.Parse("https://events.local"),
-				To:      backend.AsHost(),
-				Statics: config.StaticDirectories{{Path: "/assets", Dir: "/www"}},
+				From: hosts.Parse("https://events.local"),
+				To:   backend.AsHost(),
+				Statics: config.Statics{{
+					Path: "/assets",
+					Dir:  "/www",
+				}},
 				Mocks: config.Mocks{{
-					Matcher:  config.RequestMatcher{Path: "/mock"},
-					Response: config.Response{Code: http.StatusOK, Raw: "mocked"},
+					Matcher: config.RequestMatcher{Path: "/mock"},
+					Response: config.Response{
+						Code: http.StatusOK,
+						Raw:  "mocked",
+					},
 				}},
 				Scripts: config.Scripts{{
 					Matcher: config.RequestMatcher{Path: "/script"},
 					Script:  config.InlineScript(`response:WriteHeader(201)`),
 				}},
-				Rewrites: config.RewriteOptions{{From: "/old", To: "/new"}},
-				Cache:    config.CacheGlobs{"/cached/**"},
+				Rewrites: config.Rewrites{{
+					From: "/old",
+					To:   "/new",
+				}},
+				Cache: config.CacheGlobs{"/cached/**"},
 			},
 			{
 				From: hosts.Parse("https://broken.local"),
@@ -62,8 +71,20 @@ func TestRequestAttribution(t *testing.T) {
 		handler events.HandlerKind
 		code    int
 	}{
-		{name: "mock", method: http.MethodGet, path: "/mock", handler: events.HandlerMock, code: http.StatusOK},
-		{name: "script", method: http.MethodGet, path: "/script", handler: events.HandlerScript, code: http.StatusCreated},
+		{
+			name:    "mock",
+			method:  http.MethodGet,
+			path:    "/mock",
+			handler: events.HandlerMock,
+			code:    http.StatusOK,
+		},
+		{
+			name:    "script",
+			method:  http.MethodGet,
+			path:    "/script",
+			handler: events.HandlerScript,
+			code:    http.StatusCreated,
+		},
 		{
 			name:    "static file",
 			method:  http.MethodGet,
@@ -78,8 +99,20 @@ func TestRequestAttribution(t *testing.T) {
 			handler: events.HandlerProxy,
 			code:    http.StatusOK,
 		},
-		{name: "preflight", method: http.MethodOptions, path: "/api", handler: events.HandlerOptions, code: http.StatusOK},
-		{name: "proxied request", method: http.MethodGet, path: "/api", handler: events.HandlerProxy, code: http.StatusOK},
+		{
+			name:    "preflight",
+			method:  http.MethodOptions,
+			path:    "/api",
+			handler: events.HandlerOptions,
+			code:    http.StatusOK,
+		},
+		{
+			name:    "proxied request",
+			method:  http.MethodGet,
+			path:    "/api",
+			handler: events.HandlerProxy,
+			code:    http.StatusOK,
+		},
 	}
 
 	for _, testCase := range tests {
@@ -116,7 +149,10 @@ func TestRequestAttribution(t *testing.T) {
 	t.Run("a rewrite is proxied and reports the new path", func(t *testing.T) {
 		_, tracked := env.DoTracked(t, integration.NewRequest(t, http.MethodGet, env.URL("events.local", "/old")))
 
-		rewrite := &events.Rewrite{From: "/old", To: "/new"}
+		rewrite := &events.Rewrite{
+			From: "/old",
+			To:   "/new",
+		}
 
 		assert.Equal(t, events.HandlerProxy, tracked.Completed.Handler)
 		assert.Equal(t, rewrite, tracked.Started.Rewrite)

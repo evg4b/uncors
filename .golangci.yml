@@ -117,7 +117,7 @@ linters:
         text: G704
         linters:
           - gosec
-      - path: ^internal/handler/router/router_helpers\.go$
+      - path: ^internal/handler/router/helpers\.go$
         text: G710
         linters:
           - gosec

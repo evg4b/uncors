@@ -160,8 +160,11 @@ response.headers["X-Custom-1"] = "Value1"
 response.headers["X-Custom-2"] = "Value2"
 response:WriteString(response.headers["X-Custom-1"])
 `,
-			expectedBody:   "Value1",
-			expectedHeader: map[string]string{"X-Custom-1": "Value1", "X-Custom-2": "Value2"},
+			expectedBody: "Value1",
+			expectedHeader: map[string]string{
+				"X-Custom-1": "Value1",
+				"X-Custom-2": "Value2",
+			},
 		},
 		{
 			name: "Header():Set and Header():Get",
@@ -187,7 +190,10 @@ response:WriteString(response.headers:Get("X-Custom"))
 response:Header():Set("X-New-Style", "new")
 response.headers["X-Old-Style"] = "old"
 `,
-			expectedHeader: map[string]string{"X-New-Style": "new", "X-Old-Style": "old"},
+			expectedHeader: map[string]string{
+				"X-New-Style": "new",
+				"X-Old-Style": "old",
+			},
 		},
 	})
 }
@@ -265,7 +271,10 @@ func TestScriptHandlerRequest(t *testing.T) {
 		{
 			name: "path parameters",
 			request: func(request *http.Request) *http.Request {
-				return testutils.SetMuxVars(request, map[string]string{"id": "123", "action": "edit"})
+				return testutils.SetMuxVars(request, map[string]string{
+					"id":     "123",
+					"action": "edit",
+				})
 			},
 			script: `
 local params = request.path_params
@@ -425,8 +434,14 @@ func TestScriptHandlerErrors(t *testing.T) {
 		script  config.Script
 		message string
 	}{
-		{name: "script file not found", script: config.Script{Script: config.ScriptFile("nonexistent.lua")}},
-		{name: "lua syntax error", script: config.Script{Script: config.InlineScript("this is not valid lua code ###")}},
+		{
+			name:   "script file not found",
+			script: config.Script{Script: config.ScriptFile("nonexistent.lua")},
+		},
+		{
+			name:   "lua syntax error",
+			script: config.Script{Script: config.InlineScript("this is not valid lua code ###")},
+		},
 		{
 			name:   "lua runtime error",
 			script: config.Script{Script: config.InlineScript("local x = nil\nresponse:WriteString(x.field)")},

@@ -78,7 +78,12 @@ func backendMux(t *testing.T, self *backend) http.Handler {
 		writer.WriteHeader(http.StatusFound)
 	})
 	mux.HandleFunc("/set-cookie", func(writer http.ResponseWriter, _ *http.Request) {
-		http.SetCookie(writer, &http.Cookie{Name: "sid", Value: "abc", Domain: self.host, Path: "/"})
+		http.SetCookie(writer, &http.Cookie{
+			Name:   "sid",
+			Value:  "abc",
+			Domain: self.host,
+			Path:   "/",
+		})
 		_, err := io.WriteString(writer, "cookie set")
 		assert.NoError(t, err)
 	})
@@ -226,7 +231,10 @@ func TestProxyHandler(t *testing.T) {
 
 	t.Run("forwards request cookies to the backend", func(t *testing.T) {
 		req := integration.NewRequest(t, http.MethodGet, proxyURL(env, "/read-cookie"))
-		req.AddCookie(&http.Cookie{Name: "token", Value: "xyz"})
+		req.AddCookie(&http.Cookie{
+			Name:  "token",
+			Value: "xyz",
+		})
 
 		result := env.Do(t, req)
 
@@ -289,8 +297,14 @@ func TestProxyMultipleMappings(t *testing.T) {
 	port := strconv.Itoa(testutils.GetFreePort(t))
 	env := integration.New(t, alpha, &config.UncorsConfig{
 		Mappings: config.Mappings{
-			{From: hosts.Parse("https://alpha.local:" + port), To: alpha.AsHost()},
-			{From: hosts.Parse("https://beta.local:" + port), To: beta.AsHost()},
+			{
+				From: hosts.Parse("https://alpha.local:" + port),
+				To:   alpha.AsHost(),
+			},
+			{
+				From: hosts.Parse("https://beta.local:" + port),
+				To:   beta.AsHost(),
+			},
 		},
 	})
 

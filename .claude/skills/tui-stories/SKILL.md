@@ -25,7 +25,7 @@ answers Bubble Tea's startup queries. Use `-render` instead.
 1. `go run ./tools/tuiplay -list` for the names.
 2. `go run ./tools/tuiplay -render <story> -width 80 -plain` to read the layout.
    Try 40 too: narrow widths show cut text and hidden parts.
-3. For colours, render without `-plain` and read the escape codes
+3. For colors, render without `-plain` and read the escape codes
    (`| cat -v`), or compare the styled half of the story's snapshot.
 
 ## Adding a story
@@ -58,5 +58,5 @@ and read the new entries in the `.snap` file before keeping them.
 3. `go test ./testing/stories/`: a failing `TestStories` shows the visual
    diff. Check that only the stories you meant to change changed, then
    `make stories`.
-4. When colours changed, check the styled snapshot diff, not only the plain one.
+4. When colors changed, check the styled snapshot diff, not only the plain one.
 5. Mention the stories that changed when you report back.

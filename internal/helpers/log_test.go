@@ -15,10 +15,26 @@ func TestSanitizeLogValue(t *testing.T) {
 		in       string
 		expected string
 	}{
-		{name: "plain value", in: "value", expected: "value"},
-		{name: "line feed", in: "a\nb", expected: "a b"},
-		{name: "carriage return", in: "a\rb", expected: "a b"},
-		{name: "forged entry", in: "x\r\nlevel=ERROR msg=forged", expected: "x  level=ERROR msg=forged"},
+		{
+			name:     "plain value",
+			in:       "value",
+			expected: "value",
+		},
+		{
+			name:     "line feed",
+			in:       "a\nb",
+			expected: "a b",
+		},
+		{
+			name:     "carriage return",
+			in:       "a\rb",
+			expected: "a b",
+		},
+		{
+			name:     "forged entry",
+			in:       "x\r\nlevel=ERROR msg=forged",
+			expected: "x  level=ERROR msg=forged",
+		},
 	}
 
 	for _, testCase := range tests {
