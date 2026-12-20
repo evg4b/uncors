@@ -110,8 +110,6 @@ func (l *portListener) serve(waitGroup *sync.WaitGroup) {
 	})
 }
 
-// dispatch counts the request against the generation of the current route;
-// a request that races a restart moves on to the next route.
 func (l *portListener) dispatch(writer http.ResponseWriter, request *http.Request) {
 	conn, _ := request.Context().Value(connKey{}).(net.Conn)
 

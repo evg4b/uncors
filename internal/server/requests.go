@@ -7,8 +7,6 @@ import (
 	"sync/atomic"
 )
 
-// requests tracks the in-flight requests of one generation and the
-// connections they run on, hijacked ones included.
 type requests struct {
 	mu      sync.Mutex
 	active  int
@@ -56,8 +54,6 @@ func (r *requests) release(conn net.Conn) {
 	}
 }
 
-// stop refuses new requests and closes the connections of the running ones.
-// The returned channel is closed once their handlers return.
 func (r *requests) stop() (<-chan struct{}, error) {
 	r.mu.Lock()
 

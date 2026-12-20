@@ -71,8 +71,6 @@ func (s *Server) Start(ctx context.Context, targets []Target) error {
 	})
 }
 
-// Restart cuts off the requests of the previous targets. The returned channel
-// is closed once their handlers return.
 func (s *Server) Restart(ctx context.Context, targets []Target) (<-chan struct{}, error) {
 	s.wg.Add(1)
 	defer s.wg.Done()
@@ -177,8 +175,6 @@ func (s *Server) apply(ctx context.Context, targets []Target) (<-chan struct{}, 
 		return nil, err
 	}
 
-	// An address that switches between http and https is freed before it
-	// is bound again; if that fails, the previous listeners come back.
 	released := make(map[listenerKey]*portListener, len(switched))
 
 	for _, target := range switched {
@@ -265,8 +261,6 @@ func (s *Server) drop(portListener *portListener) {
 	_ = portListener.Close()
 }
 
-// The previous requests are cut off at once; the timeout only bounds the wait
-// for handlers that ignore their context.
 func (s *Server) retire(ctx context.Context, previous *requests) <-chan struct{} {
 	ctx = context.WithoutCancel(ctx)
 
