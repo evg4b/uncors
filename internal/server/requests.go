@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net"
 	"sync"
+	"sync/atomic"
 )
 
 type requests struct {
@@ -17,6 +18,8 @@ type requests struct {
 
 	abortOnce sync.Once
 	aborted   chan struct{}
+
+	interrupted atomic.Bool
 }
 
 func newRequests() *requests {
@@ -120,7 +123,12 @@ func (r *requests) abort() {
 	})
 }
 
-func (r *requests) closeConns() error {
+// interrupt retires the requests and closes their connections. The flag is set
+// first so that every request it cuts off sees it.
+func (r *requests) interrupt() (<-chan struct{}, error) {
+	r.interrupted.Store(true)
+	idle := r.retire()
+
 	r.mu.Lock()
 	conns := make([]net.Conn, 0, len(r.conns))
 
@@ -138,5 +146,5 @@ func (r *requests) closeConns() error {
 		}
 	}
 
-	return errors.Join(errs...)
+	return idle, errors.Join(errs...)
 }

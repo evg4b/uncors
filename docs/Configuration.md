@@ -185,11 +185,12 @@ the previous configuration. The response cache survives a reload when
 when its `har.file` path is unchanged.
 
 > [!NOTE]
-> A reload does not drop connections on ports that stay in the file with the
-> same scheme. Requests already in progress finish with the old configuration;
-> any still running after 15 seconds are cut off with a warning. Ports removed
-> from the file stop accepting connections, and a port that switches between
-> `http://` and `https://` is opened again with the new scheme.
+> A reload keeps idle connections on ports that stay in the file with the same
+> scheme. Requests already in progress are cut off: their connections are
+> closed, and the request log marks them as aborted by a configuration reload.
+> Ports removed from the file stop accepting connections, and a port that
+> switches between `http://` and `https://` is opened again with the new
+> scheme.
 
 ## Global options
 

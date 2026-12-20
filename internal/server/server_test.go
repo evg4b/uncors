@@ -386,10 +386,7 @@ func TestServer(t *testing.T) {
 
 		assertResponse(t, hosts.Loopback.HTTPPort(restarted).String(), nil)
 		testutils.WaitClosed(t, retired)
-		assert.Equal(t, []events.Notice{{
-			Level: events.NoticeWarning,
-			Text:  "In-flight requests did not finish before restart and were closed",
-		}}, publisher.Notices())
+		assert.Empty(t, publisher.Notices())
 	})
 
 	t.Run("wait", func(t *testing.T) {

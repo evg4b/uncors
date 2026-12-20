@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
@@ -122,7 +123,7 @@ func TestReloadAcceptsConnections(t *testing.T) {
 					err = fmt.Errorf("%w: %d %s", errUnexpectedResponse, code, body)
 				}
 
-				if err != nil {
+				if err != nil && !cutOff(err) {
 					failuresMu.Lock()
 
 					failures = append(failures, err)
@@ -146,7 +147,11 @@ func TestReloadAcceptsConnections(t *testing.T) {
 	assert.Empty(t, failures, "first failures: %v", failures[:min(3, len(failures))])
 }
 
-func TestReloadCompletesInFlightRequests(t *testing.T) {
+func cutOff(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, syscall.ECONNRESET)
+}
+
+func TestReloadCutsOffInFlightRequests(t *testing.T) {
 	tests := []struct {
 		name string
 		next func(ports []int, backend *integration.Backend) *config.UncorsConfig
@@ -188,38 +193,24 @@ func TestReloadCompletesInFlightRequests(t *testing.T) {
 			ports := testutils.GetFreePorts(t, 2)
 			instance := start(t, backend, configuration(mapping("http", ports[0], backend)))
 
-			type result struct {
-				code int
-				body string
-				err  error
-			}
+			defer close(release)
 
-			slow := make(chan result, 1)
+			slow := make(chan error, 1)
 
 			go func() {
-				code, body, err := instance.get(t, url("http", ports[0], "/slow"))
-				slow <- result{
-					code: code,
-					body: body,
-					err:  err,
-				}
+				_, _, err := instance.get(t, url("http", ports[0], "/slow"))
+				slow <- err
 			}()
 
 			<-entered
 
 			instance.Restart(t, testCase.next(ports, backend))
+			require.Error(t, <-slow)
 
 			code, body, err := instance.get(t, url("http", ports[1], "/fast"))
 			require.NoError(t, err)
 			assert.Equal(t, http.StatusOK, code)
 			assert.Equal(t, "fast", body)
-
-			close(release)
-
-			finished := <-slow
-			require.NoError(t, finished.err)
-			assert.Equal(t, http.StatusOK, finished.code)
-			assert.Equal(t, "slow", finished.body)
 		})
 	}
 }
@@ -268,7 +259,7 @@ func TestReloadKeepsNewHARRecording(t *testing.T) {
 	require.Eventually(t, func() bool { return recorded("/fast") }, 3*time.Second, 50*time.Millisecond)
 
 	close(release)
-	require.NoError(t, <-slow)
+	require.Error(t, <-slow)
 
 	assert.Never(t, func() bool { return !recorded("/fast") }, 2*time.Second, 50*time.Millisecond)
 }

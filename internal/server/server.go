@@ -4,27 +4,17 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"net"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
-	"github.com/evg4b/uncors/internal/tracking"
 	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
-var errHandlerPanicked = errors.New("handler panicked")
-
-const (
-	readHeaderTimeout = 30 * time.Second
-	shutdownTimeout   = 15 * time.Second
-)
+const shutdownTimeout = 15 * time.Second
 
 type Target struct {
 	Address   string
@@ -44,13 +34,6 @@ func (t Target) key() listenerKey {
 	}
 }
 
-type route struct {
-	handler  http.Handler
-	requests *requests
-}
-
-type connKey struct{}
-
 type Server struct {
 	wg sync.WaitGroup
 
@@ -59,21 +42,24 @@ type Server struct {
 	requests        *requests
 	retiring        map[*requests]struct{}
 	closing         map[*portListener]struct{}
-	getCertificate  func(*tls.ClientHelloInfo) (*tls.Certificate, error)
+	tlsConfig       *tls.Config
 	publisher       events.Publisher
-	requestID       RequestID
+	pipeline        pipeline
 	shutdownTimeout time.Duration
 }
 
 func New(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error), publisher events.Publisher) *Server {
 	return &Server{
-		listeners:       map[listenerKey]*portListener{},
-		retiring:        map[*requests]struct{}{},
-		closing:         map[*portListener]struct{}{},
-		getCertificate:  getCertificate,
+		listeners: map[listenerKey]*portListener{},
+		retiring:  map[*requests]struct{}{},
+		closing:   map[*portListener]struct{}{},
+		tlsConfig: &tls.Config{
+			MinVersion:     tls.VersionTLS12,
+			GetCertificate: getCertificate,
+		},
 		publisher:       publisher,
+		pipeline:        pipeline{publisher: publisher},
 		shutdownTimeout: shutdownTimeout,
-		requestID:       RequestID{},
 	}
 }
 
@@ -131,14 +117,16 @@ func (s *Server) Close() error {
 	return errors.Join(errs...)
 }
 
-// ctx is the listeners' base context. spanCtx carries the server.start span,
-// which only the listen spans nest under: TLS handshakes and requests derive
-// their contexts from the base one.
+// ctx is the listeners' base context; spanCtx carries the server.start span.
 //
 // Every target is bound before any is served, so a start that fails leaves
 // nothing listening.
 func (s *Server) apply(ctx, spanCtx context.Context, targets []Target) (<-chan struct{}, error) {
 	trace.SpanFromContext(spanCtx).SetAttributes(attribute.Int("uncors.listeners", len(targets)))
+
+	listenTo := func(target Target) (*portListener, error) {
+		return listen(ctx, spanCtx, target, s.tlsConfig, s.pipeline.handle)
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -164,10 +152,14 @@ func (s *Server) apply(ctx, spanCtx context.Context, targets []Target) (<-chan s
 			continue
 		}
 
-		err := s.bindFresh(ctx, spanCtx, target, fresh)
+		portListener, err := listenTo(target)
 		if err != nil {
 			errs = append(errs, err)
+
+			continue
 		}
+
+		fresh[target.key()] = portListener
 	}
 
 	if len(errs) > 0 {
@@ -181,28 +173,19 @@ func (s *Server) apply(ctx, spanCtx context.Context, targets []Target) (<-chan s
 	for _, target := range switched {
 		previous := held[target.Address]
 		released = append(released, previous)
-		s.retireListener(ctx, previous)
+		s.retireListener(previous)
 
-		err := s.bindFresh(ctx, spanCtx, target, fresh)
+		portListener, err := listenTo(target)
 		if err != nil {
 			closeListeners(fresh)
 
-			return nil, errors.Join(err, s.restore(ctx, spanCtx, released))
+			return nil, errors.Join(err, s.restore(released, listenTo))
 		}
+
+		fresh[target.key()] = portListener
 	}
 
 	return s.swap(ctx, targets, fresh), nil
-}
-
-func (s *Server) bindFresh(ctx, spanCtx context.Context, target Target, fresh map[listenerKey]*portListener) error {
-	portListener, err := s.listen(ctx, spanCtx, target)
-	if err != nil {
-		return err
-	}
-
-	fresh[target.key()] = portListener
-
-	return nil
 }
 
 func (s *Server) swap(ctx context.Context, targets []Target, fresh map[listenerKey]*portListener) <-chan struct{} {
@@ -225,13 +208,13 @@ func (s *Server) swap(ctx context.Context, targets []Target, fresh map[listenerK
 
 	for key, portListener := range s.listeners {
 		if _, ok := wanted[key]; !ok {
-			s.retireListener(ctx, portListener)
+			s.retireListener(portListener)
 		}
 	}
 
 	for key, portListener := range fresh {
 		s.listeners[key] = portListener
-		s.serve(ctx, portListener)
+		portListener.serve(&s.wg)
 	}
 
 	previous := s.requests
@@ -244,11 +227,11 @@ func (s *Server) swap(ctx context.Context, targets []Target, fresh map[listenerK
 	return s.retire(ctx, previous)
 }
 
-func (s *Server) restore(ctx, spanCtx context.Context, released []*portListener) error {
+func (s *Server) restore(released []*portListener, listenTo func(Target) (*portListener, error)) error {
 	var errs []error
 
 	for _, previous := range released {
-		portListener, err := s.listen(ctx, spanCtx, previous.target)
+		portListener, err := listenTo(previous.target)
 		if err != nil {
 			errs = append(errs, err)
 
@@ -257,91 +240,19 @@ func (s *Server) restore(ctx, spanCtx context.Context, released []*portListener)
 
 		portListener.route.Store(previous.route.Load())
 		s.listeners[previous.target.key()] = portListener
-		s.serve(ctx, portListener)
+		portListener.serve(&s.wg)
 	}
 
 	return errors.Join(errs...)
 }
 
-func (s *Server) serve(ctx context.Context, portListener *portListener) {
-	s.wg.Go(func() {
-		err := portListener.Serve(portListener.listener)
-		if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
-			telemetry.Error(ctx, "listener stopped", telemetry.Err(err))
-		}
-	})
-}
-
-func (s *Server) listen(ctx, spanCtx context.Context, target Target) (*portListener, error) {
-	_, span := telemetry.Start(spanCtx, "server.listen")
-	defer span.End()
-
-	span.SetAttributes(
-		semconv.ServerAddress(target.Address),
-		attribute.Bool("uncors.tls", target.EnableTLS),
-	)
-
-	listener, err := s.bind(ctx, target)
-	if err != nil {
-		telemetry.Fail(span, err)
-
-		return nil, err
-	}
-
-	portCtx, portCtxCancel := context.WithCancel(context.WithoutCancel(ctx))
-
-	portListener := &portListener{
-		target:   target,
-		listener: listener,
-		cancel:   portCtxCancel,
-	}
-	portListener.BaseContext = func(_ net.Listener) context.Context {
-		return portCtx
-	}
-	portListener.ConnContext = withConn
-	portListener.ReadHeaderTimeout = readHeaderTimeout
-	portListener.Handler = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		s.dispatch(portListener, writer, request)
-	})
-
-	return portListener, nil
-}
-
-func (s *Server) dispatch(portListener *portListener, writer http.ResponseWriter, request *http.Request) {
-	conn, _ := request.Context().Value(connKey{}).(net.Conn)
-
-	current := portListener.route.Load()
-	for !current.requests.acquire(conn) {
-		next := portListener.route.Load()
-		if next == current {
-			s.handleRequest(unavailable, nil, writer, request)
-
-			return
-		}
-
-		current = next
-	}
-
-	defer current.requests.release(conn)
-
-	s.handleRequest(current.handler, current.requests, writer, request)
-}
-
-var unavailable = http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-	infra.WriteCORSHeaders(writer.Header(), request.Header.Get("Origin"))
-	writer.Header().Set("Connection", "close")
-	writer.WriteHeader(http.StatusServiceUnavailable)
-})
-
-func (s *Server) retireListener(ctx context.Context, portListener *portListener) {
+func (s *Server) retireListener(portListener *portListener) {
 	delete(s.listeners, portListener.target.key())
 	_ = portListener.closeListener()
 	s.closing[portListener] = struct{}{}
 
-	ctx = context.WithoutCancel(ctx)
-
 	s.wg.Go(func() {
-		shutdownCtx, cancel := context.WithTimeout(ctx, s.shutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), s.shutdownTimeout)
 		defer cancel()
 
 		err := portListener.drain(shutdownCtx)
@@ -357,9 +268,11 @@ func (s *Server) retireListener(ctx context.Context, portListener *portListener)
 	})
 }
 
+// The previous requests are cut off at once; the timeout only bounds the wait
+// for handlers that ignore their context.
 func (s *Server) retire(ctx context.Context, previous *requests) <-chan struct{} {
 	retired := make(chan struct{})
-	idle := previous.retire()
+	idle := s.interrupt(ctx, previous)
 	s.retiring[previous] = struct{}{}
 
 	ctx = context.WithoutCancel(ctx)
@@ -374,7 +287,7 @@ func (s *Server) retire(ctx context.Context, previous *requests) <-chan struct{}
 		case <-idle:
 		case <-previous.aborted:
 		case <-timer.C:
-			s.closeInFlight(ctx, previous)
+			telemetry.Warn(ctx, "interrupted requests did not stop before the shutdown timeout")
 		}
 
 		s.mu.Lock()
@@ -397,19 +310,16 @@ func (s *Server) shutdown(ctx context.Context) error {
 		errs      []error
 	)
 
-	for _, server := range listeners {
-		waitGroup.Add(1)
-		go func(srv *portListener) {
-			defer waitGroup.Done()
-
-			err := srv.Shutdown(ctx)
+	for _, portListener := range listeners {
+		waitGroup.Go(func() {
+			err := portListener.Shutdown(ctx)
 			if err != nil {
 				errsMu.Lock()
 				defer errsMu.Unlock()
 
 				errs = append(errs, err)
 			}
-		}(server)
+		})
 	}
 
 	waitGroup.Wait()
@@ -448,63 +358,31 @@ func (s *Server) release() ([]*portListener, []*requests, *requests) {
 	return listeners, retiring, current
 }
 
-func (s *Server) closeInFlight(ctx context.Context, previous *requests) {
-	ctx, span := telemetry.Start(ctx, "server.close_in_flight")
+func (s *Server) interrupt(ctx context.Context, previous *requests) <-chan struct{} {
+	ctx, span := telemetry.Start(ctx, "server.interrupt")
 	defer span.End()
 
-	span.AddEvent("uncors.inflight_closed")
-	telemetry.Warn(ctx, "in-flight requests did not finish before restart, closing them")
-	s.publisher.Publish(events.Notice{
-		Level: events.NoticeWarning,
-		Text:  "In-flight requests did not finish before restart and were closed",
-	})
-
-	err := previous.closeConns()
+	idle, err := previous.interrupt()
 	if err != nil {
 		telemetry.Fail(span, err)
+		telemetry.Error(ctx, "failed to close connections on restart", telemetry.Err(err))
 		s.publisher.Publish(events.Notice{
 			Level: events.NoticeError,
-			Text:  "Failed to close connections before restart: " + err.Error(),
+			Text:  "Failed to close connections on restart: " + err.Error(),
 		})
+	}
+
+	return idle
+}
+
+func abort(retiring []*requests) {
+	for _, previous := range retiring {
+		previous.abort()
 	}
 }
 
-func (s *Server) handleRequest(
-	handler http.Handler,
-	tracked *requests,
-	writer http.ResponseWriter,
-	request *http.Request,
-) {
-	helpers.NormalizeRequest(request)
-
-	requestID := s.requestID.GetNext()
-	rec := NewResponseRecorder(writer)
-	rec.requests = tracked
-
-	// The span is started before the scope so the scope's context carries it.
-	ctx, span := telemetry.StartServer(request.Context(), "HTTP")
-	defer span.End()
-
-	if span.IsRecording() {
-		annotateRequest(span, request, requestID)
-		rec.Header().Set(telemetry.TraceIDHeader, span.SpanContext().TraceID().String())
+func closeListeners(listeners map[listenerKey]*portListener) {
+	for _, portListener := range listeners {
+		_ = portListener.closeListener()
 	}
-
-	telemetry.RequestStarted(ctx)
-
-	ctx, scope := tracking.Begin(ctx, s.publisher, requestID, request, rec.startedAt)
-	request = request.WithContext(ctx)
-
-	defer func() {
-		abort := recoverHandler(rec, request, recover())
-
-		finishRequest(span, scope, rec, request)
-		rec.releaseHijacked()
-
-		if abort {
-			panic(http.ErrAbortHandler)
-		}
-	}()
-
-	handler.ServeHTTP(rec, request)
 }

@@ -25,11 +25,23 @@ type ResponseRecorder struct {
 	hijacked   net.Conn
 }
 
-func NewResponseRecorder(w http.ResponseWriter) *ResponseRecorder {
-	return &ResponseRecorder{
+type ResponseRecorderOption = func(r *ResponseRecorder)
+
+func WithRequests(requests *requests) ResponseRecorderOption {
+	return func(r *ResponseRecorder) {
+		r.requests = requests
+	}
+}
+
+func NewResponseRecorder(w http.ResponseWriter, options ...ResponseRecorderOption) *ResponseRecorder {
+	recorder := &ResponseRecorder{
 		ResponseWriter: w,
 		startedAt:      time.Now(),
 	}
+
+	helpers.ApplyOptions(recorder, options)
+
+	return recorder
 }
 
 func (r *ResponseRecorder) WriteHeader(statusCode int) {

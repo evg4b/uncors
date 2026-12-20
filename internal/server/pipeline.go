@@ -1,17 +1,16 @@
 package server
 
 import (
-	"context"
-	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
 	"net/http"
 	"runtime/debug"
+	"sync/atomic"
 	"time"
 
 	"github.com/evg4b/uncors/internal/contracts"
+	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
@@ -19,24 +18,54 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-func withConn(ctx context.Context, conn net.Conn) context.Context {
-	if tlsConn, ok := conn.(*tls.Conn); ok {
-		conn = tlsConn.NetConn()
-	}
+var errHandlerPanicked = errors.New("handler panicked")
 
-	return context.WithValue(ctx, connKey{}, conn)
+type pipeline struct {
+	publisher events.Publisher
+	nextID    atomic.Uint64
 }
 
-func abort(retiring []*requests) {
-	for _, previous := range retiring {
-		previous.abort()
-	}
-}
+func (p *pipeline) handle(
+	handler http.Handler,
+	tracked *requests,
+	writer http.ResponseWriter,
+	request *http.Request,
+) {
+	helpers.NormalizeRequest(request)
 
-func closeListeners(listeners map[listenerKey]*portListener) {
-	for _, portListener := range listeners {
-		_ = portListener.closeListener()
+	requestID := p.nextID.Add(1)
+	rec := NewResponseRecorder(writer, WithRequests(tracked))
+
+	// The span is started before the scope so the scope's context carries it.
+	ctx, span := telemetry.StartServer(request.Context(), "HTTP")
+	defer span.End()
+
+	if span.IsRecording() {
+		annotateRequest(span, request, requestID)
+		rec.Header().Set(telemetry.TraceIDHeader, span.SpanContext().TraceID().String())
 	}
+
+	telemetry.RequestStarted(ctx)
+
+	ctx, scope := tracking.Begin(ctx, p.publisher, requestID, request, rec.startedAt)
+	request = request.WithContext(ctx)
+
+	defer func() {
+		abort := recoverHandler(rec, request, recover())
+
+		if tracked != nil && tracked.interrupted.Load() {
+			tracking.Fail(ctx, events.ErrRestarted)
+		}
+
+		finishRequest(span, scope, rec, request)
+		rec.releaseHijacked()
+
+		if abort {
+			panic(http.ErrAbortHandler)
+		}
+	}()
+
+	handler.ServeHTTP(rec, request)
 }
 
 func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any) bool {

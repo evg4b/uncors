@@ -1,6 +1,7 @@
 package events
 
 import (
+	"errors"
 	"net/url"
 	"time"
 
@@ -54,6 +55,8 @@ type RequestStarted struct {
 	Rewrite *Rewrite
 	At      time.Time
 }
+
+var ErrRestarted = errors.New("aborted by a configuration reload")
 
 type RequestCompleted struct {
 	ID       uint64

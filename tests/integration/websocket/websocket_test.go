@@ -205,7 +205,7 @@ func tunnels(env *integration.Env, rawURL string) []events.RequestCompleted {
 	return found
 }
 
-func assertTunnelCompleted(t *testing.T, env *integration.Env, host, path string, times int) {
+func assertTunnelCompleted(t *testing.T, env *integration.Env, host, path string, times int, err error) {
 	t.Helper()
 
 	rawURL := env.URL(host, path)
@@ -216,7 +216,7 @@ func assertTunnelCompleted(t *testing.T, env *integration.Env, host, path string
 
 	for _, event := range tunnels(env, rawURL) {
 		assert.Equal(t, events.HandlerProxy, event.Handler)
-		assert.NoError(t, event.Err)
+		assert.ErrorIs(t, event.Err, err)
 	}
 }
 
@@ -253,7 +253,7 @@ func TestWebSocket(t *testing.T) {
 			require.NoError(t, socket.Close())
 
 			echo.waitClosed(t, path, 1)
-			assertTunnelCompleted(t, env, host, path, 1)
+			assertTunnelCompleted(t, env, host, path, 1, nil)
 		})
 
 		t.Run("closes the tunnel when the upstream closes via "+host, func(t *testing.T) {
@@ -266,7 +266,7 @@ func TestWebSocket(t *testing.T) {
 			var reply string
 
 			require.ErrorIs(t, websocket.Message.Receive(socket, &reply), io.EOF)
-			assertTunnelCompleted(t, env, host, path, 1)
+			assertTunnelCompleted(t, env, host, path, 1, nil)
 		})
 
 		t.Run("returns a refusal as a regular response via "+host, func(t *testing.T) {
@@ -308,7 +308,7 @@ func TestWebSocketSkipsHARAndCache(t *testing.T) {
 		exchange(t, socket, "hello")
 		require.NoError(t, socket.Close())
 		echo.waitClosed(t, "/socket", index+1)
-		assertTunnelCompleted(t, env, "recorded.local", "/socket", index+1)
+		assertTunnelCompleted(t, env, "recorded.local", "/socket", index+1, nil)
 
 		assert.Equal(t, index+2, echo.Count())
 	}
@@ -393,8 +393,8 @@ func TestWebSocketServerShutdown(t *testing.T) {
 
 	echo.waitClosed(t, "/plain", 1)
 	echo.waitClosed(t, "/secure", 1)
-	assertTunnelCompleted(t, env, "ws.local", "/plain", 1)
-	assertTunnelCompleted(t, env, "wss.local", "/secure", 1)
+	assertTunnelCompleted(t, env, "ws.local", "/plain", 1, nil)
+	assertTunnelCompleted(t, env, "wss.local", "/secure", 1, nil)
 }
 
 func TestWebSocketReload(t *testing.T) {
@@ -426,8 +426,8 @@ func TestWebSocketReload(t *testing.T) {
 
 	echo.waitClosed(t, "/plain", 1)
 	echo.waitClosed(t, "/secure", 1)
-	assertTunnelCompleted(t, env, "ws.local", "/plain", 1)
-	assertTunnelCompleted(t, env, "wss.local", "/secure", 1)
+	assertTunnelCompleted(t, env, "ws.local", "/plain", 1, events.ErrRestarted)
+	assertTunnelCompleted(t, env, "wss.local", "/secure", 1, events.ErrRestarted)
 
 	exchange(t, dial(t, env, "ws.local", "/after"), "again")
 	exchange(t, dial(t, env, "wss.local", "/after"), "again")
@@ -477,6 +477,6 @@ func TestWebSocketOutsideAllowedOrigins(t *testing.T) {
 		assert.Contains(t, response.Header.Values("Vary"), "Origin")
 
 		echo.waitClosed(t, "/handshake", 1)
-		assertTunnelCompleted(t, env, "wss.local", "/handshake", 1)
+		assertTunnelCompleted(t, env, "wss.local", "/handshake", 1, nil)
 	})
 }
