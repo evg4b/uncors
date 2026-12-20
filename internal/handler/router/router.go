@@ -16,10 +16,15 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+type muxHandler struct {
+	handler contracts.Handler
+}
+
+func (muxHandler) ServeHTTP(http.ResponseWriter, *http.Request) {}
+
 func setDefaultHandler(router *mux.Router, handler contracts.Handler) {
-	httpHandler := infra.CastToHTTPHandler(handler)
-	router.NotFoundHandler = httpHandler
-	router.MethodNotAllowedHandler = httpHandler
+	router.NotFoundHandler = muxHandler{handler: handler}
+	router.MethodNotAllowedHandler = router.NotFoundHandler
 }
 
 // Factory builds everything the router puts on its routes.
@@ -58,15 +63,28 @@ func NewRouter(mappings config.Mappings, factory Factory) (*Router, error) {
 		instance.registerMapping(mapping, replacers)
 	}
 
-	setDefaultHandler(instance.Router, infra.HandlerFunc(func(_ contracts.ResponseWriter, request *http.Request) error {
+	return &instance, nil
+}
+
+func (r *Router) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
+	var match mux.RouteMatch
+
+	r.Match(request, &match)
+
+	route, ok := match.Handler.(muxHandler)
+	if !ok {
 		if span := trace.SpanFromContext(request.Context()); span.IsRecording() {
 			span.AddEvent("uncors.host_not_mapped", trace.WithAttributes(semconv.ServerAddress(request.Host)))
 		}
 
 		return fmt.Errorf("%w: %s", infra.ErrHostNotMapped, request.Host)
-	}))
+	}
 
-	return &instance, nil
+	if len(match.Vars) > 0 {
+		request = mux.SetURLVars(request, match.Vars)
+	}
+
+	return route.handler.ServeHTTP(writer, request)
 }
 
 func (r *Router) registerMapping(mapping config.Mapping, replacers *urlreplacer.Replacers) {

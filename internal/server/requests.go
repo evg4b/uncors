@@ -9,7 +9,6 @@ import (
 
 type requests struct {
 	mu      sync.Mutex
-	active  int
 	conns   map[net.Conn]int
 	retired bool
 	idle    chan struct{}
@@ -32,7 +31,6 @@ func (r *requests) acquire(conn net.Conn) bool {
 		return false
 	}
 
-	r.active++
 	r.conns[conn]++
 
 	return true
@@ -42,14 +40,12 @@ func (r *requests) release(conn net.Conn) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	r.active--
-
 	r.conns[conn]--
 	if r.conns[conn] <= 0 {
 		delete(r.conns, conn)
 	}
 
-	if r.retired && r.active == 0 {
+	if r.retired && len(r.conns) == 0 {
 		close(r.idle)
 	}
 }
@@ -59,7 +55,7 @@ func (r *requests) stop() (<-chan struct{}, error) {
 
 	if !r.retired {
 		r.retired = true
-		if r.active == 0 {
+		if len(r.conns) == 0 {
 			close(r.idle)
 		}
 	}

@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/certs"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -22,9 +24,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func respond(body string) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(writer, body)
+func respond(body string) contracts.Handler {
+	return infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
+		_, err := io.WriteString(writer, body)
+
+		return err
 	})
 }
 
@@ -41,7 +45,7 @@ func newBlocking() *blocking {
 	}
 }
 
-func (b *blocking) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+func (b *blocking) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
 	close(b.entered)
 
 	if b.stubborn {
@@ -50,13 +54,15 @@ func (b *blocking) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		select {
 		case <-b.release:
 		case <-request.Context().Done():
-			_, _ = io.WriteString(writer, "cancelled")
+			_, err := io.WriteString(writer, "cancelled")
 
-			return
+			return err
 		}
 	}
 
-	_, _ = io.WriteString(writer, "slow")
+	_, err := io.WriteString(writer, "slow")
+
+	return err
 }
 
 func get(t *testing.T, client *http.Client, url string) (string, error) {
@@ -95,7 +101,7 @@ func newInstance(t *testing.T) *server.Server {
 	return instance
 }
 
-func target(port int, handler http.Handler) server.Target {
+func target(port int, handler contracts.Handler) server.Target {
 	return server.Target{
 		Address: hosts.Loopback.Port(port).String(),
 		Handler: handler,

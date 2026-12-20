@@ -28,7 +28,6 @@ func TestHandleRequestTelemetry(t *testing.T) {
 
 		return err
 	})
-	handler := infra.CastToHTTPHandler(claiming)
 
 	serve := func(t *testing.T) *httptest.ResponseRecorder {
 		t.Helper()
@@ -40,7 +39,7 @@ func TestHandleRequestTelemetry(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer secret")
 
 		recorder := httptest.NewRecorder()
-		server.HandleRequest(server.New(nil, events.NoopPublisher{}), handler, recorder, request)
+		server.HandleRequest(server.New(nil, events.NoopPublisher{}), claiming, recorder, request)
 
 		return recorder
 	}

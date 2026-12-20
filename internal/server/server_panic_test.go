@@ -47,13 +47,12 @@ func TestServerRecoversHandlerPanics(t *testing.T) {
 
 		return nil
 	})
-	handler := infra.CastToHTTPHandler(panicking)
 
 	port := testutils.GetFreePorts(t, 1)[0]
 	instance := server.New(certs.NewManager(afero.NewMemMapFs(), bus).GetCertificate, bus)
 	require.NoError(t, instance.Start(t.Context(), []server.Target{{
 		Address: hosts.Loopback.Port(port).String(),
-		Handler: handler,
+		Handler: panicking,
 	}}))
 
 	defer func() {
@@ -148,7 +147,7 @@ func TestServerRecoversHandlerPanics(t *testing.T) {
 func TestHandleRequestPanicTelemetry(t *testing.T) {
 	recorded := testutils.Telemetry(t)
 
-	exploding := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	exploding := infra.HandlerFunc(func(contracts.ResponseWriter, *contracts.Request) error {
 		panic("mock exploded")
 	})
 

@@ -25,7 +25,7 @@ const rootSpanName = "request"
 func serveTraced(
 	t *testing.T,
 	spans *tracetest.SpanRecorder,
-	handler http.Handler,
+	handler contracts.Handler,
 	method, url string,
 ) []sdktrace.ReadOnlySpan {
 	t.Helper()

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"go.opentelemetry.io/otel/attribute"
@@ -19,18 +20,20 @@ import (
 
 const readHeaderTimeout = 30 * time.Second
 
-type handleFunc func(route *route, writer http.ResponseWriter, request *http.Request)
+type handleFunc func(route *route, writer http.ResponseWriter, request *contracts.Request)
 
 type route struct {
-	handler  http.Handler
+	handler  contracts.Handler
 	requests *requests
 }
 
 var unavailable = &route{
-	handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	handler: infra.HandlerFunc(func(writer contracts.ResponseWriter, request *contracts.Request) error {
 		infra.WriteCORSHeaders(writer.Header(), request.Header.Get("Origin"))
 		writer.Header().Set("Connection", "close")
 		writer.WriteHeader(http.StatusServiceUnavailable)
+
+		return nil
 	}),
 }
 
@@ -54,9 +57,7 @@ func listen(ctx context.Context, target Target, tlsConfig *tls.Config, handle ha
 		attribute.Bool("uncors.tls", target.EnableTLS),
 	)
 
-	var listenConfig net.ListenConfig
-
-	listener, err := listenConfig.Listen(ctx, "tcp", target.Address)
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", target.Address)
 	if err != nil {
 		_, port, _ := net.SplitHostPort(target.Address)
 		err = fmt.Errorf("cannot listen on port %s: %w", port, err)

@@ -17,6 +17,7 @@ import (
 	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
+	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
@@ -103,13 +104,18 @@ func proxyFactory(t *testing.T, httpClient contracts.HTTPClient) contracts.Handl
 	return proxy.NewHandler(httpClient)
 }
 
-func serveHTTP(_ *testing.T, handler http.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {
-	handler.ServeHTTP(server.NewResponseRecorder(recorder), request)
+func serveHTTP(_ *testing.T, handler contracts.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {
+	writer := server.NewResponseRecorder(recorder)
+
+	err := handler.ServeHTTP(writer, request)
+	if err != nil {
+		infra.HandleError(writer, request, err)
+	}
 }
 
 func serve(
 	t *testing.T,
-	handler http.Handler,
+	handler contracts.Handler,
 	method, url string,
 	header map[string]string,
 ) *httptest.ResponseRecorder {
@@ -138,7 +144,7 @@ func newRouter(
 	mappings config.Mappings,
 	httpClient contracts.HTTPClient,
 	options ...routerOption,
-) http.Handler {
+) contracts.Handler {
 	t.Helper()
 
 	factory := &testFactory{
@@ -186,7 +192,7 @@ type routeCase struct {
 	expected   string
 }
 
-func (c routeCase) run(t *testing.T, handler http.Handler) {
+func (c routeCase) run(t *testing.T, handler contracts.Handler) {
 	t.Helper()
 
 	method := c.method
@@ -200,7 +206,7 @@ func (c routeCase) run(t *testing.T, handler http.Handler) {
 	assert.Equal(t, c.expected, testutils.ReadBody(t, recorder))
 }
 
-func runRouteCases(t *testing.T, handler http.Handler, cases []routeCase) {
+func runRouteCases(t *testing.T, handler contracts.Handler, cases []routeCase) {
 	t.Helper()
 
 	for _, testCase := range cases {

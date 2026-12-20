@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
-	"sync/atomic"
 	"time"
 
 	"github.com/evg4b/uncors/internal/contracts"
@@ -20,16 +19,11 @@ import (
 
 var errHandlerPanicked = errors.New("handler panicked")
 
-type pipeline struct {
-	publisher events.Publisher
-	nextID    atomic.Uint64
-}
-
-func (p *pipeline) handle(route *route, writer http.ResponseWriter, request *http.Request) {
+func (s *Server) serve(route *route, writer http.ResponseWriter, request *contracts.Request) {
 	helpers.NormalizeRequest(request)
 
-	requestID := p.nextID.Add(1)
 	rec := NewResponseRecorder(writer)
+	requestID := s.nextID.Add(1)
 
 	// The span is started before the scope so the scope's context carries it.
 	ctx, span := telemetry.StartServer(request.Context(), "HTTP")
@@ -42,7 +36,7 @@ func (p *pipeline) handle(route *route, writer http.ResponseWriter, request *htt
 
 	telemetry.RequestStarted(ctx)
 
-	ctx, scope := tracking.Begin(ctx, p.publisher, requestID, request, rec.startedAt)
+	ctx, scope := tracking.Begin(ctx, s.publisher, requestID, request, rec.startedAt)
 	request = request.WithContext(ctx)
 
 	defer func() {
@@ -59,7 +53,10 @@ func (p *pipeline) handle(route *route, writer http.ResponseWriter, request *htt
 		}
 	}()
 
-	route.handler.ServeHTTP(rec, request)
+	err := route.handler.ServeHTTP(rec, request)
+	if err != nil {
+		infra.HandleError(rec, request, err)
+	}
 }
 
 func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any) bool {

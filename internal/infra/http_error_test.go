@@ -10,7 +10,6 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
@@ -251,19 +250,14 @@ func TestHTTPErrorStartedResponse(t *testing.T) {
 	}
 }
 
-func TestCastToHTTPHandlerAbortsStartedResponse(t *testing.T) {
-	failing := infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
-		writer.WriteHeader(http.StatusOK)
-		fmt.Fprint(writer, "partial")
-
-		return errHandler
-	})
-	handler := infra.CastToHTTPHandler(failing)
-
+func TestHandleErrorAbortsStartedResponse(t *testing.T) {
 	recorder := httptest.NewRecorder()
+	writer := server.NewResponseRecorder(recorder)
+	writer.WriteHeader(http.StatusOK)
+	fmt.Fprint(writer, "partial")
 
 	assert.PanicsWithValue(t, http.ErrAbortHandler, func() {
-		handler.ServeHTTP(server.NewResponseRecorder(recorder), newRequest(t))
+		infra.HandleError(writer, newRequest(t), errHandler)
 	})
 	require.Equal(t, "partial", recorder.Body.String())
 }

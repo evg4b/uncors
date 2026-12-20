@@ -47,22 +47,24 @@ func registerPrefixHandler(router *mux.Router, prefix string, handler contracts.
 		return
 	}
 
-	router.NewRoute().
-		Path(clearPrefix).
-		HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+	registerRoute(router.NewRoute().Path(clearPrefix), infra.HandlerFunc(
+		func(writer contracts.ResponseWriter, request *contracts.Request) error {
 			target := fullPrefix
 			if request.URL.RawQuery != "" {
 				target += "?" + request.URL.RawQuery
 			}
 
 			http.Redirect(writer, request, target, http.StatusTemporaryRedirect)
-		})
+
+			return nil
+		},
+	))
 
 	registerRoute(router.NewRoute().PathPrefix(fullPrefix), handler)
 }
 
 func registerRoute(route *mux.Route, handler contracts.Handler) {
-	route.Handler(infra.CastToHTTPHandler(handler))
+	route.Handler(muxHandler{handler: handler})
 }
 
 func normalizePath(path string) (string, string) {

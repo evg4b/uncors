@@ -5,11 +5,12 @@ import (
 	"crypto/tls"
 	"errors"
 	"maps"
-	"net/http"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"go.opentelemetry.io/otel/attribute"
@@ -20,7 +21,7 @@ const shutdownTimeout = 15 * time.Second
 
 type Target struct {
 	Address   string
-	Handler   http.Handler
+	Handler   contracts.Handler
 	EnableTLS bool
 }
 
@@ -45,7 +46,8 @@ type Server struct {
 	stopped   chan struct{}
 
 	tlsConfig       *tls.Config
-	pipeline        pipeline
+	publisher       events.Publisher
+	nextID          atomic.Uint64
 	shutdownTimeout time.Duration
 }
 
@@ -58,7 +60,7 @@ func New(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error), pu
 			MinVersion:     tls.VersionTLS12,
 			GetCertificate: getCertificate,
 		},
-		pipeline:        pipeline{publisher: publisher},
+		publisher:       publisher,
 		shutdownTimeout: shutdownTimeout,
 	}
 }
@@ -194,7 +196,7 @@ func (s *Server) apply(ctx context.Context, targets []Target) (<-chan struct{}, 
 }
 
 func (s *Server) listen(ctx context.Context, target Target, into map[listenerKey]*portListener) error {
-	portListener, err := listen(ctx, target, s.tlsConfig, s.pipeline.handle)
+	portListener, err := listen(ctx, target, s.tlsConfig, s.serve)
 	if err != nil {
 		return err
 	}

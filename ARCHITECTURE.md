@@ -185,9 +185,11 @@ type Middleware interface {
 }
 ```
 
-Handlers return errors instead of writing error pages themselves;
-`infra.CastToHTTPHandler`, which wraps every route, logs them and turns them
-into responses. Components take what they need as constructor arguments and
+Handlers return errors instead of writing error pages themselves. The server
+wraps the connection's writer in a `contracts.ResponseWriter` before anything
+else runs, calls the target's `contracts.Handler` (the router, which matches a
+route with `mux.Router.Match`), and passes a returned error to
+`infra.HandleError`, which logs it and turns it into a response. Components take what they need as constructor arguments and
 the rest as functional options (`helpers.ApplyOptions`); they are built and
 wired in `engine.Generation`.
 

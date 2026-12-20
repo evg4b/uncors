@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -18,11 +17,7 @@ import (
 
 var errHandler = errors.New("handler failed")
 
-func TestCastToHTTPHandlerLogsFailures(t *testing.T) {
-	failing := infra.HandlerFunc(func(contracts.ResponseWriter, *contracts.Request) error {
-		return errHandler
-	})
-
+func TestHandleErrorLogsFailures(t *testing.T) {
 	serve := func(t *testing.T, ctx context.Context) ([]testutils.LogRecord, any) {
 		t.Helper()
 
@@ -36,7 +31,7 @@ func TestCastToHTTPHandlerLogsFailures(t *testing.T) {
 				recovered = recover()
 			}()
 
-			infra.CastToHTTPHandler(failing).ServeHTTP(server.NewResponseRecorder(httptest.NewRecorder()), request)
+			infra.HandleError(server.NewResponseRecorder(httptest.NewRecorder()), request, errHandler)
 		}()
 
 		return recorded.Records(), recovered

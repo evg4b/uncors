@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func attributionRouter(t *testing.T) (http.Handler, *cache.RistrettoCache) {
+func attributionRouter(t *testing.T) (contracts.Handler, *cache.RistrettoCache) {
 	t.Helper()
 
 	fs := testutils.FsFromMap(t, map[string]string{
@@ -70,7 +70,7 @@ func attributionRouter(t *testing.T) (http.Handler, *cache.RistrettoCache) {
 
 func serveTracked(
 	t *testing.T,
-	handler http.Handler,
+	handler contracts.Handler,
 	method, url string,
 ) (events.RequestStarted, events.RequestCompleted) {
 	t.Helper()
