@@ -25,7 +25,7 @@ const rootSpanName = "request"
 func serveTraced(
 	t *testing.T,
 	spans *tracetest.SpanRecorder,
-	handler http.Handler,
+	handler contracts.Handler,
 	method, url string,
 ) []sdktrace.ReadOnlySpan {
 	t.Helper()
@@ -33,7 +33,7 @@ func serveTraced(
 	request := httptest.NewRequestWithContext(t.Context(), method, url, nil)
 	helpers.NormalizeRequest(request)
 
-	ctx, root := telemetry.StartServer(request.Context(), rootSpanName)
+	ctx, root := telemetry.StartRoot(request.Context(), rootSpanName)
 	ctx, scope := tracking.Begin(ctx, events.NoopPublisher{}, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 

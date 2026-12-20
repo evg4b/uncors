@@ -1,6 +1,7 @@
 package render
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -105,7 +106,7 @@ func (f *Formatter) Request(event events.RequestCompleted) string {
 	builder.WriteString(f.url.render(urlt.URL_String(data.URL)))
 	f.writeRewrite(&builder, event.Rewrite)
 
-	if event.Err != nil && !data.Cancelled {
+	if event.Err != nil && (!data.Cancelled || errors.Is(event.Err, events.ErrRestarted)) {
 		builder.WriteString("\n  ")
 		builder.WriteString(f.dim.render("↳ " + event.Err.Error()))
 	}

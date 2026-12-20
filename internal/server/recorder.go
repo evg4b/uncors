@@ -21,8 +21,6 @@ type ResponseRecorder struct {
 	truncated  bool
 	startedAt  time.Time
 	written    int64
-	requests   *requests
-	hijacked   net.Conn
 }
 
 func NewResponseRecorder(w http.ResponseWriter) *ResponseRecorder {
@@ -61,17 +59,7 @@ func (r *ResponseRecorder) FlushError() error {
 }
 
 func (r *ResponseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	conn, buffered, err := http.NewResponseController(r.ResponseWriter).Hijack()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if r.requests != nil {
-		r.hijacked = conn
-		r.requests.hijack(conn)
-	}
-
-	return conn, buffered, nil
+	return http.NewResponseController(r.ResponseWriter).Hijack()
 }
 
 func (r *ResponseRecorder) Written() int64 {
@@ -103,12 +91,6 @@ func (r *ResponseRecorder) Captured() contracts.ResponseCapture {
 		Truncated:  r.truncated,
 		Written:    r.written,
 		Duration:   time.Since(r.startedAt),
-	}
-}
-
-func (r *ResponseRecorder) releaseHijacked() {
-	if r.hijacked != nil {
-		r.requests.releaseHijacked(r.hijacked)
 	}
 }
 

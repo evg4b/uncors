@@ -27,7 +27,7 @@ const (
 	rejectedOrigin = "http://attacker.test"
 )
 
-func originsRouter(t *testing.T) http.Handler {
+func originsRouter(t *testing.T) contracts.Handler {
 	t.Helper()
 
 	client := mocks.NewHTTPClientMock(t).DoMock.Set(func(req *http.Request) (*http.Response, error) {
@@ -80,7 +80,7 @@ func originsRouter(t *testing.T) http.Handler {
 	)
 }
 
-func serveOrigin(t *testing.T, handler http.Handler, method, url, origin string) *httptest.ResponseRecorder {
+func serveOrigin(t *testing.T, handler contracts.Handler, method, url, origin string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	request := httptest.NewRequestWithContext(t.Context(), method, url, nil)

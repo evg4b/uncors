@@ -71,6 +71,8 @@ func supervise(
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
+	supervisor.watchConfig(ctx)
+
 	err := supervisor.engine.Start(ctx, uncorsConfig)
 	if err != nil {
 		bus.Close()
@@ -86,8 +88,6 @@ func supervise(
 	}
 
 	go supervisor.checkVersion(ctx, uncorsConfig.Proxy)
-
-	supervisor.watchConfig(ctx)
 
 	frontendExited, frontendErr := supervisor.run(ctx, frontendDone)
 

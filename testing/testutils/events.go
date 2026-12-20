@@ -32,3 +32,18 @@ func (r *EventRecorder) Notices() []events.Notice {
 
 	return notices
 }
+
+func (r *EventRecorder) Completed() []events.RequestCompleted {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	var completed []events.RequestCompleted
+
+	for _, event := range r.events {
+		if request, ok := event.(events.RequestCompleted); ok {
+			completed = append(completed, request)
+		}
+	}
+
+	return completed
+}

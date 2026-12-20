@@ -69,10 +69,10 @@ func newHijackingTarget(ignoreClose bool) *hijackingTarget {
 	return target
 }
 
-func (h *hijackingTarget) handler(t *testing.T) http.Handler {
+func (h *hijackingTarget) handler(t *testing.T) contracts.Handler {
 	t.Helper()
 
-	return infra.CastToHTTPHandler(infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
+	return infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
 		writer.Header().Set("Connection", "Upgrade")
 		writer.Header().Set("Upgrade", "test")
 		writer.WriteHeader(http.StatusSwitchingProtocols)
@@ -93,7 +93,7 @@ func (h *hijackingTarget) handler(t *testing.T) http.Handler {
 		h.finished <- struct{}{}
 
 		return nil
-	}))
+	})
 }
 
 func startHijacking(t *testing.T, target *hijackingTarget, publisher events.Publisher) (*server.Server, string) {

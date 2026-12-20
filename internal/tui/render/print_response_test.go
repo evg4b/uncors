@@ -242,4 +242,16 @@ func TestFormatRequest(t *testing.T) {
 		assert.Equal(t, 1, lipgloss.Height(line))
 		assert.NotContains(t, line, context.Canceled.Error())
 	})
+
+	t.Run("shows why a restart cut off a request", func(t *testing.T) {
+		cancelled := makeRequestData(http.MethodGet, "https://api.domain.com/api/user", http.StatusOK)
+		cancelled.Cancelled = true
+
+		line := ansi.Strip(formatter.Request(events.RequestCompleted{
+			Data: cancelled,
+			Err:  events.ErrRestarted,
+		}))
+
+		assert.Contains(t, line, events.ErrRestarted.Error())
+	})
 }

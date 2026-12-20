@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/certs"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -22,9 +24,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func respond(body string) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(writer, body)
+func respond(body string) contracts.Handler {
+	return infra.HandlerFunc(func(writer contracts.ResponseWriter, _ *contracts.Request) error {
+		_, err := io.WriteString(writer, body)
+
+		return err
 	})
 }
 
@@ -41,7 +45,7 @@ func newBlocking() *blocking {
 	}
 }
 
-func (b *blocking) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+func (b *blocking) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
 	close(b.entered)
 
 	if b.stubborn {
@@ -50,13 +54,15 @@ func (b *blocking) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		select {
 		case <-b.release:
 		case <-request.Context().Done():
-			_, _ = io.WriteString(writer, "cancelled")
+			_, err := io.WriteString(writer, "cancelled")
 
-			return
+			return err
 		}
 	}
 
-	_, _ = io.WriteString(writer, "slow")
+	_, err := io.WriteString(writer, "slow")
+
+	return err
 }
 
 func get(t *testing.T, client *http.Client, url string) (string, error) {
@@ -95,7 +101,7 @@ func newInstance(t *testing.T) *server.Server {
 	return instance
 }
 
-func target(port int, handler http.Handler) server.Target {
+func target(port int, handler contracts.Handler) server.Target {
 	return server.Target{
 		Address: hosts.Loopback.Port(port).String(),
 		Handler: handler,
@@ -142,64 +148,62 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		testutils.WaitClosed(t, retired)
 	})
 
-	t.Run("an in-flight request finishes on the previous handler", func(t *testing.T) {
+	t.Run("a restart cuts off in-flight requests", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
-		instance := newInstance(t)
+		publisher := &testutils.EventRecorder{}
+		instance := server.New(nil, publisher)
 		url := hosts.Loopback.HTTPPort(port).String()
 		slow := newBlocking()
 
+		t.Cleanup(func() {
+			assert.NoError(t, instance.Close())
+		})
+
 		require.NoError(t, instance.Start(t.Context(), []server.Target{target(port, slow)}))
 
-		result := make(chan string, 1)
+		result := make(chan error, 1)
 
 		go func() {
-			body, err := get(t, newClient(), url)
-			assert.NoError(t, err)
-
-			result <- body
+			_, err := get(t, newClient(), url)
+			result <- err
 		}()
 
 		<-slow.entered
 
 		retired, err := instance.Restart(t.Context(), []server.Target{target(port, respond("second"))})
 		require.NoError(t, err)
+		require.Error(t, <-result)
+		testutils.WaitClosed(t, retired)
 
 		body, err := get(t, newClient(), url)
 		require.NoError(t, err)
 		assert.Equal(t, "second", body)
 
-		select {
-		case <-retired:
-			t.Fatal("the previous targets were retired while a request was in flight")
-		default:
-		}
-
-		close(slow.release)
-
-		assert.Equal(t, "slow", <-result)
-		testutils.WaitClosed(t, retired)
+		completed := publisher.Completed()
+		require.Len(t, completed, 2)
+		require.ErrorIs(t, completed[0].Err, events.ErrRestarted)
+		require.NoError(t, completed[1].Err)
 	})
 
-	t.Run("a removed port stops accepting while its request finishes", func(t *testing.T) {
+	t.Run("a removed port stops accepting and cuts off its request", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 		instance := newInstance(t)
 		slow := newBlocking()
 
 		require.NoError(t, instance.Start(t.Context(), []server.Target{target(ports[0], slow)}))
 
-		result := make(chan string, 1)
+		result := make(chan error, 1)
 
 		go func() {
-			body, err := get(t, newClient(), hosts.Loopback.HTTPPort(ports[0]).String())
-			assert.NoError(t, err)
-
-			result <- body
+			_, err := get(t, newClient(), hosts.Loopback.HTTPPort(ports[0]).String())
+			result <- err
 		}()
 
 		<-slow.entered
 
 		retired, err := instance.Restart(t.Context(), []server.Target{target(ports[1], respond("second"))})
 		require.NoError(t, err)
+		require.Error(t, <-result)
 
 		assert.True(t, testutils.IsPortFree(ports[0]))
 
@@ -207,9 +211,6 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "second", body)
 
-		close(slow.release)
-
-		assert.Equal(t, "slow", <-result)
 		testutils.WaitClosed(t, retired)
 	})
 

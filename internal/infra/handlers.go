@@ -2,7 +2,6 @@ package infra
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -12,28 +11,16 @@ import (
 	"github.com/evg4b/uncors/internal/tracking"
 )
 
-var ErrResponseNotCasted = errors.New("received incorrect response writer type")
-
 type HandlerFunc func(contracts.ResponseWriter, *contracts.Request) error
 
 func (f HandlerFunc) ServeHTTP(w contracts.ResponseWriter, r *contracts.Request) error {
 	return f(w, r)
 }
 
-func CastToHTTPHandler(handler contracts.Handler) http.Handler {
-	return http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		writer, ok := response.(contracts.ResponseWriter)
-		if !ok {
-			panic(ErrResponseNotCasted)
-		}
-
-		err := handler.ServeHTTP(writer, request)
-		if err != nil {
-			logFailure(request.Context(), request, err)
-			tracking.Fail(request.Context(), err)
-			HTTPError(writer, request, err)
-		}
-	})
+func HandleError(writer contracts.ResponseWriter, request *http.Request, err error) {
+	logFailure(request.Context(), request, err)
+	tracking.Fail(request.Context(), err)
+	HTTPError(writer, request, err)
 }
 
 // logFailure records the error a handler returned. Every handler error ends

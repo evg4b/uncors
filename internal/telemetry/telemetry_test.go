@@ -41,8 +41,8 @@ func TestDisabledDoesNotAllocate(t *testing.T) {
 			_, span := telemetry.StartKind(ctx, "test.span", trace.SpanKindClient)
 			span.End()
 		},
-		"StartServer": func() {
-			_, span := telemetry.StartServer(ctx, "test.span")
+		"StartRoot": func() {
+			_, span := telemetry.StartRoot(ctx, "test.span")
 			span.End()
 		},
 		"StartRequest": func() {

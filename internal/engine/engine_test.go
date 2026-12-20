@@ -462,6 +462,7 @@ func TestEngineRestartOnTheSamePort(t *testing.T) {
 		_, _ = io.WriteString(writer, "slow")
 	}))
 	defer upstream.Close()
+	defer close(release)
 
 	port := testutils.GetFreePort(t)
 	cfg := proxyConfiguration(port)
@@ -492,24 +493,19 @@ func TestEngineRestartOnTheSamePort(t *testing.T) {
 		return string(body), err
 	}
 
-	slow := make(chan string, 1)
+	slow := make(chan error, 1)
 
 	go func() {
-		body, err := fetch("/slow")
-		assert.NoError(t, err)
-
-		slow <- body
+		_, err := fetch("/slow")
+		slow <- err
 	}()
 
 	<-entered
 
 	require.NoError(t, proxy.Restart(t.Context(), cfg))
+	require.Error(t, <-slow)
 
 	body, err := fetch("/fast")
 	require.NoError(t, err)
 	assert.Equal(t, "fast", body)
-
-	close(release)
-
-	assert.Equal(t, "slow", <-slow)
 }
