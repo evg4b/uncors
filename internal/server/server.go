@@ -95,7 +95,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		ctx, cancel := context.WithTimeout(ctx, s.shutdownTimeout)
 		defer cancel()
 
-		listeners, current := s.release()
+		listeners, current := s.reset()
 		idle, err := current.stop()
 		errs := make([]error, len(listeners))
 
@@ -119,7 +119,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 }
 
 func (s *Server) Close() error {
-	listeners, current := s.release()
+	listeners, current := s.reset()
 
 	var errs []error
 
@@ -167,7 +167,7 @@ func (s *Server) apply(ctx context.Context, targets []Target) (<-chan struct{}, 
 			continue
 		}
 
-		errs = append(errs, s.listen(ctx, target, fresh))
+		errs = append(errs, s.bind(ctx, target, fresh))
 	}
 
 	err := errors.Join(errs...)
@@ -184,7 +184,7 @@ func (s *Server) apply(ctx context.Context, targets []Target) (<-chan struct{}, 
 		released[previous.target.key()] = previous
 		s.drop(previous)
 
-		err = s.listen(ctx, target, fresh)
+		err = s.bind(ctx, target, fresh)
 		if err != nil {
 			closeListeners(fresh)
 
@@ -195,8 +195,8 @@ func (s *Server) apply(ctx context.Context, targets []Target) (<-chan struct{}, 
 	return s.swap(ctx, targets, fresh), nil
 }
 
-func (s *Server) listen(ctx context.Context, target Target, into map[listenerKey]*portListener) error {
-	portListener, err := listen(ctx, target, s.tlsConfig, s.serve)
+func (s *Server) bind(ctx context.Context, target Target, into map[listenerKey]*portListener) error {
+	portListener, err := listen(ctx, target, s.tlsConfig, s.handleRequest)
 	if err != nil {
 		return err
 	}
@@ -246,7 +246,7 @@ func (s *Server) restore(ctx context.Context, released map[listenerKey]*portList
 	errs := make([]error, 0, len(released))
 
 	for _, previous := range released {
-		errs = append(errs, s.listen(ctx, previous.target, restored))
+		errs = append(errs, s.bind(ctx, previous.target, restored))
 	}
 
 	for key, portListener := range restored {
@@ -290,7 +290,7 @@ func (s *Server) retire(ctx context.Context, previous *requests) <-chan struct{}
 	return retired
 }
 
-func (s *Server) release() ([]*portListener, *requests) {
+func (s *Server) reset() ([]*portListener, *requests) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 

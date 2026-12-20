@@ -114,9 +114,9 @@ func StartKind(ctx context.Context, name string, kind trace.SpanKind) (context.C
 	return state.tracer.Start(ctx, name, trace.WithSpanKind(kind))
 }
 
-// StartServer starts the root span of a new trace for an incoming request:
+// StartRoot starts the root span of a new trace for an incoming request:
 // the listener's base context may carry the span that started the server.
-func StartServer(ctx context.Context, name string) (context.Context, trace.Span) {
+func StartRoot(ctx context.Context, name string) (context.Context, trace.Span) {
 	state := current.Load()
 	if state == nil {
 		return ctx, noopSpan

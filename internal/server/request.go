@@ -19,14 +19,14 @@ import (
 
 var errHandlerPanicked = errors.New("handler panicked")
 
-func (s *Server) serve(route *route, writer http.ResponseWriter, request *contracts.Request) {
+func (s *Server) handleRequest(route *route, writer http.ResponseWriter, request *contracts.Request) {
 	helpers.NormalizeRequest(request)
 
 	rec := NewResponseRecorder(writer)
 	requestID := s.nextID.Add(1)
 
 	// The span is started before the scope so the scope's context carries it.
-	ctx, span := telemetry.StartServer(request.Context(), "HTTP")
+	ctx, span := telemetry.StartRoot(request.Context(), "HTTP")
 	defer span.End()
 
 	if span.IsRecording() {

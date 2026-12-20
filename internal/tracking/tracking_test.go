@@ -215,7 +215,7 @@ func TestScopeRecordsOnTheRootSpan(t *testing.T) {
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://api.local/users", http.NoBody)
 	require.NoError(t, err)
 
-	rootCtx, root := telemetry.StartServer(request.Context(), "HTTP GET")
+	rootCtx, root := telemetry.StartRoot(request.Context(), "HTTP GET")
 	ctx, scope := tracking.Begin(rootCtx, &recorder{}, 42, request, time.Now())
 
 	childCtx, child := telemetry.Start(ctx, "mock.serve")

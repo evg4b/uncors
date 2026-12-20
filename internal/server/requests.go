@@ -10,7 +10,7 @@ import (
 type requests struct {
 	mu      sync.Mutex
 	conns   map[net.Conn]int
-	retired bool
+	stopped bool
 	idle    chan struct{}
 
 	interrupted atomic.Bool
@@ -27,7 +27,7 @@ func (r *requests) acquire(conn net.Conn) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.retired {
+	if r.stopped {
 		return false
 	}
 
@@ -45,7 +45,7 @@ func (r *requests) release(conn net.Conn) {
 		delete(r.conns, conn)
 	}
 
-	if r.retired && len(r.conns) == 0 {
+	if r.stopped && len(r.conns) == 0 {
 		close(r.idle)
 	}
 }
@@ -53,8 +53,8 @@ func (r *requests) release(conn net.Conn) {
 func (r *requests) stop() (<-chan struct{}, error) {
 	r.mu.Lock()
 
-	if !r.retired {
-		r.retired = true
+	if !r.stopped {
+		r.stopped = true
 		if len(r.conns) == 0 {
 			close(r.idle)
 		}
