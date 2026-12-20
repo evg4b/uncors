@@ -10,7 +10,7 @@ func SetShutdownTimeout(server *Server, timeout time.Duration) {
 }
 
 func HandleRequest(server *Server, handler http.Handler, writer http.ResponseWriter, request *http.Request) {
-	server.pipeline.handle(handler, nil, writer, request)
+	server.pipeline.handle(&route{handler: handler}, writer, request)
 }
 
 const MaxCapturedBody = maxCapturedBody

@@ -21,27 +21,13 @@ type ResponseRecorder struct {
 	truncated  bool
 	startedAt  time.Time
 	written    int64
-	requests   *requests
-	hijacked   net.Conn
 }
 
-type ResponseRecorderOption = func(r *ResponseRecorder)
-
-func WithRequests(requests *requests) ResponseRecorderOption {
-	return func(r *ResponseRecorder) {
-		r.requests = requests
-	}
-}
-
-func NewResponseRecorder(w http.ResponseWriter, options ...ResponseRecorderOption) *ResponseRecorder {
-	recorder := &ResponseRecorder{
+func NewResponseRecorder(w http.ResponseWriter) *ResponseRecorder {
+	return &ResponseRecorder{
 		ResponseWriter: w,
 		startedAt:      time.Now(),
 	}
-
-	helpers.ApplyOptions(recorder, options)
-
-	return recorder
 }
 
 func (r *ResponseRecorder) WriteHeader(statusCode int) {
@@ -73,17 +59,7 @@ func (r *ResponseRecorder) FlushError() error {
 }
 
 func (r *ResponseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	conn, buffered, err := http.NewResponseController(r.ResponseWriter).Hijack()
-	if err != nil {
-		return nil, nil, err
-	}
-
-	if r.requests != nil {
-		r.hijacked = conn
-		r.requests.hijack(conn)
-	}
-
-	return conn, buffered, nil
+	return http.NewResponseController(r.ResponseWriter).Hijack()
 }
 
 func (r *ResponseRecorder) Written() int64 {
@@ -115,12 +91,6 @@ func (r *ResponseRecorder) Captured() contracts.ResponseCapture {
 		Truncated:  r.truncated,
 		Written:    r.written,
 		Duration:   time.Since(r.startedAt),
-	}
-}
-
-func (r *ResponseRecorder) releaseHijacked() {
-	if r.hijacked != nil {
-		r.requests.releaseHijacked(r.hijacked)
 	}
 }
 

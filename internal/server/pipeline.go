@@ -25,16 +25,11 @@ type pipeline struct {
 	nextID    atomic.Uint64
 }
 
-func (p *pipeline) handle(
-	handler http.Handler,
-	tracked *requests,
-	writer http.ResponseWriter,
-	request *http.Request,
-) {
+func (p *pipeline) handle(route *route, writer http.ResponseWriter, request *http.Request) {
 	helpers.NormalizeRequest(request)
 
 	requestID := p.nextID.Add(1)
-	rec := NewResponseRecorder(writer, WithRequests(tracked))
+	rec := NewResponseRecorder(writer)
 
 	// The span is started before the scope so the scope's context carries it.
 	ctx, span := telemetry.StartServer(request.Context(), "HTTP")
@@ -53,19 +48,18 @@ func (p *pipeline) handle(
 	defer func() {
 		abort := recoverHandler(rec, request, recover())
 
-		if tracked != nil && tracked.interrupted.Load() {
+		if route.requests != nil && route.requests.interrupted.Load() {
 			tracking.Fail(ctx, events.ErrRestarted)
 		}
 
 		finishRequest(span, scope, rec, request)
-		rec.releaseHijacked()
 
 		if abort {
 			panic(http.ErrAbortHandler)
 		}
 	}()
 
-	handler.ServeHTTP(rec, request)
+	route.handler.ServeHTTP(rec, request)
 }
 
 func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any) bool {
