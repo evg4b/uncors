@@ -4,16 +4,11 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"fmt"
-	"log/slog"
 	"net"
 	"net/http"
-	"runtime/debug"
 	"sync"
-	"sync/atomic"
 	"time"
 
-	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
@@ -66,7 +61,7 @@ type Server struct {
 	closing         map[*portListener]struct{}
 	getCertificate  func(*tls.ClientHelloInfo) (*tls.Certificate, error)
 	publisher       events.Publisher
-	nextID          atomic.Uint64
+	requestID       RequestID
 	shutdownTimeout time.Duration
 }
 
@@ -78,6 +73,7 @@ func New(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error), pu
 		getCertificate:  getCertificate,
 		publisher:       publisher,
 		shutdownTimeout: shutdownTimeout,
+		requestID:       RequestID{},
 	}
 }
 
@@ -311,14 +307,6 @@ func (s *Server) listen(ctx, spanCtx context.Context, target Target) (*portListe
 	return portListener, nil
 }
 
-func withConn(ctx context.Context, conn net.Conn) context.Context {
-	if tlsConn, ok := conn.(*tls.Conn); ok {
-		conn = tlsConn.NetConn()
-	}
-
-	return context.WithValue(ctx, connKey{}, conn)
-}
-
 func (s *Server) dispatch(portListener *portListener, writer http.ResponseWriter, request *http.Request) {
 	conn, _ := request.Context().Value(connKey{}).(net.Conn)
 
@@ -460,18 +448,6 @@ func (s *Server) release() ([]*portListener, []*requests, *requests) {
 	return listeners, retiring, current
 }
 
-func abort(retiring []*requests) {
-	for _, previous := range retiring {
-		previous.abort()
-	}
-}
-
-func closeListeners(listeners map[listenerKey]*portListener) {
-	for _, portListener := range listeners {
-		_ = portListener.closeListener()
-	}
-}
-
 func (s *Server) closeInFlight(ctx context.Context, previous *requests) {
 	ctx, span := telemetry.Start(ctx, "server.close_in_flight")
 	defer span.End()
@@ -501,7 +477,7 @@ func (s *Server) handleRequest(
 ) {
 	helpers.NormalizeRequest(request)
 
-	requestID := s.nextID.Add(1)
+	requestID := s.requestID.GetNext()
 	rec := NewResponseRecorder(writer)
 	rec.requests = tracked
 
@@ -531,66 +507,4 @@ func (s *Server) handleRequest(
 	}()
 
 	handler.ServeHTTP(rec, request)
-}
-
-func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any) bool {
-	if recovered == nil {
-		return false
-	}
-
-	recoveredErr, isErr := recovered.(error)
-	if isErr && errors.Is(recoveredErr, http.ErrAbortHandler) {
-		return true
-	}
-
-	err := fmt.Errorf("%w: %v", errHandlerPanicked, recovered)
-	ctx := request.Context()
-
-	if telemetry.Enabled() {
-		telemetry.Error(ctx, "handler panicked",
-			slog.String("method", request.Method),
-			slog.String("url", helpers.LogURL(request.URL)),
-			telemetry.Err(err),
-			slog.String("stack", string(debug.Stack())),
-		)
-	}
-
-	tracking.Fail(ctx, err)
-
-	if ctx.Err() != nil || infra.ResponseStarted(rec) {
-		return true
-	}
-
-	infra.HTTPError(rec, request, err)
-
-	return false
-}
-
-func finishRequest(span trace.Span, scope *tracking.Scope, rec *ResponseRecorder, request *http.Request) {
-	ctx := request.Context()
-
-	data := &contracts.RequestData{
-		Method:    request.Method,
-		URL:       request.URL,
-		Header:    request.Header,
-		Code:      helpers.NormalizeStatusCode(rec.StatusCode()),
-		Cancelled: ctx.Err() != nil,
-	}
-
-	if span.IsRecording() {
-		annotateResponse(span, data, rec.Header(), rec.Written())
-	}
-
-	if telemetry.Enabled() {
-		telemetry.RequestFinished(ctx, telemetry.RequestMetrics{
-			Method:        request.Method,
-			Handler:       scope.Handler().String(),
-			Status:        data.Code,
-			Cancelled:     data.Cancelled,
-			Duration:      time.Since(rec.startedAt),
-			ResponseBytes: rec.Written(),
-		})
-	}
-
-	scope.Finish(data)
 }
