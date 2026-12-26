@@ -94,9 +94,8 @@ nothing is collected. `docker compose up --build` runs the working tree with
 the UI/printer renders there.
 
 - Spans: `telemetry.StartRequest` in handlers and middleware (it returns the
-  request carrying the span), `telemetry.Start` elsewhere,
-  `telemetry.Run` for cold paths that return an error. Record errors with
-  `telemetry.Fail`. Names are `component.operation`; attributes use `semconv`
+  request carrying the span), `telemetry.Start` elsewhere. Record errors
+  with `telemetry.Fail`. Names are `component.operation`; attributes use `semconv`
   or the `uncors.` prefix.
 - Logs: `telemetry.Debug/Info/Warn/Error(ctx, …)`, correlated to the span in
   `ctx`.

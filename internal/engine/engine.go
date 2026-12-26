@@ -42,18 +42,6 @@ func New(options ...Option) *Engine {
 	)
 }
 
-func (e *Engine) safe(ctx context.Context, action func(ctx context.Context) error) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	err := ctx.Err()
-	if err != nil {
-		return err
-	}
-
-	return action(ctx)
-}
-
 func (e *Engine) Start(rawCtx context.Context, uncorsConfig *config.UncorsConfig) error {
 	return e.safe(rawCtx, func(ctx context.Context) error {
 		next, err := e.nextGeneration(uncorsConfig)
@@ -117,18 +105,52 @@ func (e *Engine) Restart(rawCtx context.Context, uncorsConfig *config.UncorsConf
 }
 
 func (e *Engine) Shutdown(ctx context.Context) error {
-	return e.stop(ctx, "engine.shutdown", e.server.Shutdown)
+	ctx, span := telemetry.Start(ctx, "engine.shutdown")
+	defer span.End()
+
+	return e.safe(ctx, func(ctx context.Context) error {
+		err := e.server.Shutdown(ctx)
+
+		e.retiring.Wait()
+
+		err = errors.Join(err, closeGeneration(ctx, e.swap(nil)))
+		telemetry.Fail(span, err)
+
+		return err
+	})
 }
 
 func (e *Engine) Close() error {
-	return e.stop(context.Background(), "engine.close", func(context.Context) error {
-		return e.server.Close()
+	ctx, span := telemetry.Start(context.Background(), "engine.close")
+	defer span.End()
+
+	return e.safe(ctx, func(ctx context.Context) error {
+		err := e.server.Close()
+
+		e.retiring.Wait()
+
+		err = errors.Join(err, closeGeneration(ctx, e.swap(nil)))
+		telemetry.Fail(span, err)
+
+		return err
 	})
 }
 
 func (e *Engine) Wait() {
 	e.server.Wait()
 	e.retiring.Wait()
+}
+
+func (e *Engine) safe(ctx context.Context, action func(ctx context.Context) error) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	err := ctx.Err()
+	if err != nil {
+		return err
+	}
+
+	return action(ctx)
 }
 
 func (e *Engine) nextGeneration(uncorsConfig *config.UncorsConfig) (*generation.Generation, error) {
@@ -158,19 +180,6 @@ func (e *Engine) retire(ctx context.Context, previous *generation.Generation, re
 	})
 }
 
-func (e *Engine) stop(ctx context.Context, span string, release func(context.Context) error) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	return telemetry.Run(ctx, span, func(ctx context.Context) error {
-		err := release(ctx)
-
-		e.retiring.Wait()
-
-		return errors.Join(err, closeGeneration(ctx, e.swap(nil)))
-	})
-}
-
 func (e *Engine) swap(next *generation.Generation) *generation.Generation {
 	previous := e.generation
 	e.generation = next
@@ -191,7 +200,7 @@ func httpsHosts(mappings config.Mappings) []string {
 }
 
 func closeGeneration(ctx context.Context, instance *generation.Generation) error {
-	ctx, span := telemetry.Start(ctx, "generation.close")
+	_, span := telemetry.Start(ctx, "generation.close")
 	defer span.End()
 
 	if instance == nil {

@@ -66,56 +66,58 @@ func New(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error), pu
 }
 
 func (s *Server) Start(ctx context.Context, targets []Target) error {
-	return telemetry.Run(ctx, "server.start", func(ctx context.Context) error {
-		_, err := s.apply(ctx, targets)
+	ctx, span := telemetry.Start(ctx, "server.start")
+	defer span.End()
 
-		return err
-	})
+	_, err := s.apply(ctx, targets)
+	telemetry.Fail(span, err)
+
+	return err
 }
 
 func (s *Server) Restart(ctx context.Context, targets []Target) (<-chan struct{}, error) {
 	s.wg.Add(1)
 	defer s.wg.Done()
 
-	var retired <-chan struct{}
+	ctx, span := telemetry.Start(ctx, "server.restart")
+	defer span.End()
 
-	err := telemetry.Run(ctx, "server.restart", func(ctx context.Context) error {
-		var err error
-
-		retired, err = s.apply(ctx, targets)
-
-		return err
-	})
+	retired, err := s.apply(ctx, targets)
+	telemetry.Fail(span, err)
 
 	return retired, err
 }
 
 func (s *Server) Shutdown(ctx context.Context) error {
-	return telemetry.Run(ctx, "server.shutdown", func(ctx context.Context) error {
-		ctx, cancel := context.WithTimeout(ctx, s.shutdownTimeout)
-		defer cancel()
+	ctx, span := telemetry.Start(ctx, "server.shutdown")
+	defer span.End()
 
-		listeners, current := s.reset()
-		idle, err := current.stop()
-		errs := make([]error, len(listeners))
+	ctx, cancel := context.WithTimeout(ctx, s.shutdownTimeout)
+	defer cancel()
 
-		var waitGroup sync.WaitGroup
-		for index, portListener := range listeners {
-			waitGroup.Go(func() {
-				errs[index] = portListener.Shutdown(ctx)
-			})
-		}
+	listeners, current := s.reset()
+	idle, err := current.stop()
+	errs := make([]error, len(listeners))
 
-		waitGroup.Wait()
+	var waitGroup sync.WaitGroup
+	for index, portListener := range listeners {
+		waitGroup.Go(func() {
+			errs[index] = portListener.Shutdown(ctx)
+		})
+	}
 
-		select {
-		case <-idle:
-		case <-ctx.Done():
-			err = errors.Join(err, ctx.Err())
-		}
+	waitGroup.Wait()
 
-		return errors.Join(err, errors.Join(errs...))
-	})
+	select {
+	case <-idle:
+	case <-ctx.Done():
+		err = errors.Join(err, ctx.Err())
+	}
+
+	err = errors.Join(err, errors.Join(errs...))
+	telemetry.Fail(span, err)
+
+	return err
 }
 
 func (s *Server) Close() error {
