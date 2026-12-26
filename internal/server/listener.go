@@ -39,6 +39,18 @@ var unavailable = &route{
 
 type connKey struct{}
 
+type connection struct {
+	net.Conn
+
+	cancel context.CancelFunc
+}
+
+func (c *connection) Close() error {
+	defer c.cancel()
+
+	return c.Conn.Close()
+}
+
 type portListener struct {
 	http.Server
 
@@ -89,7 +101,12 @@ func withConn(ctx context.Context, conn net.Conn) context.Context {
 		conn = tlsConn.NetConn()
 	}
 
-	return context.WithValue(ctx, connKey{}, conn)
+	ctx, cancel := context.WithCancel(ctx)
+
+	return context.WithValue(ctx, connKey{}, &connection{
+		Conn:   conn,
+		cancel: cancel,
+	})
 }
 
 // Shutdown and Close also close the listener itself: Serve runs on its own

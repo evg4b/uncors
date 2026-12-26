@@ -71,8 +71,9 @@ A reload does not close the proxy:
 - Certificates are issued only for the hosts in the targets' `TLSHosts`. During
   the swap both the old and the new hosts are allowed.
 - Every request counts against the generation that accepted it. A reload
-  closes the connections of the previous generation's requests at once, and
-  each of them completes with `events.ErrRestarted`. The previous generation is
+  closes the connections of the previous generation's requests at once and
+  cancels their contexts (`net/http` does not while a request body is unread),
+  and each of them completes with `events.ErrRestarted`. The previous generation is
   closed after its last handler returns, or after the shutdown timeout
   (15 seconds) for handlers that ignore their context. Shutdown and Close do
   not wait for that timeout.
