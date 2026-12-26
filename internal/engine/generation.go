@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -24,11 +23,9 @@ import (
 	"github.com/evg4b/uncors/internal/handler/static"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 type Generation struct {
@@ -48,15 +45,6 @@ type Generation struct {
 var _ router.Factory = (*Generation)(nil)
 
 func (e *Engine) BuildGeneration(uncorsConfig *config.UncorsConfig) (*Generation, error) {
-	return e.buildGeneration(context.Background(), uncorsConfig)
-}
-
-func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.UncorsConfig) (*Generation, error) {
-	_, span := telemetry.Start(ctx, "engine.build_generation")
-	defer span.End()
-
-	span.SetAttributes(attribute.Int("uncors.mappings", len(uncorsConfig.Mappings)))
-
 	generation := &Generation{
 		fs:          e.fs,
 		publisher:   e.publisher,
@@ -68,8 +56,6 @@ func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.Uncor
 
 	targets, err := generation.build(uncorsConfig)
 	if err != nil {
-		telemetry.Fail(span, err)
-
 		return nil, errors.Join(err, generation.Discard())
 	}
 

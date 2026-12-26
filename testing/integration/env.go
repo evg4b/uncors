@@ -20,6 +20,7 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
@@ -119,7 +120,13 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 
 	bus := events.NewBus()
 	env.events = recordEvents(bus.Subscribe(eventsBuffer))
-	env.engine = engine.New(env.FS, engine.WithPublisher(bus))
+	manager := certs.NewManager(env.FS, bus)
+	env.engine = engine.New(
+		engine.WithFs(env.FS),
+		engine.WithPublisher(bus),
+		engine.WithCertManager(manager),
+		engine.WithServer(server.New(manager.GetCertificate, bus)),
+	)
 
 	require.NoError(t, env.engine.Start(t.Context(), env.load(t, cfg)))
 

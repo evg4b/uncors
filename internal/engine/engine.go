@@ -31,29 +31,11 @@ type Engine struct {
 	retiring   sync.WaitGroup
 }
 
-type Option = func(*Engine)
-
-func WithPublisher(publisher events.Publisher) Option {
-	return func(e *Engine) {
-		e.publisher = publisher
-	}
-}
-
-func WithVersion(version string) Option {
-	return func(e *Engine) {
-		e.version = version
-	}
-}
-
-func New(fs afero.Fs, options ...Option) *Engine {
+func New(options ...Option) *Engine {
 	engine := helpers.ApplyOptions(&Engine{
-		fs:        fs,
 		publisher: events.NoopPublisher{},
 		resources: newResources(),
 	}, options)
-
-	engine.certs = certs.NewManager(engine.fs, engine.publisher)
-	engine.server = server.New(engine.certs.GetCertificate, engine.publisher)
 
 	return engine
 }
@@ -105,7 +87,7 @@ func (e *Engine) apply(
 	}
 
 	return telemetry.Run(ctx, span, func(ctx context.Context) error {
-		generation, err := e.buildGeneration(ctx, uncorsConfig)
+		generation, err := e.BuildGeneration(uncorsConfig)
 		if err != nil {
 			return err
 		}

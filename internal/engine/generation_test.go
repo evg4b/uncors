@@ -1,4 +1,4 @@
-package engine_test
+package engine
 
 import (
 	"runtime"
@@ -7,7 +7,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -15,7 +14,6 @@ import (
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 func harConfiguration() *config.UncorsConfig {
@@ -39,7 +37,7 @@ func harConfiguration() *config.UncorsConfig {
 
 func TestBuildGeneration(t *testing.T) {
 	t.Run("builds a target per port group", func(t *testing.T) {
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := New(WithFs(afero.NewMemMapFs()))
 
 		generation := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
@@ -50,7 +48,7 @@ func TestBuildGeneration(t *testing.T) {
 	})
 
 	t.Run("cache middleware uses the current cache config", func(t *testing.T) {
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := New(WithFs(afero.NewMemMapFs()))
 
 		generation := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
@@ -64,7 +62,7 @@ func TestBuildGeneration(t *testing.T) {
 	})
 
 	t.Run("a generation with the same cache settings keeps the store", func(t *testing.T) {
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := New(WithFs(afero.NewMemMapFs()))
 
 		first := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
@@ -77,7 +75,7 @@ func TestBuildGeneration(t *testing.T) {
 	})
 
 	t.Run("close is idempotent", func(t *testing.T) {
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := New(WithFs(afero.NewMemMapFs()))
 
 		instance := lo.Must(proxy.BuildGeneration(harConfiguration()))
 
@@ -88,7 +86,7 @@ func TestBuildGeneration(t *testing.T) {
 	t.Run("repeated reloads do not leak goroutines", func(t *testing.T) {
 		const reloads = 50
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := New(WithFs(afero.NewMemMapFs()))
 
 		warmUp := lo.Must(proxy.BuildGeneration(harConfiguration()))
 		require.NoError(t, warmUp.Close())
@@ -109,8 +107,7 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	require.NoError(t, fs.MkdirAll("/www", 0o755))
 
-	spans := testutils.Telemetry(t).Spans
-	proxy := engine.New(fs)
+	proxy := New(WithFs(fs))
 
 	generation := lo.Must(proxy.BuildGeneration(&config.UncorsConfig{
 		Config: config.AppConfig{
@@ -164,11 +161,6 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 		}))
 	assert.Implements(t, (*contracts.Handler)(nil),
 		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
-
-	ended := spans.Ended()
-	require.Len(t, ended, 1)
-	assert.Equal(t, "engine.build_generation", ended[0].Name())
-	assert.Contains(t, ended[0].Attributes(), attribute.Int("uncors.mappings", 1))
 }
 
 func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
@@ -212,7 +204,7 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 			cfg := harConfiguration()
 			testCase.mutate(cfg)
 
-			generation, err := engine.New(afero.NewMemMapFs()).BuildGeneration(cfg)
+			generation, err := New(WithFs(afero.NewMemMapFs())).BuildGeneration(cfg)
 
 			require.ErrorContains(t, err, testCase.err)
 			assert.Nil(t, generation)
@@ -221,7 +213,7 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 }
 
 func TestGenerationReplacers(t *testing.T) {
-	generation := lo.Must(engine.New(afero.NewMemMapFs()).BuildGeneration(&config.UncorsConfig{}))
+	generation := lo.Must(New(WithFs(afero.NewMemMapFs())).BuildGeneration(&config.UncorsConfig{}))
 
 	t.Cleanup(func() { require.NoError(t, generation.Close()) })
 

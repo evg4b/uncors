@@ -75,7 +75,7 @@ func TestEngine(t *testing.T) {
 	t.Run("serves the configured mapping", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(port)))
 
@@ -87,7 +87,7 @@ func TestEngine(t *testing.T) {
 	t.Run("moves to the port of the reloaded config", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(ports[0])))
 
@@ -101,7 +101,7 @@ func TestEngine(t *testing.T) {
 	t.Run("stops serving the port the reloaded config dropped", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(ports[0])))
 
@@ -126,7 +126,7 @@ func TestEngine(t *testing.T) {
 
 		ports := testutils.GetFreePorts(t, restarts+1)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(ports[0])))
 		defer testutils.Close(t, proxy)
@@ -157,7 +157,7 @@ func TestEngine(t *testing.T) {
 	t.Run("restart returns an error when the new port is taken", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(ports[0])))
 
@@ -173,7 +173,7 @@ func TestEngine(t *testing.T) {
 	t.Run("a failed restart binds none of the new ports", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 3)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(ports[0])))
 
@@ -195,7 +195,7 @@ func TestEngine(t *testing.T) {
 
 		occupy(t, port)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.Error(t, proxy.Start(t.Context(), proxyConfiguration(port)))
 	})
@@ -203,7 +203,7 @@ func TestEngine(t *testing.T) {
 	t.Run("shutdown releases the active generation and is idempotent", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		require.NoError(t, proxy.Start(t.Context(), proxyConfiguration(port)))
 
@@ -245,7 +245,7 @@ func TestEngineUpstreamConnectionsOnRestart(t *testing.T) {
 	cfg := proxyConfiguration(port)
 	cfg.Mappings[0].To = hosts.Parse(upstream.URL)
 
-	proxy := engine.New(afero.NewMemMapFs())
+	proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 	require.NoError(t, proxy.Start(t.Context(), cfg))
 
 	defer testutils.Close(t, proxy)
@@ -285,7 +285,7 @@ func TestEnginePublishesLifecycleEvents(t *testing.T) {
 	bus := events.NewBus()
 	subscription := bus.Subscribe(10)
 
-	proxy := engine.New(afero.NewMemMapFs(), engine.WithPublisher(bus))
+	proxy := engine.NewForTest(afero.NewMemMapFs(), bus)
 	defer testutils.Close(t, proxy)
 
 	first := proxyConfiguration(ports[0])
@@ -364,7 +364,7 @@ func TestEngineIssuesCertificatesOnlyForMappedHosts(t *testing.T) {
 
 	ports := testutils.GetFreePorts(t, 3)
 
-	proxy := engine.New(fs)
+	proxy := engine.NewForTest(fs, events.NoopPublisher{})
 	require.NoError(t, proxy.Start(t.Context(), httpsConfiguration("one.local", ports[0])))
 
 	defer testutils.Close(t, proxy)
@@ -394,7 +394,7 @@ func TestEngineReportsConstructorErrors(t *testing.T) {
 
 	t.Run("on start", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
-		proxy := engine.New(afero.NewMemMapFs())
+		proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 		defer testutils.Close(t, proxy)
 
@@ -406,7 +406,7 @@ func TestEngineReportsConstructorErrors(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 		bus := events.NewBus()
 		subscription := bus.Subscribe(10)
-		proxy := engine.New(afero.NewMemMapFs(), engine.WithPublisher(bus))
+		proxy := engine.NewForTest(afero.NewMemMapFs(), bus)
 
 		defer testutils.Close(t, proxy)
 
@@ -428,7 +428,7 @@ func TestEngineReportsConstructorErrors(t *testing.T) {
 
 func TestEngineRestartIgnoresCancelledContext(t *testing.T) {
 	ports := testutils.GetFreePorts(t, 2)
-	proxy := engine.New(afero.NewMemMapFs())
+	proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 
 	defer testutils.Close(t, proxy)
 
@@ -468,7 +468,7 @@ func TestEngineRestartOnTheSamePort(t *testing.T) {
 	cfg := proxyConfiguration(port)
 	cfg.Mappings[0].To = hosts.Parse(upstream.URL)
 
-	proxy := engine.New(afero.NewMemMapFs())
+	proxy := engine.NewForTest(afero.NewMemMapFs(), events.NoopPublisher{})
 	require.NoError(t, proxy.Start(t.Context(), cfg))
 
 	defer testutils.Close(t, proxy)

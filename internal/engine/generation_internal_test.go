@@ -41,7 +41,7 @@ func harWriter(t *testing.T, generation *Generation, file string) *harlib.Writer
 
 func TestGenerationSharesResourcesAcrossReload(t *testing.T) {
 	fs := afero.NewMemMapFs()
-	engine := New(fs)
+	engine := New(WithFs(fs))
 
 	previous, err := engine.BuildGeneration(recordingTo("/session.har"))
 	require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestGenerationSharesResourcesAcrossReload(t *testing.T) {
 }
 
 func TestGenerationBuildsChangedResources(t *testing.T) {
-	engine := New(afero.NewMemMapFs())
+	engine := New(WithFs(afero.NewMemMapFs()))
 
 	previous, err := engine.BuildGeneration(recordingTo("/one.har"))
 	require.NoError(t, err)
@@ -108,7 +108,7 @@ func TestDiscardDropsAWriterNoOtherGenerationHolds(t *testing.T) {
 	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			fs := afero.NewMemMapFs()
-			engine := New(fs)
+			engine := New(WithFs(fs))
 
 			var current *Generation
 

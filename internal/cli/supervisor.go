@@ -10,10 +10,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/infra"
+	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/version"
 )
@@ -43,13 +45,24 @@ func supervise(
 	frontend frontend,
 ) error {
 	bus := events.NewBus()
+
+	manager := certs.NewManager(env.Fs, bus)
+
 	supervisor := &supervisor{
 		env:         env,
 		cfgPath:     cfgPath,
 		interactive: uncorsConfig.Interactive,
 		bus:         bus,
-		engine:      engine.New(env.Fs, engine.WithPublisher(bus), engine.WithVersion(env.Build.Version())),
-		commands:    make(chan events.Command, commandsBuffer),
+		engine: engine.New(
+			engine.WithFs(env.Fs),
+			engine.WithPublisher(bus),
+			engine.WithVersion(env.Build.Version()),
+			engine.WithCertManager(manager),
+			engine.WithServer(
+				server.New(manager.GetCertificate, bus),
+			),
+		),
+		commands: make(chan events.Command, commandsBuffer),
 		// One pending reload is enough: it reads the file as it is then.
 		reloads: make(chan struct{}, 1),
 	}

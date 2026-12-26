@@ -67,7 +67,7 @@ func benchmarkMapping(b *testing.B, mapping config.Mapping) {
 
 	mappings := config.Mappings{mapping}
 
-	generation := lo.Must(engine.New(afero.NewMemMapFs()).BuildGeneration(&config.UncorsConfig{}))
+	generation := lo.Must(engine.New(engine.WithFs(afero.NewMemMapFs())).BuildGeneration(&config.UncorsConfig{}))
 
 	b.Cleanup(func() { _ = generation.Close() })
 

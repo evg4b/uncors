@@ -12,6 +12,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/engine"
+	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/pkg/har"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -73,7 +74,7 @@ func TestEngineDiscardsTheHAROfAGenerationThatNeverServed(t *testing.T) {
 		occupy(t, ports[1])
 
 		fileSystem := afero.NewMemMapFs()
-		instance := engine.New(fileSystem)
+		instance := engine.NewForTest(fileSystem, events.NoopPublisher{})
 
 		t.Cleanup(func() { _ = instance.Close() })
 
@@ -88,7 +89,7 @@ func TestEngineDiscardsTheHAROfAGenerationThatNeverServed(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 
 		fileSystem := afero.NewMemMapFs()
-		instance := engine.New(fileSystem)
+		instance := engine.NewForTest(fileSystem, events.NoopPublisher{})
 
 		t.Cleanup(func() { _ = instance.Close() })
 
