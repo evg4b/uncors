@@ -35,7 +35,7 @@ headers; statics do not.
 
 Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
 
-- `internal/engine`: runs the proxy headless. `Engine` serves one `Generation`
+- `internal/engine`: runs the proxy headless. `Engine` serves one `generation.Generation`
   (everything built from one `UncorsConfig`) and swaps it on reload; Start,
   Restart, Shutdown, and Close are serialized. Register anything
   config-derived that holds resources on the `Generation` so a reload releases
@@ -54,7 +54,7 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
 ## Conventions
 
 - Handlers implement `contracts.Handler`, middleware `contracts.Middleware`;
-  build them in `engine.Generation` and wire them in `internal/handler/router`.
+  build them in `generation.Generation` and wire them in `internal/handler/router`.
   A handler that produces a response calls `tracking.Claim`.
 - Constructors take required dependencies as arguments and optional settings as
   functional options (`helpers.ApplyOptions`).

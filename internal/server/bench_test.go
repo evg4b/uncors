@@ -10,7 +10,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/engine"
+	"github.com/evg4b/uncors/internal/engine/generation"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/handler/router"
@@ -44,7 +44,7 @@ func (discardLogs) Shutdown(context.Context) error                { return nil }
 func (discardLogs) ForceFlush(context.Context) error              { return nil }
 
 type stubProxyFactory struct {
-	*engine.Generation
+	*generation.Generation
 }
 
 func (stubProxyFactory) ProxyHandler() contracts.Handler {
@@ -67,11 +67,14 @@ func benchmarkMapping(b *testing.B, mapping config.Mapping) {
 
 	mappings := config.Mappings{mapping}
 
-	generation := lo.Must(engine.New(engine.WithFs(afero.NewMemMapFs())).BuildGeneration(&config.UncorsConfig{}))
+	factory := lo.Must(generation.NewGeneration(
+		generation.WithFs(afero.NewMemMapFs()),
+		generation.WithUncorsConfig(&config.UncorsConfig{}),
+	))
 
-	b.Cleanup(func() { _ = generation.Close() })
+	b.Cleanup(func() { _ = factory.Close() })
 
-	handler := lo.Must(router.NewRouter(mappings, &stubProxyFactory{Generation: generation}))
+	handler := lo.Must(router.NewRouter(mappings, &stubProxyFactory{Generation: factory}))
 	instance := server.New(nil, events.NoopPublisher{})
 
 	b.ReportAllocs()

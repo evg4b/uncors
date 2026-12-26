@@ -8,6 +8,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/engine/generation"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/server"
@@ -21,12 +22,12 @@ type Engine struct {
 	version   string
 	certs     *certs.Manager
 	server    *server.Server
-	resources *resources
+	resources *generation.Resources
 
 	// Serializes Start, Restart, Shutdown and Close for their whole duration:
 	// guarding only the generation swap lets overlapping restarts orphan listeners.
 	mu         sync.Mutex
-	generation *Generation
+	generation *generation.Generation
 	tlsHosts   []string
 	retiring   sync.WaitGroup
 }
@@ -34,7 +35,7 @@ type Engine struct {
 func New(options ...Option) *Engine {
 	engine := helpers.ApplyOptions(&Engine{
 		publisher: events.NoopPublisher{},
-		resources: newResources(),
+		resources: generation.NewResources(),
 	}, options)
 
 	return engine
@@ -87,7 +88,13 @@ func (e *Engine) apply(
 	}
 
 	return telemetry.Run(ctx, span, func(ctx context.Context) error {
-		generation, err := e.BuildGeneration(uncorsConfig)
+		next, err := generation.NewGeneration(
+			generation.WithFs(e.fs),
+			generation.WithPublisher(e.publisher),
+			generation.WithVersion(e.version),
+			generation.WithResources(e.resources),
+			generation.WithUncorsConfig(uncorsConfig),
+		)
 		if err != nil {
 			return err
 		}
@@ -95,14 +102,14 @@ func (e *Engine) apply(
 		tlsHosts := httpsHosts(uncorsConfig.Mappings)
 		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
 
-		retired, err := serve(ctx, generation.Targets())
+		retired, err := serve(ctx, next.Targets())
 		if err != nil {
 			e.certs.SetHosts(e.tlsHosts)
 
-			return errors.Join(err, generation.Discard())
+			return errors.Join(err, next.Discard())
 		}
 
-		previous := e.swap(generation)
+		previous := e.swap(next)
 
 		e.tlsHosts = tlsHosts
 		e.certs.SetHosts(tlsHosts)
@@ -118,7 +125,7 @@ func (e *Engine) apply(
 	})
 }
 
-func (e *Engine) retire(ctx context.Context, previous *Generation, retired <-chan struct{}) {
+func (e *Engine) retire(ctx context.Context, previous *generation.Generation, retired <-chan struct{}) {
 	ctx = context.WithoutCancel(ctx)
 
 	e.retiring.Go(func() {
@@ -148,9 +155,9 @@ func (e *Engine) stop(ctx context.Context, span string, release func(context.Con
 	})
 }
 
-func (e *Engine) swap(generation *Generation) *Generation {
+func (e *Engine) swap(next *generation.Generation) *generation.Generation {
 	previous := e.generation
-	e.generation = generation
+	e.generation = next
 
 	return previous
 }
@@ -167,12 +174,12 @@ func httpsHosts(mappings config.Mappings) []string {
 	return hosts
 }
 
-func closeGeneration(ctx context.Context, generation *Generation) error {
-	if generation == nil {
+func closeGeneration(ctx context.Context, instance *generation.Generation) error {
+	if instance == nil {
 		return nil
 	}
 
 	return telemetry.Run(ctx, "generation.close", func(context.Context) error {
-		return generation.Close()
+		return instance.Close()
 	})
 }

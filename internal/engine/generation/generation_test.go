@@ -1,4 +1,4 @@
-package engine
+package generation_test
 
 import (
 	"runtime"
@@ -7,6 +7,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
+	"github.com/evg4b/uncors/internal/engine/generation"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -37,36 +38,47 @@ func harConfiguration() *config.UncorsConfig {
 
 func TestBuildGeneration(t *testing.T) {
 	t.Run("builds a target per port group", func(t *testing.T) {
-		proxy := New(WithFs(afero.NewMemMapFs()))
+		instance := lo.Must(generation.NewGeneration(
+			generation.WithFs(afero.NewMemMapFs()),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 
-		generation := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		defer testutils.Close(t, instance)
 
-		defer testutils.Close(t, generation)
-
-		require.Len(t, generation.Targets(), 1)
-		assert.NotNil(t, generation.Targets()[0].Handler)
+		require.Len(t, instance.Targets(), 1)
+		assert.NotNil(t, instance.Targets()[0].Handler)
 	})
 
 	t.Run("cache middleware uses the current cache config", func(t *testing.T) {
-		proxy := New(WithFs(afero.NewMemMapFs()))
+		instance := lo.Must(generation.NewGeneration(
+			generation.WithFs(afero.NewMemMapFs()),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 
-		generation := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		defer testutils.Close(t, instance)
 
-		defer testutils.Close(t, generation)
+		assert.Implements(t, (*contracts.Middleware)(nil), instance.CacheMiddleware(config.CacheGlobs{"*.json"}))
 
-		assert.Implements(t, (*contracts.Middleware)(nil), generation.CacheMiddleware(config.CacheGlobs{"*.json"}))
+		store := instance.CacheStore()
 
-		store := generation.CacheStore()
-
-		assert.Same(t, store, generation.CacheStore())
+		assert.Same(t, store, instance.CacheStore())
 	})
 
 	t.Run("a generation with the same cache settings keeps the store", func(t *testing.T) {
-		proxy := New(WithFs(afero.NewMemMapFs()))
+		fs := afero.NewMemMapFs()
+		resources := generation.NewResources()
 
-		first := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		first := lo.Must(generation.NewGeneration(
+			generation.WithFs(fs),
+			generation.WithResources(resources),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 
-		second := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		second := lo.Must(generation.NewGeneration(
+			generation.WithFs(fs),
+			generation.WithResources(resources),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 
 		assert.Same(t, first.CacheStore(), second.CacheStore())
 
@@ -75,9 +87,10 @@ func TestBuildGeneration(t *testing.T) {
 	})
 
 	t.Run("close is idempotent", func(t *testing.T) {
-		proxy := New(WithFs(afero.NewMemMapFs()))
-
-		instance := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		instance := lo.Must(generation.NewGeneration(
+			generation.WithFs(afero.NewMemMapFs()),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 
 		require.NoError(t, instance.Close())
 		require.NoError(t, instance.Close())
@@ -86,15 +99,24 @@ func TestBuildGeneration(t *testing.T) {
 	t.Run("repeated reloads do not leak goroutines", func(t *testing.T) {
 		const reloads = 50
 
-		proxy := New(WithFs(afero.NewMemMapFs()))
+		fs := afero.NewMemMapFs()
+		resources := generation.NewResources()
 
-		warmUp := lo.Must(proxy.BuildGeneration(harConfiguration()))
+		warmUp := lo.Must(generation.NewGeneration(
+			generation.WithFs(fs),
+			generation.WithResources(resources),
+			generation.WithUncorsConfig(harConfiguration()),
+		))
 		require.NoError(t, warmUp.Close())
 
 		baseline := runtime.NumGoroutine()
 
 		for range reloads {
-			next := lo.Must(proxy.BuildGeneration(harConfiguration()))
+			next := lo.Must(generation.NewGeneration(
+				generation.WithFs(fs),
+				generation.WithResources(resources),
+				generation.WithUncorsConfig(harConfiguration()),
+			))
 			require.NoError(t, next.Close())
 		}
 
@@ -107,60 +129,61 @@ func TestGenerationBuildsEveryHandler(t *testing.T) {
 	fs := afero.NewMemMapFs()
 	require.NoError(t, fs.MkdirAll("/www", 0o755))
 
-	proxy := New(WithFs(fs))
-
-	generation := lo.Must(proxy.BuildGeneration(&config.UncorsConfig{
-		Config: config.AppConfig{
-			Cache: config.CacheConfig{
-				MaxSize:        100,
-				ExpirationTime: time.Minute,
-			},
-		},
-		Mappings: config.Mappings{{
-			From: hosts.Localhost.HTTP(),
-			To:   hosts.Localhost.HTTPS(),
-			Statics: config.Statics{{
-				Path: "/assets",
-				Dir:  "/www",
-			}},
-			Mocks: config.Mocks{{
-				Matcher: config.RequestMatcher{Path: "/mock"},
-				Response: config.Response{
-					Code: 200,
-					Raw:  "mock",
+	instance := lo.Must(generation.NewGeneration(
+		generation.WithFs(fs),
+		generation.WithUncorsConfig(&config.UncorsConfig{
+			Config: config.AppConfig{
+				Cache: config.CacheConfig{
+					MaxSize:        100,
+					ExpirationTime: time.Minute,
 				},
+			},
+			Mappings: config.Mappings{{
+				From: hosts.Localhost.HTTP(),
+				To:   hosts.Localhost.HTTPS(),
+				Statics: config.Statics{{
+					Path: "/assets",
+					Dir:  "/www",
+				}},
+				Mocks: config.Mocks{{
+					Matcher: config.RequestMatcher{Path: "/mock"},
+					Response: config.Response{
+						Code: 200,
+						Raw:  "mock",
+					},
+				}},
+				Scripts: config.Scripts{{
+					Matcher: config.RequestMatcher{Path: "/script"},
+					Script:  config.InlineScript(`response:WriteHeader(200)`),
+				}},
+				Rewrites: config.Rewrites{{
+					From: "/old",
+					To:   "/new",
+				}},
 			}},
-			Scripts: config.Scripts{{
-				Matcher: config.RequestMatcher{Path: "/script"},
-				Script:  config.InlineScript(`response:WriteHeader(200)`),
-			}},
-			Rewrites: config.Rewrites{{
-				From: "/old",
-				To:   "/new",
-			}},
-		}},
-	}))
+		}),
+	))
 
-	defer testutils.Close(t, generation)
+	defer testutils.Close(t, instance)
 
-	require.Len(t, generation.Targets(), 1)
+	require.Len(t, instance.Targets(), 1)
 	assert.Implements(t, (*contracts.Middleware)(nil),
-		generation.StaticMiddleware("/assets", config.Static{
+		instance.StaticMiddleware("/assets", config.Static{
 			Path: "/assets",
 			Dir:  "/www",
 		}))
 	assert.Implements(t, (*contracts.Middleware)(nil),
-		generation.RewriteMiddleware(&config.Rewrite{
+		instance.RewriteMiddleware(&config.Rewrite{
 			From: "/old",
 			To:   "/new",
 		}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.MockHandler(&config.Response{
+		instance.MockHandler(&config.Response{
 			Code: 200,
 			Raw:  "mock",
 		}))
 	assert.Implements(t, (*contracts.Handler)(nil),
-		generation.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
+		instance.ScriptHandler(&config.Script{Script: config.InlineScript(`response:WriteHeader(200)`)}))
 }
 
 func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
@@ -204,21 +227,27 @@ func TestBuildGenerationReportsConstructorErrors(t *testing.T) {
 			cfg := harConfiguration()
 			testCase.mutate(cfg)
 
-			generation, err := New(WithFs(afero.NewMemMapFs())).BuildGeneration(cfg)
+			instance, err := generation.NewGeneration(
+				generation.WithFs(afero.NewMemMapFs()),
+				generation.WithUncorsConfig(cfg),
+			)
 
 			require.ErrorContains(t, err, testCase.err)
-			assert.Nil(t, generation)
+			assert.Nil(t, instance)
 		})
 	}
 }
 
 func TestGenerationReplacers(t *testing.T) {
-	generation := lo.Must(New(WithFs(afero.NewMemMapFs())).BuildGeneration(&config.UncorsConfig{}))
+	instance := lo.Must(generation.NewGeneration(
+		generation.WithFs(afero.NewMemMapFs()),
+		generation.WithUncorsConfig(&config.UncorsConfig{}),
+	))
 
-	t.Cleanup(func() { require.NoError(t, generation.Close()) })
+	t.Cleanup(func() { require.NoError(t, instance.Close()) })
 
 	t.Run("builds replacers of the mapping", func(t *testing.T) {
-		replacers, err := generation.Replacers(config.Mapping{
+		replacers, err := instance.Replacers(config.Mapping{
 			From: hosts.Parse("http://two.local"),
 			To:   hosts.Parse("https://two.com"),
 		})
@@ -230,7 +259,7 @@ func TestGenerationReplacers(t *testing.T) {
 	})
 
 	t.Run("rejects an invalid mapping", func(t *testing.T) {
-		_, err := generation.Replacers(config.Mapping{
+		_, err := instance.Replacers(config.Mapping{
 			From: hosts.Localhost.Host(),
 			To:   urlt.Host{Hostname: string(rune(0x7f))},
 		})

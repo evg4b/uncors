@@ -27,9 +27,9 @@ func WithCertManager(manager *certs.Manager) Option {
 	}
 }
 
-func WithServer(server *server.Server) Option {
+func WithServer(serv *server.Server) Option {
 	return func(e *Engine) {
-		e.server = server
+		e.server = serv
 	}
 }
 
