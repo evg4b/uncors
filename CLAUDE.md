@@ -9,7 +9,7 @@ requests, and records HAR files. Details: `ARCHITECTURE.md`, `CONTRIBUTING.md`.
 ```bash
 make check              # format + test + build (build only compiles packages)
 make test               # Unit tests with -race
-make test-integration   # tests/integration, -tags integration (engine + real sockets + TLS)
+make test-integration   # tests/integration, -tags integration (server + real sockets + TLS)
 make test-release       # Unit tests with -tags release
 make build-release      # Build the ./uncors binary
 make format-docs        # Prettier over docs/*.md and root *.md
@@ -35,18 +35,19 @@ headers; statics do not.
 
 Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
 
-- `internal/engine`: runs the proxy headless. `Engine` serves one `generation.Generation`
-  (everything built from one `UncorsConfig`) and swaps it on reload; Start,
-  Restart, Shutdown, and Close are serialized. Register anything
-  config-derived that holds resources on the `Generation` so a reload releases
-  it.
-- `internal/events`: the engine reports only by publishing events on a `Bus`
+- `internal/generation`: `Generation` is everything built from one
+  `UncorsConfig`. Register anything config-derived that holds resources on it so
+  a reload releases it; `Resources` holds what generations share.
+- `internal/server`: runs the proxy headless. `Server.Apply` serves a generation
+  and swaps it on reload, and owns it from then on (`Discard` on failure, one
+  `Close` when replaced). Apply, Shutdown, and Close are serialized.
+- `internal/events`: the core reports only by publishing events on a `Bus`
   (non-blocking; slow subscribers drop). Each request publishes exactly
   `RequestStarted` and `RequestCompleted`; the handler that answers calls
   `tracking.Claim` (`internal/tracking`).
-- `internal/cli` supervisor: owns the engine, the config watcher, signals,
-  and the version check; frontends send it `events.Restart` / `events.Shutdown`.
-  An invalid file publishes `ReloadFailed` and keeps the previous config.
+- `internal/cli` supervisor: builds generations and owns the server, the config
+  watcher, signals, and the version check; frontends send it `events.Restart` /
+  `events.Shutdown`. An invalid file publishes `ReloadFailed` and keeps the previous config.
 - Frontends only render events: the TUI (`internal/tui`, BubbleTea, the
   default) and the headless printer (`--interactive=false`), both through
   `render.EventRenderer` (`internal/tui/render`, no BubbleTea).

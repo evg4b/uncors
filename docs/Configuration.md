@@ -717,11 +717,11 @@ Child spans show the work done for the request:
 Requests that skip the cache add a `uncors.cache.not_cacheable` event, and
 responses that are not stored add `uncors.cache.not_stored`, or
 `uncors.cache.rejected` when the cache storage declined them. Lifecycle work has
-its own traces: `engine.start`, `engine.restart`, `engine.shutdown`,
-`supervisor.reload`, `config.load`, `server.listen`, `server.close_in_flight`,
-`tls.get_certificate`
-(with the SNI name and ALPN protocols), `tls.ensure_ca` (with the CA expiry),
-`tls.generate_certificate`, `har.flush`, and `version.check`.
+its own traces: `server.apply` (a start or a reload), `server.listen`,
+`server.shutdown`, `generation.close`, `supervisor.reload`, `config.load`,
+`tls.get_certificate` (with the SNI name and ALPN protocols), `tls.ensure_ca`
+(with the CA expiry), `tls.generate_certificate`, `har.flush`, and
+`version.check`.
 
 #### Logs
 
