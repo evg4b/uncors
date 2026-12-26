@@ -12,6 +12,7 @@ import (
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tracking"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -39,7 +40,8 @@ func TestHandleRequestTelemetry(t *testing.T) {
 		request.Header.Set("Authorization", "Bearer secret")
 
 		recorder := httptest.NewRecorder()
-		server.HandleRequest(server.New(nil, events.NoopPublisher{}), claiming, recorder, request)
+		instance := server.New(mocks.NewCertsManagerMock(t), events.NoopPublisher{})
+		server.HandleRequest(instance, claiming, recorder, request)
 
 		return recorder
 	}

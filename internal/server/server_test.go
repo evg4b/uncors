@@ -19,6 +19,7 @@ import (
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
@@ -81,7 +82,7 @@ func TestServer(t *testing.T) {
 			}
 		})
 
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 		require.NoError(t, instance.Start(t.Context(), targets))
 
@@ -126,7 +127,7 @@ func TestServer(t *testing.T) {
 		manager := certs.NewManager(fs, events.NoopPublisher{})
 		manager.SetHosts([]string{"127.0.0.1"})
 
-		instance := server.New(manager.GetCertificate, events.NewBus())
+		instance := server.New(manager, events.NewBus())
 		require.NoError(t, instance.Start(t.Context(), targets))
 
 		defer func() {
@@ -179,7 +180,7 @@ func TestServer(t *testing.T) {
 		manager := certs.NewManager(fs, events.NoopPublisher{})
 		manager.SetHosts([]string{"127.0.0.1"})
 
-		instance := server.New(manager.GetCertificate, events.NewBus())
+		instance := server.New(manager, events.NewBus())
 		require.NoError(t, instance.Start(t.Context(), append(httpTargets, httpsTargets...)))
 
 		defer func() {
@@ -202,7 +203,7 @@ func TestServer(t *testing.T) {
 	t.Run("shutdown", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 		require.NoError(t, instance.Start(t.Context(), []server.Target{
 			{
@@ -228,7 +229,7 @@ func TestServer(t *testing.T) {
 	t.Run("close", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 		require.NoError(t, instance.Start(t.Context(), []server.Target{
 			{
@@ -252,7 +253,7 @@ func TestServer(t *testing.T) {
 	t.Run("Restart", func(t *testing.T) {
 		initial := testutils.GetFreePort(t)
 		restarted := testutils.GetFreePort(t)
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 
 		require.NoError(t, instance.Start(t.Context(), []server.Target{
@@ -281,7 +282,7 @@ func TestServer(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 		occupy(t, ports[1])
 
-		instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
+		instance := server.New(mocks.NewCertsManagerMock(t), events.NewBus())
 
 		err := instance.Start(t.Context(), []server.Target{
 			{
@@ -300,7 +301,7 @@ func TestServer(t *testing.T) {
 
 	t.Run("Restart onto a taken port serves the previous targets again", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
-		instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
+		instance := server.New(mocks.NewCertsManagerMock(t), events.NewBus())
 
 		require.NoError(t, instance.Start(t.Context(), []server.Target{
 			{
@@ -330,7 +331,7 @@ func TestServer(t *testing.T) {
 		initial := testutils.GetFreePort(t)
 		restarted := testutils.GetFreePort(t)
 		publisher := &testutils.EventRecorder{}
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, publisher)
 		server.SetShutdownTimeout(instance, 100*time.Millisecond)
 
@@ -394,7 +395,7 @@ func TestServer(t *testing.T) {
 
 		port := testutils.GetFreePort(t)
 
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 
 		queue.Track("server started")
@@ -460,7 +461,7 @@ func TestServer(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { ln.Close() })
 
-		manager := certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate
+		manager := mocks.NewCertsManagerMock(t)
 		instance := server.New(manager, events.NewBus())
 		err = instance.Start(t.Context(), []server.Target{
 			{

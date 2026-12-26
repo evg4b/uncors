@@ -10,14 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -100,7 +99,7 @@ func startHijacking(t *testing.T, target *hijackingTarget, publisher events.Publ
 	t.Helper()
 
 	address := hosts.Loopback.Port(testutils.GetFreePorts(t, 1)[0]).String()
-	instance := server.New(certs.NewManager(afero.NewMemMapFs(), publisher).GetCertificate, publisher)
+	instance := server.New(mocks.NewCertsManagerMock(t), publisher)
 	require.NoError(t, instance.Start(t.Context(), []server.Target{{
 		Address: address,
 		Handler: target.handler(t),

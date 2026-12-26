@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/headers"
@@ -17,8 +16,8 @@ import (
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel/codes"
@@ -49,7 +48,7 @@ func TestServerRecoversHandlerPanics(t *testing.T) {
 	})
 
 	port := testutils.GetFreePorts(t, 1)[0]
-	instance := server.New(certs.NewManager(afero.NewMemMapFs(), bus).GetCertificate, bus)
+	instance := server.New(mocks.NewCertsManagerMock(t), bus)
 	require.NoError(t, instance.Start(t.Context(), []server.Target{{
 		Address: hosts.Loopback.Port(port).String(),
 		Handler: panicking,
@@ -153,7 +152,8 @@ func TestHandleRequestPanicTelemetry(t *testing.T) {
 
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost:8080/api", nil)
 	recorder := httptest.NewRecorder()
-	server.HandleRequest(server.New(nil, events.NoopPublisher{}), exploding, recorder, request)
+	instance := server.New(mocks.NewCertsManagerMock(t), events.NoopPublisher{})
+	server.HandleRequest(instance, exploding, recorder, request)
 
 	assert.Equal(t, http.StatusInternalServerError, recorder.Code)
 

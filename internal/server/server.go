@@ -51,14 +51,14 @@ type Server struct {
 	shutdownTimeout time.Duration
 }
 
-func New(getCertificate func(*tls.ClientHelloInfo) (*tls.Certificate, error), publisher events.Publisher) *Server {
+func New(manger contracts.CertsManager, publisher events.Publisher) *Server {
 	return &Server{
 		listeners: map[listenerKey]*portListener{},
 		requests:  newRequests(),
 		stopped:   make(chan struct{}),
 		tlsConfig: &tls.Config{
 			MinVersion:     tls.VersionTLS12,
-			GetCertificate: getCertificate,
+			GetCertificate: manger.GetCertificate,
 		},
 		publisher:       publisher,
 		shutdownTimeout: shutdownTimeout,

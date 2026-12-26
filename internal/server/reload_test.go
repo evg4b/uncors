@@ -18,6 +18,7 @@ import (
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
@@ -92,7 +93,7 @@ func newClient() *http.Client {
 func newInstance(t *testing.T) *server.Server {
 	t.Helper()
 
-	instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
+	instance := server.New(mocks.NewCertsManagerMock(t), events.NewBus())
 
 	t.Cleanup(func() {
 		assert.NoError(t, instance.Close())
@@ -151,7 +152,7 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 	t.Run("a restart cuts off in-flight requests", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 		publisher := &testutils.EventRecorder{}
-		instance := server.New(nil, publisher)
+		instance := server.New(mocks.NewCertsManagerMock(t), publisher)
 		url := hosts.Loopback.HTTPPort(port).String()
 		slow := newBlocking()
 
@@ -261,7 +262,7 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	manager := certs.NewManager(fs, events.NoopPublisher{})
 	manager.SetHosts([]string{"127.0.0.1"})
 
-	instance := server.New(manager.GetCertificate, events.NewBus())
+	instance := server.New(manager, events.NewBus())
 
 	defer func() {
 		assert.NoError(t, instance.Close())

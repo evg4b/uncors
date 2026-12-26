@@ -1,7 +1,7 @@
 package engine
 
 import (
-	"github.com/evg4b/uncors/internal/certs"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/spf13/afero"
@@ -21,7 +21,7 @@ func WithVersion(version string) Option {
 	}
 }
 
-func WithCertManager(manager *certs.Manager) Option {
+func WithCertManager(manager contracts.CertsManager) Option {
 	return func(e *Engine) {
 		e.certs = manager
 	}

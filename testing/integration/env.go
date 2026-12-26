@@ -125,7 +125,7 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 		engine.WithFs(env.FS),
 		engine.WithPublisher(bus),
 		engine.WithCertManager(manager),
-		engine.WithServer(server.New(manager.GetCertificate, bus)),
+		engine.WithServer(server.New(manager, bus)),
 	)
 
 	require.NoError(t, env.engine.Start(t.Context(), env.load(t, cfg)))

@@ -15,6 +15,6 @@ func NewForTest(fs afero.Fs, publisher events.Publisher) *Engine {
 		WithFs(fs),
 		WithPublisher(publisher),
 		WithCertManager(manager),
-		WithServer(server.New(manager.GetCertificate, publisher)),
+		WithServer(server.New(manager, publisher)),
 	)
 }

@@ -59,7 +59,7 @@ func supervise(
 			engine.WithVersion(env.Build.Version()),
 			engine.WithCertManager(manager),
 			engine.WithServer(
-				server.New(manager.GetCertificate, bus),
+				server.New(manager, bus),
 			),
 		),
 		commands: make(chan events.Command, commandsBuffer),

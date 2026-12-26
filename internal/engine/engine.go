@@ -6,8 +6,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/engine/generation"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
@@ -20,7 +20,7 @@ type Engine struct {
 	fs        afero.Fs
 	publisher events.Publisher
 	version   string
-	certs     *certs.Manager
+	certs     contracts.CertsManager
 	server    *server.Server
 	resources *generation.Resources
 

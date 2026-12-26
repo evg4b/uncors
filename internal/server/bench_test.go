@@ -17,6 +17,7 @@ import (
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
 	sdklog "go.opentelemetry.io/otel/sdk/log"
@@ -75,7 +76,7 @@ func benchmarkMapping(b *testing.B, mapping config.Mapping) {
 	b.Cleanup(func() { _ = factory.Close() })
 
 	handler := lo.Must(router.NewRouter(mappings, &stubProxyFactory{Generation: factory}))
-	instance := server.New(nil, events.NoopPublisher{})
+	instance := server.New(mocks.NewCertsManagerMock(b), events.NoopPublisher{})
 
 	b.ReportAllocs()
 
