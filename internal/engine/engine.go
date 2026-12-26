@@ -49,7 +49,7 @@ func (e *Engine) Start(rawCtx context.Context, uncorsConfig *config.UncorsConfig
 			return err
 		}
 
-		tlsHosts := httpsHosts(uncorsConfig.Mappings)
+		tlsHosts := uncorsConfig.Mappings.HTTPSHosts()
 		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
 
 		err = e.server.Start(ctx, next.Targets())
@@ -80,7 +80,7 @@ func (e *Engine) Restart(rawCtx context.Context, uncorsConfig *config.UncorsConf
 			return err
 		}
 
-		tlsHosts := httpsHosts(uncorsConfig.Mappings)
+		tlsHosts := uncorsConfig.Mappings.HTTPSHosts()
 		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
 
 		retired, err := e.server.Restart(ctx, next.Targets())
@@ -185,18 +185,6 @@ func (e *Engine) swap(next *generation.Generation) *generation.Generation {
 	e.generation = next
 
 	return previous
-}
-
-func httpsHosts(mappings config.Mappings) []string {
-	hosts := make([]string, 0, len(mappings))
-
-	for _, mapping := range mappings {
-		if mapping.From.Scheme == "https" {
-			hosts = append(hosts, mapping.From.Hostname)
-		}
-	}
-
-	return hosts
 }
 
 func closeGeneration(ctx context.Context, instance *generation.Generation) error {
