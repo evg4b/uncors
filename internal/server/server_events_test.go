@@ -36,11 +36,12 @@ func TestServerPublishesRequestEvents(t *testing.T) {
 	})
 
 	port := testutils.GetFreePorts(t, 1)[0]
-	instance := server.New(mocks.NewCertsManagerMock(t), bus)
-	require.NoError(t, instance.Start(t.Context(), []server.Target{{
+	instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), bus)
+	require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{{
 		Address: hosts.Loopback.Port(port).String(),
 		Handler: claiming,
-	}}))
+	}}), events.ServerStarted{}))
+	require.Equal(t, events.ServerStarted{}, <-subscription.Events())
 
 	defer func() {
 		require.NoError(t, instance.Close())

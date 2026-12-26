@@ -44,7 +44,10 @@ type Generation struct {
 	releases []func(discard bool) error
 }
 
-var _ router.Factory = (*Generation)(nil)
+var (
+	_ router.Factory    = (*Generation)(nil)
+	_ server.Generation = (*Generation)(nil)
+)
 
 func NewGeneration(generationOptions ...Option) (*Generation, error) {
 	instance := &Generation{
@@ -201,6 +204,7 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 			Address:   net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
 			Handler:   handler,
 			EnableTLS: group.Scheme == "https",
+			TLSHosts:  group.Mappings.HTTPSHosts(),
 		})
 	}
 

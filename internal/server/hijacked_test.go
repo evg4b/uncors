@@ -95,19 +95,24 @@ func (h *hijackingTarget) handler(t *testing.T) contracts.Handler {
 	})
 }
 
-func startHijacking(t *testing.T, target *hijackingTarget, publisher events.Publisher) (*server.Server, string) {
+func startHijacking(
+	t *testing.T,
+	target *hijackingTarget,
+	publisher events.Publisher,
+) (*server.Server, *stubGeneration, string) {
 	t.Helper()
 
 	address := hosts.Loopback.Port(testutils.GetFreePorts(t, 1)[0]).String()
-	instance := server.New(mocks.NewCertsManagerMock(t), publisher)
-	require.NoError(t, instance.Start(t.Context(), []server.Target{{
+	instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), publisher)
+	current := newStub([]server.Target{{
 		Address: address,
 		Handler: target.handler(t),
-	}}))
+	}})
+	require.NoError(t, instance.Apply(t.Context(), current, events.ServerStarted{}))
 
 	t.Cleanup(func() { _ = instance.Close() })
 
-	return instance, address
+	return instance, current, address
 }
 
 func upgrade(t *testing.T, address string, target *hijackingTarget) net.Conn {
@@ -155,7 +160,7 @@ func TestServerHijackedConnections(t *testing.T) {
 	t.Run("shutdown closes them and waits for their handlers", func(t *testing.T) {
 		publisher := &syncPublisher{}
 		target := newHijackingTarget(false)
-		instance, address := startHijacking(t, target, publisher)
+		instance, _, address := startHijacking(t, target, publisher)
 		conn := upgrade(t, address, target)
 
 		require.NoError(t, instance.Shutdown(t.Context()))
@@ -172,7 +177,7 @@ func TestServerHijackedConnections(t *testing.T) {
 
 	t.Run("close closes them", func(t *testing.T) {
 		target := newHijackingTarget(false)
-		instance, address := startHijacking(t, target, events.NoopPublisher{})
+		instance, _, address := startHijacking(t, target, events.NoopPublisher{})
 		conn := upgrade(t, address, target)
 
 		require.NoError(t, instance.Close())
@@ -183,20 +188,20 @@ func TestServerHijackedConnections(t *testing.T) {
 
 	t.Run("restart closes them", func(t *testing.T) {
 		target := newHijackingTarget(false)
-		instance, address := startHijacking(t, target, events.NoopPublisher{})
+		instance, current, address := startHijacking(t, target, events.NoopPublisher{})
 		conn := upgrade(t, address, target)
 
-		retired, err := instance.Restart(t.Context(), []server.Target{{
+		err := instance.Apply(t.Context(), newStub([]server.Target{{
 			Address: address,
 			Handler: target.handler(t),
-		}})
+		}}), events.ServerRestarted{})
 		require.NoError(t, err)
 
 		waitFor(t, target.finished, "finished handler")
 		assertClosedByServer(t, conn)
 
 		select {
-		case <-retired:
+		case <-current.closed:
 		case <-time.After(hijackWait):
 			t.Fatalf("previous generation did not retire within %s", hijackWait)
 		}
@@ -204,7 +209,7 @@ func TestServerHijackedConnections(t *testing.T) {
 
 	t.Run("shutdown reports handlers that outlive it", func(t *testing.T) {
 		target := newHijackingTarget(true)
-		instance, address := startHijacking(t, target, events.NoopPublisher{})
+		instance, _, address := startHijacking(t, target, events.NoopPublisher{})
 		upgrade(t, address, target)
 
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)

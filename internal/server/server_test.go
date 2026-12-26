@@ -82,9 +82,9 @@ func TestServer(t *testing.T) {
 			}
 		})
 
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
-		require.NoError(t, instance.Start(t.Context(), targets))
+		require.NoError(t, instance.Apply(t.Context(), newStub(targets), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -121,14 +121,14 @@ func TestServer(t *testing.T) {
 				Address:   hosts.Loopback.Port(port).String(),
 				Handler:   handler,
 				EnableTLS: true,
+				TLSHosts:  []string{"127.0.0.1"},
 			}
 		})
 
 		manager := certs.NewManager(fs, events.NoopPublisher{})
-		manager.SetHosts([]string{"127.0.0.1"})
 
 		instance := server.New(manager, events.NewBus())
-		require.NoError(t, instance.Start(t.Context(), targets))
+		require.NoError(t, instance.Apply(t.Context(), newStub(targets), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -174,14 +174,14 @@ func TestServer(t *testing.T) {
 				Address:   hosts.Loopback.Port(port).String(),
 				Handler:   handler,
 				EnableTLS: true,
+				TLSHosts:  []string{"127.0.0.1"},
 			}
 		})
 
 		manager := certs.NewManager(fs, events.NoopPublisher{})
-		manager.SetHosts([]string{"127.0.0.1"})
 
 		instance := server.New(manager, events.NewBus())
-		require.NoError(t, instance.Start(t.Context(), append(httpTargets, httpsTargets...)))
+		require.NoError(t, instance.Apply(t.Context(), newStub(append(httpTargets, httpsTargets...)), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -203,14 +203,14 @@ func TestServer(t *testing.T) {
 	t.Run("shutdown", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(port).String(),
 				Handler: handler,
 			},
-		}))
+		}), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -229,14 +229,14 @@ func TestServer(t *testing.T) {
 	t.Run("close", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(port).String(),
 				Handler: handler,
 			},
-		}))
+		}), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -250,41 +250,41 @@ func TestServer(t *testing.T) {
 		assert.True(t, testutils.IsPortFree(port))
 	})
 
-	t.Run("Restart", func(t *testing.T) {
+	t.Run("Apply moves to another port", func(t *testing.T) {
 		initial := testutils.GetFreePort(t)
 		restarted := testutils.GetFreePort(t)
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(initial).String(),
 				Handler: handler,
 			},
-		}))
+		}), events.ServerStarted{}))
 
 		assertResponse(t, hosts.Loopback.HTTPPort(initial).String(), nil)
 		require.True(t, testutils.IsPortFree(restarted))
 
-		_, err := instance.Restart(t.Context(), []server.Target{
+		err := instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(restarted).String(),
 				Handler: handler,
 			},
-		})
+		}), events.ServerRestarted{})
 		require.NoError(t, err)
 
 		assert.True(t, testutils.IsPortFree(initial))
 		assertResponse(t, hosts.Loopback.HTTPPort(restarted).String(), nil)
 	})
 
-	t.Run("Start binds nothing when one port is taken", func(t *testing.T) {
+	t.Run("Apply binds nothing when one port is taken", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
 		occupy(t, ports[1])
 
-		instance := server.New(mocks.NewCertsManagerMock(t), events.NewBus())
+		instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), events.NewBus())
 
-		err := instance.Start(t.Context(), []server.Target{
+		err := instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(ports[0]).String(),
 				Handler: handler,
@@ -293,22 +293,22 @@ func TestServer(t *testing.T) {
 				Address: hosts.Loopback.Port(ports[1]).String(),
 				Handler: handler,
 			},
-		})
+		}), events.ServerStarted{})
 		require.Error(t, err)
 
 		assert.True(t, testutils.IsPortFree(ports[0]))
 	})
 
-	t.Run("Restart onto a taken port serves the previous targets again", func(t *testing.T) {
+	t.Run("Apply onto a taken port serves the previous targets again", func(t *testing.T) {
 		ports := testutils.GetFreePorts(t, 2)
-		instance := server.New(mocks.NewCertsManagerMock(t), events.NewBus())
+		instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), events.NewBus())
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(ports[0]).String(),
 				Handler: handler,
 			},
-		}))
+		}), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -316,22 +316,22 @@ func TestServer(t *testing.T) {
 
 		occupy(t, ports[1])
 
-		_, err := instance.Restart(t.Context(), []server.Target{
+		err := instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(ports[1]).String(),
 				Handler: handler,
 			},
-		})
+		}), events.ServerRestarted{})
 		require.Error(t, err)
 
 		assertResponse(t, hosts.Loopback.HTTPPort(ports[0]).String(), nil)
 	})
 
-	t.Run("Restart is not blocked by a request that outlives the shutdown timeout", func(t *testing.T) {
+	t.Run("Apply is not blocked by a request that outlives the shutdown timeout", func(t *testing.T) {
 		initial := testutils.GetFreePort(t)
 		restarted := testutils.GetFreePort(t)
 		publisher := &testutils.EventRecorder{}
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, publisher)
 		server.SetShutdownTimeout(instance, 100*time.Millisecond)
 
@@ -350,12 +350,13 @@ func TestServer(t *testing.T) {
 			return nil
 		})
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		first := newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(initial).String(),
 				Handler: stuck,
 			},
-		}))
+		})
+		require.NoError(t, instance.Apply(t.Context(), first, events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -377,16 +378,16 @@ func TestServer(t *testing.T) {
 
 		<-entered
 
-		retired, err := instance.Restart(t.Context(), []server.Target{
+		err := instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(restarted).String(),
 				Handler: handler,
 			},
-		})
+		}), events.ServerRestarted{})
 		require.NoError(t, err)
 
 		assertResponse(t, hosts.Loopback.HTTPPort(restarted).String(), nil)
-		testutils.WaitClosed(t, retired)
+		testutils.WaitClosed(t, first.closed)
 		assert.Empty(t, publisher.Notices())
 	})
 
@@ -395,12 +396,12 @@ func TestServer(t *testing.T) {
 
 		port := testutils.GetFreePort(t)
 
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
 
 		queue.Track("server started")
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{
+		require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(port).String(),
 				Handler: infra.HandlerFunc(func(w contracts.ResponseWriter, _ *contracts.Request) error {
@@ -413,7 +414,7 @@ func TestServer(t *testing.T) {
 					return nil
 				}),
 			},
-		}))
+		}), events.ServerStarted{}))
 
 		defer func() {
 			require.NoError(t, instance.Close())
@@ -461,14 +462,14 @@ func TestServer(t *testing.T) {
 		require.NoError(t, err)
 		t.Cleanup(func() { ln.Close() })
 
-		manager := mocks.NewCertsManagerMock(t)
+		manager := mocks.NewCertsManagerMock(t).SetHostsMock.Return()
 		instance := server.New(manager, events.NewBus())
-		err = instance.Start(t.Context(), []server.Target{
+		err = instance.Apply(t.Context(), newStub([]server.Target{
 			{
 				Address: hosts.Loopback.Port(port).String(),
 				Handler: handler,
 			},
-		})
+		}), events.ServerStarted{})
 
 		require.Error(t, err)
 	})

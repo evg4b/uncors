@@ -18,8 +18,8 @@ import (
 
 	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
-	"github.com/evg4b/uncors/internal/engine"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/generation"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -42,9 +42,11 @@ type Env struct {
 	Backend *Backend
 	FS      afero.Fs
 
-	routes []route
-	events *eventRecorder
-	engine *engine.Engine
+	routes    []route
+	bus       *events.Bus
+	events    *eventRecorder
+	server    *server.Server
+	resources *generation.Resources
 }
 
 type route struct {
@@ -118,17 +120,13 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 		},
 	}
 
-	bus := events.NewBus()
-	env.events = recordEvents(bus.Subscribe(eventsBuffer))
-	manager := certs.NewManager(env.FS, bus)
-	env.engine = engine.New(
-		engine.WithFs(env.FS),
-		engine.WithPublisher(bus),
-		engine.WithCertManager(manager),
-		engine.WithServer(server.New(manager, bus)),
-	)
+	env.bus = events.NewBus()
+	env.events = recordEvents(env.bus.Subscribe(eventsBuffer))
+	env.server = server.New(certs.NewManager(env.FS, env.bus), env.bus)
+	env.resources = generation.NewResources()
 
-	require.NoError(t, env.engine.Start(t.Context(), env.load(t, cfg)))
+	loaded := env.load(t, cfg)
+	require.NoError(t, env.apply(t, loaded, events.ServerStarted{Mappings: loaded.Mappings}))
 
 	// Shutting down closes the generation, which flushes HAR files; cleanups
 	// run in reverse order, so this happens before temp dirs are removed.
@@ -136,9 +134,9 @@ func New(t *testing.T, backend *Backend, cfg *config.UncorsConfig, opts ...Optio
 		ctx, cancel := context.WithTimeout(context.Background(), proxyShutdownWait)
 		defer cancel()
 
-		assert.NoError(t, env.engine.Shutdown(ctx))
-		env.engine.Wait()
-		bus.Close()
+		assert.NoError(t, env.server.Shutdown(ctx))
+		env.server.Wait()
+		env.bus.Close()
 		<-env.events.done
 	})
 
@@ -163,7 +161,9 @@ func (e *Env) Restart(t *testing.T, cfg *config.UncorsConfig) {
 func (e *Env) TryRestart(t *testing.T, cfg *config.UncorsConfig) error {
 	t.Helper()
 
-	return e.engine.Restart(t.Context(), e.load(t, cfg))
+	loaded := e.load(t, cfg)
+
+	return e.apply(t, loaded, events.ServerRestarted{Mappings: loaded.Mappings})
 }
 
 func (e *Env) Shutdown(t *testing.T) {
@@ -172,7 +172,7 @@ func (e *Env) Shutdown(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), proxyShutdownWait)
 	defer cancel()
 
-	require.NoError(t, e.engine.Shutdown(ctx))
+	require.NoError(t, e.server.Shutdown(ctx))
 }
 
 func (e *Env) URL(host, path string) string {
@@ -188,6 +188,22 @@ func (e *Env) RawURL(host, pathAndQuery string) string {
 
 func (e *Env) PortFor(host string) int {
 	return e.routeFor(host).port
+}
+
+func (e *Env) apply(t *testing.T, loaded *config.UncorsConfig, applied events.Event) error {
+	t.Helper()
+
+	next, err := generation.NewGeneration(
+		generation.WithFs(e.FS),
+		generation.WithPublisher(e.bus),
+		generation.WithResources(e.resources),
+		generation.WithUncorsConfig(loaded),
+	)
+	if err != nil {
+		return err
+	}
+
+	return e.server.Apply(t.Context(), next, applied)
 }
 
 func (e *Env) routeFor(host string) route {

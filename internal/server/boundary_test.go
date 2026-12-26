@@ -1,4 +1,4 @@
-package engine_test
+package server_test
 
 import (
 	"os/exec"
@@ -17,7 +17,6 @@ func TestCoreDoesNotImportTheUI(t *testing.T) {
 	}
 
 	core := []string{
-		"github.com/evg4b/uncors/internal/engine",
 		"github.com/evg4b/uncors/internal/generation",
 		"github.com/evg4b/uncors/internal/shared",
 		"github.com/evg4b/uncors/internal/server",

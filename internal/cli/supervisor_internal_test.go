@@ -268,6 +268,27 @@ func TestSuperviseReportsFailedStart(t *testing.T) {
 	assert.Empty(t, eventTypes(received))
 }
 
+func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
+	env, uncorsConfig := supervisedConfig(t)
+	uncorsConfig.Proxy = "http://loca^host:8000"
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, _ chan<- events.Command) error {
+		received = collect(subscription)
+
+		return nil
+	}
+
+	err := supervise(t.Context(), env, uncorsConfig, "", frontend)
+	require.ErrorContains(t, err, "failed to create http client")
+	assert.Empty(t, eventTypes(received))
+
+	port, err := strconv.Atoi(uncorsConfig.Mappings[0].From.Port)
+	require.NoError(t, err)
+	assert.True(t, testutils.IsPortFree(port))
+}
+
 type blockingFs struct {
 	afero.Fs
 
