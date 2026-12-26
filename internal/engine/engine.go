@@ -33,26 +33,87 @@ type Engine struct {
 }
 
 func New(options ...Option) *Engine {
-	engine := helpers.ApplyOptions(&Engine{
-		publisher: events.NoopPublisher{},
-		resources: generation.NewResources(),
-	}, options)
-
-	return engine
+	return helpers.ApplyOptions(
+		&Engine{
+			publisher: events.NoopPublisher{},
+			resources: generation.NewResources(),
+		},
+		options,
+	)
 }
 
-func (e *Engine) Start(ctx context.Context, uncorsConfig *config.UncorsConfig) error {
-	start := func(ctx context.Context, targets []server.Target) (<-chan struct{}, error) {
-		return nil, e.server.Start(ctx, targets)
+func (e *Engine) safe(ctx context.Context, action func(ctx context.Context) error) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	err := ctx.Err()
+	if err != nil {
+		return err
 	}
 
-	return e.apply(ctx, "engine.start", uncorsConfig, start, events.ServerStarted{Mappings: uncorsConfig.Mappings})
+	return action(ctx)
 }
 
-func (e *Engine) Restart(ctx context.Context, uncorsConfig *config.UncorsConfig) error {
-	served := events.ServerRestarted{Mappings: uncorsConfig.Mappings}
+func (e *Engine) Start(rawCtx context.Context, uncorsConfig *config.UncorsConfig) error {
+	return e.safe(rawCtx, func(ctx context.Context) error {
+		next, err := e.nextGeneration(uncorsConfig)
+		if err != nil {
+			return err
+		}
 
-	return e.apply(ctx, "engine.restart", uncorsConfig, e.server.Restart, served)
+		tlsHosts := httpsHosts(uncorsConfig.Mappings)
+		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
+
+		err = e.server.Start(ctx, next.Targets())
+		if err != nil {
+			e.certs.SetHosts(e.tlsHosts)
+
+			return errors.Join(err, next.Discard())
+		}
+
+		previous := e.swap(next)
+
+		e.tlsHosts = tlsHosts
+		e.certs.SetHosts(tlsHosts)
+		e.publisher.Publish(events.ServerStarted{
+			Mappings: uncorsConfig.Mappings,
+		})
+
+		return closeGeneration(ctx, previous)
+	})
+}
+
+// Restart releases the new generation and keeps the current one when the server
+// fails: server.Restart relies on it to serve the previous targets again.
+func (e *Engine) Restart(rawCtx context.Context, uncorsConfig *config.UncorsConfig) error {
+	return e.safe(rawCtx, func(ctx context.Context) error {
+		next, err := e.nextGeneration(uncorsConfig)
+		if err != nil {
+			return err
+		}
+
+		tlsHosts := httpsHosts(uncorsConfig.Mappings)
+		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
+
+		retired, err := e.server.Restart(ctx, next.Targets())
+		if err != nil {
+			e.certs.SetHosts(e.tlsHosts)
+
+			return errors.Join(err, next.Discard())
+		}
+
+		previous := e.swap(next)
+
+		e.tlsHosts = tlsHosts
+		e.certs.SetHosts(tlsHosts)
+		e.publisher.Publish(events.ServerRestarted{
+			Mappings: uncorsConfig.Mappings,
+		})
+
+		e.retire(ctx, previous, retired)
+
+		return nil
+	})
 }
 
 func (e *Engine) Shutdown(ctx context.Context) error {
@@ -70,59 +131,14 @@ func (e *Engine) Wait() {
 	e.retiring.Wait()
 }
 
-// When serve fails the new generation is released and the current one is
-// kept: server.Restart relies on it to serve the previous targets again.
-func (e *Engine) apply(
-	ctx context.Context,
-	span string,
-	uncorsConfig *config.UncorsConfig,
-	serve func(context.Context, []server.Target) (<-chan struct{}, error),
-	served events.Event,
-) error {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-
-	err := ctx.Err()
-	if err != nil {
-		return err
-	}
-
-	return telemetry.Run(ctx, span, func(ctx context.Context) error {
-		next, err := generation.NewGeneration(
-			generation.WithFs(e.fs),
-			generation.WithPublisher(e.publisher),
-			generation.WithVersion(e.version),
-			generation.WithResources(e.resources),
-			generation.WithUncorsConfig(uncorsConfig),
-		)
-		if err != nil {
-			return err
-		}
-
-		tlsHosts := httpsHosts(uncorsConfig.Mappings)
-		e.certs.SetHosts(slices.Concat(e.tlsHosts, tlsHosts))
-
-		retired, err := serve(ctx, next.Targets())
-		if err != nil {
-			e.certs.SetHosts(e.tlsHosts)
-
-			return errors.Join(err, next.Discard())
-		}
-
-		previous := e.swap(next)
-
-		e.tlsHosts = tlsHosts
-		e.certs.SetHosts(tlsHosts)
-		e.publisher.Publish(served)
-
-		if retired == nil {
-			return closeGeneration(ctx, previous)
-		}
-
-		e.retire(ctx, previous, retired)
-
-		return nil
-	})
+func (e *Engine) nextGeneration(uncorsConfig *config.UncorsConfig) (*generation.Generation, error) {
+	return generation.NewGeneration(
+		generation.WithFs(e.fs),
+		generation.WithPublisher(e.publisher),
+		generation.WithVersion(e.version),
+		generation.WithResources(e.resources),
+		generation.WithUncorsConfig(uncorsConfig),
+	)
 }
 
 func (e *Engine) retire(ctx context.Context, previous *generation.Generation, retired <-chan struct{}) {
@@ -175,11 +191,19 @@ func httpsHosts(mappings config.Mappings) []string {
 }
 
 func closeGeneration(ctx context.Context, instance *generation.Generation) error {
+	ctx, span := telemetry.Start(ctx, "generation.close")
+	defer span.End()
+
 	if instance == nil {
 		return nil
 	}
 
-	return telemetry.Run(ctx, "generation.close", func(context.Context) error {
-		return instance.Close()
-	})
+	err := instance.Close()
+	if err != nil {
+		telemetry.Fail(span, err)
+
+		return err
+	}
+
+	return nil
 }
