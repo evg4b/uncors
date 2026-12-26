@@ -77,7 +77,17 @@ func supervise(
 
 	supervisor.watchConfig(ctx)
 
-	err := supervisor.apply(ctx, uncorsConfig, events.ServerStarted{Mappings: uncorsConfig.Mappings})
+	initial, err := generation.NewGeneration(
+		generation.WithFs(env.Fs),
+		generation.WithPublisher(bus),
+		generation.WithVersion(env.Build.Version()),
+		generation.WithResources(supervisor.resources),
+		generation.WithUncorsConfig(uncorsConfig),
+	)
+	if err == nil {
+		err = supervisor.server.Apply(ctx, initial, events.ServerStarted{Mappings: uncorsConfig.Mappings})
+	}
+
 	if err != nil {
 		bus.Close()
 
@@ -193,28 +203,24 @@ func (s *supervisor) onSignal(sig os.Signal) {
 	}
 }
 
-func (s *supervisor) apply(ctx context.Context, uncorsConfig *config.UncorsConfig, applied events.Event) error {
-	next, err := generation.NewGeneration(
-		generation.WithFs(s.env.Fs),
-		generation.WithPublisher(s.bus),
-		generation.WithVersion(s.env.Build.Version()),
-		generation.WithResources(s.resources),
-		generation.WithUncorsConfig(uncorsConfig),
-	)
-	if err != nil {
-		return err
-	}
-
-	return s.server.Apply(ctx, next, applied)
-}
-
 func (s *supervisor) reload(ctx context.Context) {
 	ctx, span := telemetry.Start(ctx, "supervisor.reload")
 	defer span.End()
 
 	uncorsConfig, _, err := config.LoadConfiguration(ctx, s.env.Fs, nil, s.env.Args)
 	if err == nil {
-		err = s.apply(ctx, uncorsConfig, events.ServerRestarted{Mappings: uncorsConfig.Mappings})
+		var next *generation.Generation
+
+		next, err = generation.NewGeneration(
+			generation.WithFs(s.env.Fs),
+			generation.WithPublisher(s.bus),
+			generation.WithVersion(s.env.Build.Version()),
+			generation.WithResources(s.resources),
+			generation.WithUncorsConfig(uncorsConfig),
+		)
+		if err == nil {
+			err = s.server.Apply(ctx, next, events.ServerRestarted{Mappings: uncorsConfig.Mappings})
+		}
 	}
 
 	telemetry.ConfigReloaded(ctx, err)
