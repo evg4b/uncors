@@ -18,6 +18,8 @@ func TestCoreDoesNotImportTheUI(t *testing.T) {
 
 	core := []string{
 		"github.com/evg4b/uncors/internal/engine",
+		"github.com/evg4b/uncors/internal/generation",
+		"github.com/evg4b/uncors/internal/shared",
 		"github.com/evg4b/uncors/internal/server",
 		"github.com/evg4b/uncors/internal/certs",
 		"github.com/evg4b/uncors/internal/events",

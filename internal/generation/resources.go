@@ -3,8 +3,8 @@ package generation
 import (
 	"net/http"
 
-	"github.com/evg4b/uncors/internal/engine/shared"
 	"github.com/evg4b/uncors/internal/handler/cache"
+	"github.com/evg4b/uncors/internal/shared"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	harlib "github.com/evg4b/uncors/pkg/har"
 )

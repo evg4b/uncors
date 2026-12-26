@@ -11,7 +11,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/engine/shared"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/cache"
 	"github.com/evg4b/uncors/internal/handler/har"
@@ -25,6 +24,7 @@ import (
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/internal/shared"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/spf13/afero"

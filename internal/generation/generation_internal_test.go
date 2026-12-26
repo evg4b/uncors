@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/config"
-	"github.com/evg4b/uncors/internal/engine/shared"
+	"github.com/evg4b/uncors/internal/shared"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/spf13/afero"
