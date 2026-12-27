@@ -250,7 +250,8 @@ A new config option:
 
 ## Testing
 
-- Unit tests sit next to the code and use mocks generated with `minimock`.
+- Unit tests sit next to the code and use mocks generated with `minimock`
+  (`make generate`; not committed).
 - `tests/integration` holds end-to-end tests with real sockets and TLS; run
   them with `make test-integration`. The harness (`testing/integration`) loads
   the config through `config.LoadConfiguration` and serves it with a
