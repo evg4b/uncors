@@ -78,7 +78,7 @@ make stories          # update the TUI story snapshots
 The same without Make:
 
 ```bash
-go generate ./testing/mocks
+go generate ./internal/...
 go test -race ./...
 go build -tags release .
 golangci-lint run
@@ -103,7 +103,7 @@ Put unit tests in `_test.go` files next to the code. Integration tests live in
 The mocks (`testing/mocks/*_mock.go`) are not committed. The Make targets
 generate them before building, testing, and linting; after a fresh clone, run
 `make generate` before calling `go test` directly or opening the project in an
-IDE. To add a mock, add a `go:generate` line to `testing/mocks/generate.go`.
+IDE. To add a mock, add a `go:generate` line under the interface.
 
 ## TUI stories
 

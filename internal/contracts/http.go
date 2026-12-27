@@ -15,6 +15,7 @@ type RequestData struct {
 
 type Request = http.Request
 
+//go:generate go tool minimock -g -i github.com/evg4b/uncors/internal/contracts.Handler -o ../../testing/mocks/handler_mock.go -n HandlerMock -p mocks
 type Handler interface {
 	ServeHTTP(writer ResponseWriter, request *Request) error
 }

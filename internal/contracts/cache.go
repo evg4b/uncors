@@ -15,6 +15,7 @@ type CachedResponse struct {
 	Stored  time.Time
 }
 
+//go:generate go tool minimock -g -i github.com/evg4b/uncors/internal/contracts.Cache -o ../../testing/mocks/cache_mock.go -n CacheMock -p mocks
 type Cache interface {
 	Get(key string) (CachedResponse, bool)
 	Set(key string, value CachedResponse) bool

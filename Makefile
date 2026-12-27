@@ -35,7 +35,7 @@ help:
 ## generate: Generate the mocks in testing/mocks
 generate:
 	@gum style --foreground 11 "Generating mocks..."
-	@$(GO) generate ./testing/mocks
+	@$(GO) generate ./internal/...
 
 ## format: Format code using gofmt, gofumpt, and golangci-lint
 format: generate

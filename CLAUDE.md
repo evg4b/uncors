@@ -62,8 +62,8 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
   functional options (`helpers.ApplyOptions`).
 - Use the injected `afero.Fs`, never `os`.
 - YAML tags are kebab-case.
-- Mocks: minimock into `testing/mocks`, not committed; add them to
-  `testing/mocks/generate.go`. Snapshots: go-snaps. Helpers:
+- Mocks: minimock into `testing/mocks`, not committed; the `go:generate`
+  line goes under the interface. Snapshots: go-snaps. Helpers:
   `testing/testutils`. TUI stories: `testing/stories`.
 - Commit prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`.
 - No `//nolint`: fix the finding, or add a path- and rule-scoped exclusion to
