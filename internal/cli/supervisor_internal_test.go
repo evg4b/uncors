@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -267,6 +268,27 @@ func TestSuperviseReportsFailedStart(t *testing.T) {
 	assert.Empty(t, eventTypes(received))
 }
 
+func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
+	env, uncorsConfig := supervisedConfig(t)
+	uncorsConfig.Proxy = "http://loca^host:8000"
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, _ chan<- events.Command) error {
+		received = collect(subscription)
+
+		return nil
+	}
+
+	err := supervise(t.Context(), env, uncorsConfig, "", frontend)
+	require.ErrorContains(t, err, "failed to create http client")
+	assert.Empty(t, eventTypes(received))
+
+	port, err := strconv.Atoi(uncorsConfig.Mappings[0].From.Port)
+	require.NoError(t, err)
+	assert.True(t, testutils.IsPortFree(port))
+}
+
 type blockingFs struct {
 	afero.Fs
 
@@ -298,6 +320,7 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 
 	for name, stop := range stops {
 		t.Run(name, func(t *testing.T) {
+			spans := testutils.Telemetry(t).Spans
 			env, uncorsConfig := supervisedConfig(t)
 			fs := &blockingFs{
 				Fs:      env.Fs,
@@ -306,7 +329,8 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 			}
 			env.Fs = fs
 
-			defer close(fs.release)
+			release := sync.OnceFunc(func() { close(fs.release) })
+			defer release()
 
 			var received []events.Event
 
@@ -346,6 +370,15 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 			port, err := strconv.Atoi(uncorsConfig.Mappings[0].From.Port)
 			require.NoError(t, err)
 			assert.True(t, testutils.IsPortFree(port))
+
+			release()
+
+			require.Eventually(t, func() bool {
+				return slices.ContainsFunc(spans.Ended(), func(span sdktrace.ReadOnlySpan) bool {
+					return span.Name() == "supervisor.reload"
+				})
+			}, 5*time.Second, 10*time.Millisecond, "the interrupted reload did not finish")
+			assert.True(t, testutils.IsPortFree(port), "a reload finished after the shutdown must not listen again")
 		})
 	}
 }

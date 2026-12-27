@@ -1,4 +1,4 @@
-package engine
+package generation
 
 import "github.com/evg4b/uncors/internal/contracts"
 

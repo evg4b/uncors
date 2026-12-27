@@ -183,7 +183,7 @@ func TestRequestAttribution(t *testing.T) {
 	})
 }
 
-func TestEngineAnnouncesStart(t *testing.T) {
+func TestServerAnnouncesStart(t *testing.T) {
 	env := newEnv(t)
 
 	var received []events.Event

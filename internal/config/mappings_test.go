@@ -375,6 +375,54 @@ func TestMappings_GroupByPort(t *testing.T) {
 	})
 }
 
+func TestMappings_HTTPSHosts(t *testing.T) {
+	tests := []struct {
+		name     string
+		mappings config.Mappings
+		expected []string
+	}{
+		{
+			name:     "no mappings",
+			mappings: nil,
+			expected: []string{},
+		},
+		{
+			name: "http mappings only",
+			mappings: config.Mappings{
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
+			},
+			expected: []string{},
+		},
+		{
+			name: "https hosts in order and without ports",
+			mappings: config.Mappings{
+				{
+					From: hosts.Parse("https://two.local:8443"),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Localhost.HTTP(),
+					To:   hosts.Github.HTTPS(),
+				},
+				{
+					From: hosts.Parse("https://one.local"),
+					To:   hosts.Github.HTTP(),
+				},
+			},
+			expected: []string{"two.local", "one.local"},
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			assert.Equal(t, testCase.expected, testCase.mappings.HTTPSHosts())
+		})
+	}
+}
+
 func TestMappingsStringKeepsOrderAndOwnDetails(t *testing.T) {
 	mappings := config.Mappings{
 		{

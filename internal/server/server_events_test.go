@@ -5,15 +5,14 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -37,11 +36,12 @@ func TestServerPublishesRequestEvents(t *testing.T) {
 	})
 
 	port := testutils.GetFreePorts(t, 1)[0]
-	instance := server.New(certs.NewManager(afero.NewMemMapFs(), bus).GetCertificate, bus)
-	require.NoError(t, instance.Start(t.Context(), []server.Target{{
+	instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), bus)
+	require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{{
 		Address: hosts.Loopback.Port(port).String(),
 		Handler: claiming,
-	}}))
+	}}), events.ServerStarted{}))
+	require.Equal(t, events.ServerStarted{}, <-subscription.Events())
 
 	defer func() {
 		require.NoError(t, instance.Close())

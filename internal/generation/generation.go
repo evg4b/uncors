@@ -1,7 +1,6 @@
-package engine
+package generation
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -22,20 +21,20 @@ import (
 	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/handler/script"
 	"github.com/evg4b/uncors/internal/handler/static"
+	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/telemetry"
+	"github.com/evg4b/uncors/internal/shared"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 type Generation struct {
 	fs          afero.Fs
 	publisher   events.Publisher
 	version     string
-	resources   *resources
+	resources   *Resources
 	cacheConfig *config.CacheConfig
 	cacheStore  contracts.Cache
 	proxyURL    string
@@ -45,37 +44,23 @@ type Generation struct {
 	releases []func(discard bool) error
 }
 
-var _ router.Factory = (*Generation)(nil)
+var (
+	_ router.Factory    = (*Generation)(nil)
+	_ server.Generation = (*Generation)(nil)
+)
 
-func (e *Engine) BuildGeneration(uncorsConfig *config.UncorsConfig) (*Generation, error) {
-	return e.buildGeneration(context.Background(), uncorsConfig)
-}
-
-func (e *Engine) buildGeneration(ctx context.Context, uncorsConfig *config.UncorsConfig) (*Generation, error) {
-	_, span := telemetry.Start(ctx, "engine.build_generation")
-	defer span.End()
-
-	span.SetAttributes(attribute.Int("uncors.mappings", len(uncorsConfig.Mappings)))
-
-	generation := &Generation{
-		fs:          e.fs,
-		publisher:   e.publisher,
-		version:     e.version,
-		resources:   e.resources,
-		cacheConfig: &uncorsConfig.Config.Cache,
-		proxyURL:    uncorsConfig.Proxy,
+func NewGeneration(generationOptions ...Option) (*Generation, error) {
+	instance := &Generation{
+		publisher: events.NoopPublisher{},
+		resources: NewResources(),
 	}
 
-	targets, err := generation.build(uncorsConfig)
+	_, err := helpers.ApplyOptionsWithError(instance, generationOptions)
 	if err != nil {
-		telemetry.Fail(span, err)
-
-		return nil, errors.Join(err, generation.Discard())
+		return nil, errors.Join(err, instance.Discard())
 	}
 
-	generation.targets = targets
-
-	return generation, nil
+	return instance, nil
 }
 
 func (g *Generation) Targets() []server.Target {
@@ -183,15 +168,19 @@ func (g *Generation) openClient() error {
 	return nil
 }
 
+func hasCache(mappings config.Mappings) bool {
+	return slices.ContainsFunc(mappings, func(mapping config.Mapping) bool {
+		return len(mapping.Cache) > 0
+	})
+}
+
 func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, error) {
 	err := g.openClient()
 	if err != nil {
 		return nil, err
 	}
 
-	if slices.ContainsFunc(uncorsConfig.Mappings, func(mapping config.Mapping) bool {
-		return len(mapping.Cache) > 0
-	}) {
+	if hasCache(uncorsConfig.Mappings) {
 		err = g.openCache()
 		if err != nil {
 			return nil, err
@@ -215,20 +204,21 @@ func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, 
 			Address:   net.JoinHostPort(config.ListenAddress(), strconv.Itoa(group.Port)),
 			Handler:   handler,
 			EnableTLS: group.Scheme == "https",
+			TLSHosts:  group.Mappings.HTTPSHosts(),
 		})
 	}
 
 	return targets, nil
 }
 
-func acquire[T any](generation *Generation, pool *shared[T], key string, create func() (T, error)) (T, error) {
-	value, err := pool.acquire(key, create)
+func acquire[T any](generation *Generation, pool *shared.Shared[T], key string, create func() (T, error)) (T, error) {
+	value, err := pool.Acquire(key, create)
 	if err != nil {
 		return value, err
 	}
 
 	generation.releases = append(generation.releases, func(discard bool) error {
-		return pool.release(key, discard)
+		return pool.Release(key, discard)
 	})
 
 	return value, nil

@@ -139,18 +139,6 @@ func StartRequest(request *http.Request, name string) (*http.Request, trace.Span
 	return request.WithContext(ctx), span
 }
 
-// Run runs fn in a span and records the error it returns. It is for cold
-// paths: fn is a closure.
-func Run(ctx context.Context, name string, fn func(context.Context) error) error {
-	ctx, span := Start(ctx, name)
-	defer span.End()
-
-	err := fn(ctx)
-	Fail(span, err)
-
-	return err
-}
-
 // Fail marks the span as failed. A cancelled context is not a failure: the
 // client went away.
 func Fail(span trace.Span, err error) {

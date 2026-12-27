@@ -1,4 +1,4 @@
-package engine
+package shared
 
 import (
 	"errors"
@@ -13,7 +13,7 @@ var errCreate = errors.New("create failed")
 func TestShared(t *testing.T) {
 	var closed []string
 
-	pool := newShared(func(value string, discard bool) error {
+	pool := New(func(value string, discard bool) error {
 		if discard {
 			value += " discarded"
 		}
@@ -27,21 +27,27 @@ func TestShared(t *testing.T) {
 		return func() (string, error) { return value, nil }
 	}
 
-	first, err := pool.acquire("key", create("first"))
+	first, err := pool.Acquire("key", create("first"))
 	require.NoError(t, err)
 
-	second, err := pool.acquire("key", create("second"))
+	second, err := pool.Acquire("key", create("second"))
 	require.NoError(t, err)
 	assert.Equal(t, "first", second, "a held key returns the existing value")
 	assert.Equal(t, "first", first)
+	assert.Equal(t, map[string]TestSharedEntry[string]{
+		"key": {
+			value: "first",
+			refs:  2,
+		},
+	}, pool.Entries())
 
-	require.NoError(t, pool.release("key", false))
+	require.NoError(t, pool.Release("key", false))
 	assert.Empty(t, closed, "the value stays open while a holder is left")
 
-	require.NoError(t, pool.release("key", true))
+	require.NoError(t, pool.Release("key", true))
 	assert.Equal(t, []string{"first discarded"}, closed)
 
-	_, err = pool.acquire("broken", func() (string, error) { return "", errCreate })
+	_, err = pool.Acquire("broken", func() (string, error) { return "", errCreate })
 	require.ErrorIs(t, err, errCreate)
-	assert.Empty(t, pool.entries)
+	assert.Empty(t, pool.Entries())
 }

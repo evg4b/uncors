@@ -18,6 +18,7 @@ import (
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
+	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
@@ -92,7 +93,7 @@ func newClient() *http.Client {
 func newInstance(t *testing.T) *server.Server {
 	t.Helper()
 
-	instance := server.New(certs.NewManager(afero.NewOsFs(), events.NoopPublisher{}).GetCertificate, events.NewBus())
+	instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), events.NewBus())
 
 	t.Cleanup(func() {
 		assert.NoError(t, instance.Close())
@@ -115,7 +116,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		client := newClient()
 		url := hosts.Loopback.HTTPPort(port).String()
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{target(port, respond("first"))}))
+		first := newStub([]server.Target{target(port, respond("first"))})
+		require.NoError(t, instance.Apply(t.Context(), first, events.ServerStarted{}))
 
 		body, err := get(t, client, url)
 		require.NoError(t, err)
@@ -126,7 +128,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 
 		defer conn.Close()
 
-		retired, err := instance.Restart(t.Context(), []server.Target{target(port, respond("second"))})
+		second := newStub([]server.Target{target(port, respond("second"))})
+		err = instance.Apply(t.Context(), second, events.ServerRestarted{})
 		require.NoError(t, err)
 
 		body, err = get(t, client, url)
@@ -145,13 +148,13 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "second", string(raw))
 
-		testutils.WaitClosed(t, retired)
+		testutils.WaitClosed(t, first.closed)
 	})
 
 	t.Run("a restart cuts off in-flight requests", func(t *testing.T) {
 		port := testutils.GetFreePort(t)
 		publisher := &testutils.EventRecorder{}
-		instance := server.New(nil, publisher)
+		instance := server.New(mocks.NewCertsManagerMock(t).SetHostsMock.Return(), publisher)
 		url := hosts.Loopback.HTTPPort(port).String()
 		slow := newBlocking()
 
@@ -159,7 +162,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 			assert.NoError(t, instance.Close())
 		})
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{target(port, slow)}))
+		first := newStub([]server.Target{target(port, slow)})
+		require.NoError(t, instance.Apply(t.Context(), first, events.ServerStarted{}))
 
 		result := make(chan error, 1)
 
@@ -170,10 +174,11 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 
 		<-slow.entered
 
-		retired, err := instance.Restart(t.Context(), []server.Target{target(port, respond("second"))})
+		second := newStub([]server.Target{target(port, respond("second"))})
+		err := instance.Apply(t.Context(), second, events.ServerRestarted{})
 		require.NoError(t, err)
 		require.Error(t, <-result)
-		testutils.WaitClosed(t, retired)
+		testutils.WaitClosed(t, first.closed)
 
 		body, err := get(t, newClient(), url)
 		require.NoError(t, err)
@@ -190,7 +195,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		instance := newInstance(t)
 		slow := newBlocking()
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{target(ports[0], slow)}))
+		first := newStub([]server.Target{target(ports[0], slow)})
+		require.NoError(t, instance.Apply(t.Context(), first, events.ServerStarted{}))
 
 		result := make(chan error, 1)
 
@@ -201,7 +207,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 
 		<-slow.entered
 
-		retired, err := instance.Restart(t.Context(), []server.Target{target(ports[1], respond("second"))})
+		second := newStub([]server.Target{target(ports[1], respond("second"))})
+		err := instance.Apply(t.Context(), second, events.ServerRestarted{})
 		require.NoError(t, err)
 		require.Error(t, <-result)
 
@@ -211,7 +218,7 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "second", body)
 
-		testutils.WaitClosed(t, retired)
+		testutils.WaitClosed(t, first.closed)
 	})
 
 	t.Run("shutdown does not wait for the previous targets to drain", func(t *testing.T) {
@@ -224,7 +231,8 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 
 		server.SetShutdownTimeout(instance, time.Minute)
 
-		require.NoError(t, instance.Start(t.Context(), []server.Target{target(port, slow)}))
+		first := newStub([]server.Target{target(port, slow)})
+		require.NoError(t, instance.Apply(t.Context(), first, events.ServerStarted{}))
 
 		go func() {
 			_, _ = get(t, newClient(), hosts.Loopback.HTTPPort(port).String())
@@ -232,14 +240,15 @@ func TestRestartKeepsUnchangedListeners(t *testing.T) {
 
 		<-slow.entered
 
-		retired, err := instance.Restart(t.Context(), []server.Target{target(port, respond("second"))})
+		second := newStub([]server.Target{target(port, respond("second"))})
+		err := instance.Apply(t.Context(), second, events.ServerRestarted{})
 		require.NoError(t, err)
 
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
 
 		require.Error(t, instance.Shutdown(ctx))
-		testutils.WaitClosed(t, retired)
+		testutils.WaitClosed(t, first.closed)
 	})
 }
 
@@ -259,9 +268,8 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	pool.AddCert(caCert)
 
 	manager := certs.NewManager(fs, events.NoopPublisher{})
-	manager.SetHosts([]string{"127.0.0.1"})
 
-	instance := server.New(manager.GetCertificate, events.NewBus())
+	instance := server.New(manager, events.NewBus())
 
 	defer func() {
 		assert.NoError(t, instance.Close())
@@ -271,6 +279,7 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	plain := target(port, respond("plain"))
 	secure := target(port, respond("secure"))
 	secure.EnableTLS = true
+	secure.TLSHosts = []string{"127.0.0.1"}
 
 	httpsClient := &http.Client{Transport: &http.Transport{
 		TLSClientConfig: &tls.Config{
@@ -282,13 +291,13 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	httpURL := hosts.Loopback.HTTPPort(port).String()
 	httpsURL := hosts.Loopback.HTTPSPort(port).String()
 
-	require.NoError(t, instance.Start(t.Context(), []server.Target{plain}))
+	require.NoError(t, instance.Apply(t.Context(), newStub([]server.Target{plain}), events.ServerStarted{}))
 
 	body, err := get(t, newClient(), httpURL)
 	require.NoError(t, err)
 	assert.Equal(t, "plain", body)
 
-	_, err = instance.Restart(t.Context(), []server.Target{secure})
+	err = instance.Apply(t.Context(), newStub([]server.Target{secure}), events.ServerRestarted{})
 	require.NoError(t, err)
 
 	body, err = get(t, httpsClient, httpsURL)
@@ -299,7 +308,7 @@ func TestRestartSwitchesSchemeOnTheSamePort(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, body, "HTTP request to an HTTPS server")
 
-	_, err = instance.Restart(t.Context(), []server.Target{plain})
+	err = instance.Apply(t.Context(), newStub([]server.Target{plain}), events.ServerRestarted{})
 	require.NoError(t, err)
 
 	body, err = get(t, newClient(), httpURL)

@@ -11,7 +11,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/engine"
+	"github.com/evg4b/uncors/internal/generation"
 	"github.com/evg4b/uncors/internal/handler/cache"
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/handler/router"
@@ -50,20 +50,23 @@ var (
 	csrfHeader   = "X-CSRF-Token"
 )
 
-func newGeneration(t *testing.T, fs afero.Fs) *engine.Generation {
+func newGeneration(t *testing.T, fs afero.Fs) *generation.Generation {
 	t.Helper()
 
-	generation := lo.Must(engine.New(fs).BuildGeneration(&config.UncorsConfig{}))
+	instance := lo.Must(generation.NewGeneration(
+		generation.WithFs(fs),
+		generation.WithUncorsConfig(&config.UncorsConfig{}),
+	))
 
 	t.Cleanup(func() {
-		require.NoError(t, generation.Close())
+		require.NoError(t, instance.Close())
 	})
 
-	return generation
+	return instance
 }
 
 type testFactory struct {
-	*engine.Generation
+	*generation.Generation
 
 	proxy contracts.Handler
 	cache func(globs config.CacheGlobs) contracts.Middleware

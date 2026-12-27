@@ -84,6 +84,18 @@ func (m Mappings) GroupByPort() (PortGroups, error) {
 	return result, nil
 }
 
+func (m Mappings) HTTPSHosts() []string {
+	hosts := make([]string, 0, len(m))
+
+	for _, mapping := range m {
+		if mapping.From.Scheme == httpsScheme {
+			hosts = append(hosts, mapping.From.Hostname)
+		}
+	}
+
+	return hosts
+}
+
 func listenPort(host urlt.Host) (int, error) {
 	if host.Port != "" {
 		return strconv.Atoi(host.Port)
