@@ -3,6 +3,7 @@ version: 2
 project_name: uncors
 before:
   hooks:
+    - go generate ./internal/...
     - go mod tidy
 builds:
   - goos:

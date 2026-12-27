@@ -65,6 +65,7 @@ make check            # format, test, build
 make test             # unit tests with the race detector
 make test-integration # end-to-end tests with real sockets and TLS
 make test-cover       # tests with a coverage report in coverage.out
+make generate         # generate the mocks in testing/mocks
 make format           # gofmt, gofumpt, golangci-lint --fix
 make build            # compile all packages
 make build-release    # build the uncors binary
@@ -77,6 +78,7 @@ make stories          # update the TUI story snapshots
 The same without Make:
 
 ```bash
+go generate ./internal/...
 go test -race ./...
 go build -tags release .
 golangci-lint run
@@ -97,6 +99,11 @@ golangci-lint run --build-tags release
 
 Put unit tests in `_test.go` files next to the code. Integration tests live in
 `tests/integration` and use the `integration` build tag.
+
+The mocks (`testing/mocks/*_mock.go`) are not committed. The Make targets
+generate them before building, testing, and linting; after a fresh clone, run
+`make generate` before calling `go test` directly or opening the project in an
+IDE. To add a mock, add a `go:generate` line under the interface.
 
 ## TUI stories
 

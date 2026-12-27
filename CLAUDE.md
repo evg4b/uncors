@@ -9,6 +9,7 @@ requests, and records HAR files. Details: `ARCHITECTURE.md`, `CONTRIBUTING.md`.
 ```bash
 make check              # format + test + build (build only compiles packages)
 make test               # Unit tests with -race
+make generate           # Generate the mocks; needed before a bare `go test`
 make test-integration   # tests/integration, -tags integration (server + real sockets + TLS)
 make test-release       # Unit tests with -tags release
 make build-release      # Build the ./uncors binary
@@ -61,7 +62,8 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
   functional options (`helpers.ApplyOptions`).
 - Use the injected `afero.Fs`, never `os`.
 - YAML tags are kebab-case.
-- Mocks: minimock into `testing/mocks`. Snapshots: go-snaps. Helpers:
+- Mocks: minimock into `testing/mocks`, not committed; the `go:generate`
+  line goes under the interface. Snapshots: go-snaps. Helpers:
   `testing/testutils`. TUI stories: `testing/stories`.
 - Commit prefixes: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`.
 - No `//nolint`: fix the finding, or add a path- and rule-scoped exclusion to
