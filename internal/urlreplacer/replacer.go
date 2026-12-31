@@ -17,8 +17,6 @@ var (
 	ErrInvalidTargetURL   = errors.New("target host is invalid")
 	ErrURLNotMatched      = errors.New("is not matched")
 	ErrDuplicateSourceKey = errors.New("source url contains duplicate placeholder key")
-	ErrURLHasPath         = errors.New("url must not have a path")
-	ErrURLHasQuery        = errors.New("url must not have query parameters")
 )
 
 type hook = func(string) string
@@ -160,10 +158,6 @@ func (r *Replacer) IsTargetSecure() bool {
 	}
 
 	return false
-}
-
-func (r *Replacer) IsMatched(source string) bool {
-	return r.regexp.MatchString(source)
 }
 
 func isSecure(scheme string) bool {
