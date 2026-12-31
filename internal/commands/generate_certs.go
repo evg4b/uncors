@@ -6,12 +6,8 @@ import (
 	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/tui/render"
 	"github.com/spf13/afero"
-	"github.com/spf13/pflag"
 )
-
-const defaultValidityDays = 365
 
 type GenerateCertsCommand struct {
 	validityDays int
@@ -23,12 +19,6 @@ type GenerateCertsCommand struct {
 
 func NewGenerateCertsCommand(options ...Option) *GenerateCertsCommand {
 	return helpers.ApplyOptions(&GenerateCertsCommand{}, options)
-}
-
-func (c *GenerateCertsCommand) DefineFlags(flags *pflag.FlagSet, version string) {
-	flags.Usage = func() { render.PrintUsage(flags, version) }
-	flags.IntVar(&c.validityDays, "validity-days", defaultValidityDays, "Certificate validity period in days")
-	flags.BoolVar(&c.force, "force", false, "Force overwrite existing CA certificates")
 }
 
 func (c *GenerateCertsCommand) Execute() error {

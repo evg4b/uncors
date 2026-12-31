@@ -22,6 +22,5 @@ func defaultConfig() *UncorsConfig {
 				Methods:        []string{http.MethodGet},
 			},
 		},
-		Interactive: true,
 	}
 }

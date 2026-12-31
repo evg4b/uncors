@@ -14,12 +14,14 @@ browser accepts them.
 
 | Package                | Responsibility                                                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `main.go`              | Dispatches to `generate-certs` or the main command.                                                                                  |
-| `internal/cli`         | Command entry points (`RunUncors`, `GenerateCerts`), the supervisor that owns the server, and the two frontends.                     |
+| `main.go`              | Resolves the version and runs `cmd`.                                                                                                 |
+| `cmd`                  | Cobra commands: flags and wiring for the main command and `generate-certs`.                                                          |
+| `internal/supervisor`  | Builds generations and owns the server, reloads, signals, and the version check.                                                     |
+| `internal/frontends`   | The `Frontend` interface and its interactive and headless implementations.                                                           |
 | `internal/commands`    | The `generate-certs` command implementation.                                                                                         |
 | `internal/generation`  | `Generation`: everything built from one config; `Resources`: what a reload preserves (HTTP clients, caches, HAR writers, replacers). |
 | `internal/shared`      | The reference-counted pool behind `Resources`.                                                                                       |
-| `internal/config`      | Flag parsing, YAML loading, normalization, validation, and the file watcher.                                                         |
+| `internal/config`      | YAML loading (`Manager`), normalization, validation, and the file watcher.                                                           |
 | `internal/handler`     | Router, handlers, and middleware (see below).                                                                                        |
 | `internal/server`      | Serves a `Generation` and swaps it on reload: listeners, and the per-request scope.                                                  |
 | `internal/certs`       | The local CA and the host certificates signed with it on the first TLS handshake.                                                    |
@@ -30,16 +32,16 @@ browser accepts them.
 | `internal/tui`         | The interactive Bubble Tea UI: the app model and its widgets.                                                                        |
 | `internal/tui/render`  | Line formatting and console output shared by both frontends and the CLI commands; no Bubble Tea.                                     |
 | `internal/tui/styles`  | Colors and block styles used by `render` and the widgets.                                                                            |
-| `internal/version`     | Checks GitHub for a newer release at startup.                                                                                        |
+| `internal/version`     | The running version, and the check for a newer release on GitHub at startup.                                                         |
 | `pkg/urlt`             | A fork of `net/url` with placeholder support.                                                                                        |
 | `pkg/har`              | HAR 1.2 types, builders from `net/http`, and the file `Writer`; imports nothing from `internal`.                                     |
 | `testing/`, `tests/`   | Shared test helpers and mocks; integration and schema tests.                                                                         |
 
 ## Configuration
 
-`config.LoadConfiguration` parses flags with `pflag`, decodes the YAML file
-with `gopkg.in/yaml.v3`, applies flag overrides, normalizes mappings, and
-validates the result in Go code. Validation also checks that referenced files
+`cmd` parses flags with `cobra` and passes them to `config.Manager`. Its `Load`
+decodes the YAML file with `gopkg.in/yaml.v3`, applies flag overrides, normalizes
+mappings, and validates the result in Go code. Validation also checks that referenced files
 and directories exist and that the local CA exists when an HTTPS mapping is
 configured.
 
@@ -83,7 +85,7 @@ A reload does not close the proxy:
 ## Core, supervisor, and frontends
 
 ```
-cli.RunUncors ─► supervisor ──Apply(generation)/Shutdown──► server.Server ──► router, handlers
+cmd.Execute   ─► supervisor ──Apply(generation)/Shutdown──► server.Server ──► router, handlers
                     ▲   │                                      │
    Restart/Shutdown │   │ ServerStopped, ReloadFailed,         │ ServerStarted/Restarted,
                     │   ▼ NewVersionAvailable                  ▼ RequestStarted/Completed
@@ -95,17 +97,19 @@ cli.RunUncors ─► supervisor ──Apply(generation)/Shutdown──► server
   has no UI dependency; `TestCoreDoesNotImportTheUI` enforces it.
   It reports only by publishing events, so tests can run it with a bus
   subscription and no frontend.
-- The supervisor (`internal/cli`) is the only component that builds generations
+- The supervisor (`internal/supervisor`) is the only component that builds generations
   and starts, reloads, and stops the server. It reacts to frontend commands
   (`events.Restart`, `events.Shutdown`), config file changes, OS signals, and
   context cancellation, and runs the version check. Reloads run one at a time on
   their own goroutine; requests that arrive during one are merged into a single
   follow-up reload.
 - A frontend runs on its own goroutine and only renders events
-  (`render.EventRenderer`) and sends commands. It subscribes before the server
-  starts. `ServerStopped` is the last event; the bus closes after it. If the
-  server fails to start, the bus closes without it. If the frontend exits on
-  its own, the supervisor shuts down.
+  (`render.EventRenderer`) and sends commands. The supervisor subscribes
+  it before the server starts. `ServerStopped` is the last event; the
+  supervisor then finishes the subscription, which closes once the queued events
+  are read. If the server fails to start, that happens without `ServerStopped`.
+  If the frontend exits on its own, the supervisor shuts down. `cmd` creates and
+  closes the bus.
 - Failures the user must act on (HAR writes, the config watcher, TLS
   certificates, cut-off requests) are published as `events.Notice`; the core
   never writes to the terminal.
@@ -251,7 +255,7 @@ A new config option:
   (`make generate`; not committed).
 - `tests/integration` holds end-to-end tests with real sockets and TLS; run
   them with `make test-integration`. The harness (`testing/integration`) loads
-  the config through `config.LoadConfiguration` and serves it with a
+  the config through `config.Manager` and serves it with a
   `server.Server` directly, with no CLI or frontend, and records every bus
   event: `Env.DoTracked` returns a request's `RequestStarted` and
   `RequestCompleted`, `Env.Events` everything published.

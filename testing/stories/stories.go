@@ -11,6 +11,7 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/tui"
+	"github.com/evg4b/uncors/internal/version"
 )
 
 const (
@@ -32,6 +33,8 @@ type Story struct {
 var errReload = errors.New("mappings[0].from: invalid URL")
 
 func Stories() []Story {
+	version.InitializeVersion(storyVersion)
+
 	return []Story{
 		{Name: "styles/palette", New: func() tea.Model {
 			return &paletteModel{}

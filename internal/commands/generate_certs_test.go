@@ -2,6 +2,7 @@ package commands_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,16 +12,15 @@ import (
 	"github.com/evg4b/uncors/internal/tui/render"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/spf13/afero"
-	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 const (
-	configDir  = ".config"
-	caCertFile = "ca.crt"
-	caKeyFile  = "ca.key"
-	version    = "v0.0.0"
+	configDir    = ".config"
+	caCertFile   = "ca.crt"
+	caKeyFile    = "ca.key"
+	validityDays = 365
 )
 
 func TestNewGenerateCertsCommand(t *testing.T) {
@@ -32,25 +32,6 @@ func TestNewGenerateCertsCommand(t *testing.T) {
 		)
 		assert.NotNil(t, cmd)
 	})
-}
-
-func TestGenerateCertsCommand_DefineFlags(t *testing.T) {
-	cmd := commands.NewGenerateCertsCommand(
-		commands.WithFs(afero.NewOsFs()),
-		commands.WithOutput(mocks.NoopOutput()),
-	)
-	flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-
-	cmd.DefineFlags(flags, version)
-
-	for name, defValue := range map[string]string{
-		"validity-days": "365",
-		"force":         "false",
-	} {
-		flag := flags.Lookup(name)
-		require.NotNil(t, flag, name)
-		assert.Equal(t, defValue, flag.DefValue, name)
-	}
 }
 
 func TestGenerateCertsCommand_Execute(t *testing.T) {
@@ -67,9 +48,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
 		)
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd.DefineFlags(flags, version)
 
 		err := cmd.Execute()
 		require.NoError(t, err)
@@ -100,14 +80,10 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(730),
 		)
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd.DefineFlags(flags, version)
 
-		err := flags.Set("validity-days", "730")
-		require.NoError(t, err)
-
-		err = cmd.Execute()
+		err := cmd.Execute()
 		require.NoError(t, err)
 
 		caDir := filepath.Join(fakeHome, configDir, "uncors")
@@ -134,18 +110,16 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd1 := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
 		)
-		flags1 := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd1.DefineFlags(flags1, version)
 		err := cmd1.Execute()
 		require.NoError(t, err)
 
 		cmd2 := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
 		)
-		flags2 := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd2.DefineFlags(flags2, version)
 		err = cmd2.Execute()
 		require.Error(t, err)
 	})
@@ -161,9 +135,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd1 := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
 		)
-		flags1 := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd1.DefineFlags(flags1, version)
 		err := cmd1.Execute()
 		require.NoError(t, err)
 
@@ -177,12 +150,9 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd2 := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
+			commands.WithForce(true),
 		)
-		flags2 := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd2.DefineFlags(flags2, version)
-		err = flags2.Set("force", "true")
-		require.NoError(t, err)
-
 		err = cmd2.Execute()
 		require.NoError(t, err)
 
@@ -204,9 +174,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd := commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
 		)
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd.DefineFlags(flags, version)
 
 		err := cmd.Execute()
 		require.NoError(t, err)
@@ -239,9 +208,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 			cmd := commands.NewGenerateCertsCommand(
 				commands.WithFs(fs),
 				commands.WithOutput(mocks.NoopOutput()),
+				commands.WithValidity(validityDays),
 			)
-			flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-			cmd.DefineFlags(flags, version)
 
 			err := cmd.Execute()
 			require.Error(t, err)
@@ -262,8 +230,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd := commands.NewGenerateCertsCommand(
 			commands.WithFs(afero.NewOsFs()),
 			commands.WithOutput(render.NewCliOutput(&output)),
+			commands.WithValidity(validityDays),
 		)
-		cmd.DefineFlags(pflag.NewFlagSet("test", pflag.ContinueOnError), version)
 
 		require.ErrorIs(t, cmd.Execute(), commands.ErrCAAlreadyExists)
 		assert.Contains(t, output.String(), "CA certificate already exists at "+filepath.Join(caDir, caCertFile))
@@ -285,10 +253,9 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		cmd := commands.NewGenerateCertsCommand(
 			commands.WithFs(afero.NewOsFs()),
 			commands.WithOutput(mocks.NoopOutput()),
+			commands.WithValidity(validityDays),
+			commands.WithForce(true),
 		)
-		flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-		cmd.DefineFlags(flags, version)
-		require.NoError(t, flags.Set("force", "true"))
 
 		require.NoError(t, cmd.Execute())
 
@@ -297,8 +264,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		assert.Equal(t, os.FileMode(0o600), keyInfo.Mode().Perm())
 	})
 
-	for _, days := range []string{"0", "-1"} {
-		t.Run("should reject validity days "+days, func(t *testing.T) {
+	for _, days := range []int{0, -1} {
+		t.Run(fmt.Sprintf("should reject validity days %d", days), func(t *testing.T) {
 			fakeHome := filepath.Join(t.TempDir(), "home")
 			t.Setenv("HOME", fakeHome)
 
@@ -306,10 +273,8 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 			cmd := commands.NewGenerateCertsCommand(
 				commands.WithFs(fs),
 				commands.WithOutput(mocks.NoopOutput()),
+				commands.WithValidity(days),
 			)
-			flags := pflag.NewFlagSet("test", pflag.ContinueOnError)
-			cmd.DefineFlags(flags, version)
-			require.NoError(t, flags.Set("validity-days", days))
 
 			err := cmd.Execute()
 			require.ErrorIs(t, err, commands.ErrInvalidValidityDays)

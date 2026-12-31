@@ -15,7 +15,7 @@ import (
 	"github.com/evg4b/uncors/internal/tui/render"
 )
 
-const version = "0.0.0-story"
+const storyVersion = "0.0.0-story"
 
 type mappingsList string
 
@@ -149,7 +149,7 @@ func eventMsgs(evts ...events.Event) []tea.Msg {
 func rendered(evts ...events.Event) []string {
 	var buf bytes.Buffer
 
-	renderer := render.NewEventRenderer(render.NewCliOutput(&buf), version)
+	renderer := render.NewEventRenderer(render.NewCliOutput(&buf))
 	lines := make([]string, 0, len(evts))
 
 	for _, event := range evts {

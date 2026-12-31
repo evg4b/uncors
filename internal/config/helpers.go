@@ -14,46 +14,35 @@ var (
 	ErrNoFromPair = errors.New("`from` values are not set for every `to`")
 )
 
-func mergeURLMappings(cfg *UncorsConfig, from, to []string) error {
+func ToMappings(from, to []string) (Mappings, error) {
 	if len(from) > len(to) {
-		return ErrNoToPair
+		return nil, ErrNoToPair
 	}
 
 	if len(to) > len(from) {
-		return ErrNoFromPair
+		return nil, ErrNoFromPair
 	}
+
+	mappings := make(Mappings, 0, len(from))
 
 	for index, key := range from {
 		toHost, err := urlt.ParseHost(to[index])
 		if err != nil {
-			return fmt.Errorf("invalid `to` value %q: %w", to[index], err)
+			return nil, fmt.Errorf("invalid `to` value %q: %w", to[index], err)
 		}
 
 		fromHost, err := urlt.ParseHost(key)
 		if err != nil {
-			return fmt.Errorf("invalid `from` value %q: %w", key, err)
+			return nil, fmt.Errorf("invalid `from` value %q: %w", key, err)
 		}
 
-		found := false
-
-		for i := range cfg.Mappings {
-			if sameSource(cfg.Mappings[i].From, *fromHost) {
-				cfg.Mappings[i].To = *toHost
-				found = true
-
-				break
-			}
-		}
-
-		if !found {
-			cfg.Mappings = append(cfg.Mappings, Mapping{
-				From: *fromHost,
-				To:   *toHost,
-			})
-		}
+		mappings = append(mappings, Mapping{
+			From: *fromHost,
+			To:   *toHost,
+		})
 	}
 
-	return nil
+	return mappings, nil
 }
 
 func sameSource(left, right urlt.Host) bool {

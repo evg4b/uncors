@@ -78,6 +78,7 @@ listed in `go.mod` or newer.
 ```bash
 git clone https://github.com/evg4b/uncors.git
 cd uncors
+go generate ./internal/...
 go install -tags release .
 ```
 

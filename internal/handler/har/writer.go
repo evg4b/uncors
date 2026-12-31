@@ -5,6 +5,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
+	"github.com/evg4b/uncors/internal/version"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/spf13/afero"
 )
@@ -12,7 +13,6 @@ import (
 type writerConfig struct {
 	fs        afero.Fs
 	publisher events.Publisher
-	version   string
 }
 
 type WriterOption = func(*writerConfig)
@@ -23,12 +23,6 @@ func WithPublisher(publisher events.Publisher) WriterOption {
 	}
 }
 
-func WithVersion(version string) WriterOption {
-	return func(c *writerConfig) {
-		c.version = version
-	}
-}
-
 func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer {
 	config := helpers.ApplyOptions(&writerConfig{
 		fs:        fs,
@@ -36,9 +30,7 @@ func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer
 	}, options)
 
 	creator := harlib.DefaultCreator
-	if config.version != "" {
-		creator.Version = config.version
-	}
+	creator.Version = version.Version
 
 	reporter := &flushReporter{
 		path:      path,

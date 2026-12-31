@@ -1,12 +1,12 @@
-package cli
+package supervisor
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -14,9 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/version"
+	"github.com/evg4b/uncors/internal/frontends"
+	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -27,13 +29,25 @@ import (
 
 var errFrontend = errors.New("frontend failed")
 
-const configPath = "/config.yaml"
+type frontendFunc func(subscription *events.Subscription, commands chan<- events.Command) error
 
-func supervisedConfig(t *testing.T) (Env, *config.UncorsConfig) {
+func (f frontendFunc) Run(subscription *events.Subscription, commands chan<- events.Command) error {
+	return f(subscription, commands)
+}
+
+func (f frontendFunc) OnSignal(os.Signal) {}
+
+type environment struct {
+	fs         afero.Fs
+	configPath string
+	port       string
+}
+
+func newEnvironment(t *testing.T) environment {
 	t.Helper()
 
 	port := testutils.GetFreePort(t)
-	uncorsConfig := &config.UncorsConfig{
+	data, err := yaml.Marshal(&config.UncorsConfig{
 		Mappings: config.Mappings{{
 			From: hosts.Localhost.HTTPPort(port),
 			To:   hosts.Localhost.HTTP(),
@@ -45,21 +59,35 @@ func supervisedConfig(t *testing.T) (Env, *config.UncorsConfig) {
 				Methods:        []string{http.MethodGet},
 			},
 		},
-	}
-
-	fs := afero.NewMemMapFs()
-	data, err := yaml.Marshal(uncorsConfig)
+	})
 	require.NoError(t, err)
-	require.NoError(t, afero.WriteFile(fs, configPath, data, 0o600))
 
-	env := Env{
-		Fs:     fs,
-		Stdout: io.Discard,
-		Args:   []string{"-c", configPath},
-		Build:  version.Build{Release: "x.x.x"},
+	env := environment{
+		fs:         afero.NewMemMapFs(),
+		configPath: filepath.Join(t.TempDir(), "config.yaml"),
+		port:       strconv.Itoa(port),
 	}
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, data, 0o600))
 
-	return env, uncorsConfig
+	return env
+}
+
+func (e environment) supervise(ctx context.Context, frontend frontends.Frontend) error {
+	manager := config.NewManager(config.WithFs(e.fs), config.WithConigPath(e.configPath, true))
+	defer manager.Close()
+
+	bus := events.NewBus()
+	defer bus.Close()
+
+	supervisor := NewSupervisor(
+		WithFs(e.fs),
+		WithConfigManager(manager),
+		WithBus(bus),
+		WithServer(server.New(certs.NewManager(e.fs, bus), bus)),
+		WithFrontend(frontend),
+	)
+
+	return supervisor.Supervise(ctx)
 }
 
 func collect(subscription *events.Subscription) []events.Event {
@@ -105,7 +133,7 @@ func waitFor[T events.Event](t *testing.T, subscription *events.Subscription, re
 }
 
 func TestSuperviseRestartsAndStops(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
+	env := newEnvironment(t)
 
 	var received []events.Event
 
@@ -127,13 +155,12 @@ func TestSuperviseRestartsAndStops(t *testing.T) {
 		return nil
 	}
 
-	require.NoError(t, supervise(t.Context(), env, uncorsConfig, "", frontend))
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
 	assert.Equal(t, []string{"started", "restarted", "stopped"}, eventTypes(received))
 }
 
 func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
-	port := uncorsConfig.Mappings[0].From.Port
+	env := newEnvironment(t)
 
 	var received []events.Event
 
@@ -142,7 +169,7 @@ func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
 			return nil
 		}
 
-		err := afero.WriteFile(env.Fs, configPath, []byte("mappings: []\n"), 0o600)
+		err := afero.WriteFile(env.fs, env.configPath, []byte("mappings: []\n"), 0o600)
 		if err != nil {
 			t.Error(err)
 
@@ -155,7 +182,7 @@ func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
 			return nil
 		}
 
-		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", port))
+		conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", env.port))
 		if assert.NoError(t, err, "the previous config must keep serving") {
 			_ = conn.Close()
 		}
@@ -167,12 +194,12 @@ func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
 		return nil
 	}
 
-	require.NoError(t, supervise(t.Context(), env, uncorsConfig, "", frontend))
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
 	assert.Equal(t, []string{"started", "reload-failed", "stopped"}, eventTypes(received))
 }
 
 func TestSuperviseStopsWhenFrontendExits(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
+	env := newEnvironment(t)
 
 	frontend := func(subscription *events.Subscription, _ chan<- events.Command) error {
 		var received []events.Event
@@ -183,13 +210,11 @@ func TestSuperviseStopsWhenFrontendExits(t *testing.T) {
 		return errFrontend
 	}
 
-	err := supervise(t.Context(), env, uncorsConfig, "", frontend)
+	err := env.supervise(t.Context(), frontendFunc(frontend))
 	require.ErrorIs(t, err, errFrontend)
 
-	port := uncorsConfig.Mappings[0].From.Port
-
 	assert.Eventually(t, func() bool {
-		conn, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", port))
+		conn, dialErr := (&net.Dialer{}).DialContext(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", env.port))
 		if dialErr != nil {
 			return true
 		}
@@ -201,7 +226,7 @@ func TestSuperviseStopsWhenFrontendExits(t *testing.T) {
 }
 
 func TestSuperviseStopsOnContextCancellation(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
+	env := newEnvironment(t)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -220,15 +245,15 @@ func TestSuperviseStopsOnContextCancellation(t *testing.T) {
 		return nil
 	}
 
-	require.NoError(t, supervise(ctx, env, uncorsConfig, "", frontend))
+	require.NoError(t, env.supervise(ctx, frontendFunc(frontend)))
 	assert.Equal(t, []string{"started", "stopped"}, eventTypes(received))
 }
 
 func TestSuperviseReportsFailedStart(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
+	env := newEnvironment(t)
 
 	listener, err := (&net.ListenConfig{}).Listen(
-		t.Context(), "tcp4", net.JoinHostPort("127.0.0.1", uncorsConfig.Mappings[0].From.Port),
+		t.Context(), "tcp4", net.JoinHostPort("127.0.0.1", env.port),
 	)
 	require.NoError(t, err)
 
@@ -242,13 +267,90 @@ func TestSuperviseReportsFailedStart(t *testing.T) {
 		return nil
 	}
 
-	require.ErrorContains(t, supervise(t.Context(), env, uncorsConfig, "", frontend), "cannot listen on port")
+	require.ErrorContains(t, env.supervise(t.Context(), frontendFunc(frontend)), "cannot listen on port")
 	assert.Empty(t, eventTypes(received))
 }
 
+func TestSuperviseReloadsOnFileChange(t *testing.T) {
+	env := newEnvironment(t)
+	data, err := afero.ReadFile(env.fs, env.configPath)
+	require.NoError(t, err)
+
+	env.fs = afero.NewOsFs()
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, data, 0o600))
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, commands chan<- events.Command) error {
+		if !waitFor[events.ServerStarted](t, subscription, &received) {
+			return nil
+		}
+
+		err := afero.WriteFile(env.fs, env.configPath, data, 0o600)
+		if err != nil {
+			t.Error(err)
+
+			return nil
+		}
+
+		waitFor[events.ServerRestarted](t, subscription, &received)
+
+		commands <- events.Shutdown{}
+
+		collect(subscription)
+
+		return nil
+	}
+
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
+}
+
+func TestSuperviseServesWhenTheConfigCannotBeWatched(t *testing.T) {
+	env := newEnvironment(t)
+	data, err := afero.ReadFile(env.fs, env.configPath)
+	require.NoError(t, err)
+
+	env.configPath = filepath.Join(t.TempDir(), "missing", "config.yaml")
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, data, 0o600))
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, commands chan<- events.Command) error {
+		waitFor[events.ServerStarted](t, subscription, &received)
+
+		commands <- events.Shutdown{}
+
+		received = append(received, collect(subscription)...)
+
+		return nil
+	}
+
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
+	assert.Equal(t, []string{"started", "stopped"}, eventTypes(received))
+
+	notice, ok := received[0].(events.Notice)
+	require.True(t, ok)
+	assert.Equal(t, events.NoticeError, notice.Level)
+	assert.Contains(t, notice.Text, "Failed to watch config file")
+}
+
+func TestSuperviseReturnsLoadErrorsBeforeTheFrontendStarts(t *testing.T) {
+	env := newEnvironment(t)
+	env.configPath = "/missing.yaml"
+
+	frontend := func(*events.Subscription, chan<- events.Command) error {
+		t.Error("the frontend must not start")
+
+		return nil
+	}
+
+	require.ErrorContains(t, env.supervise(t.Context(), frontendFunc(frontend)), "failed to read config file")
+}
+
 func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
-	env, uncorsConfig := supervisedConfig(t)
-	uncorsConfig.Proxy = "http://loca^host:8000"
+	env := newEnvironment(t)
+	content := "mappings:\n  - from: http://{x}.{x}.localhost:" + env.port + "\n    to: http://localhost\n"
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, []byte(content), 0o600))
 
 	var received []events.Event
 
@@ -258,11 +360,11 @@ func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
 		return nil
 	}
 
-	err := supervise(t.Context(), env, uncorsConfig, "", frontend)
-	require.ErrorContains(t, err, "failed to create http client")
+	err := env.supervise(t.Context(), frontendFunc(frontend))
+	require.ErrorContains(t, err, "failed to configure url mappings")
 	assert.Empty(t, eventTypes(received))
 
-	port, err := strconv.Atoi(uncorsConfig.Mappings[0].From.Port)
+	port, err := strconv.Atoi(env.port)
 	require.NoError(t, err)
 	assert.True(t, testutils.IsPortFree(port))
 }
@@ -270,13 +372,14 @@ func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
 type blockingFs struct {
 	afero.Fs
 
+	path    string
 	armed   atomic.Bool
 	entered chan struct{}
 	release chan struct{}
 }
 
 func (f *blockingFs) Open(name string) (afero.File, error) {
-	if name == configPath && f.armed.CompareAndSwap(true, false) {
+	if name == f.path && f.armed.CompareAndSwap(true, false) {
 		close(f.entered)
 		<-f.release
 	}
@@ -298,13 +401,14 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 
 	for name, stop := range stops {
 		t.Run(name, func(t *testing.T) {
-			env, uncorsConfig := supervisedConfig(t)
+			env := newEnvironment(t)
 			fs := &blockingFs{
-				Fs:      env.Fs,
+				Fs:      env.fs,
+				path:    env.configPath,
 				entered: make(chan struct{}),
 				release: make(chan struct{}),
 			}
-			env.Fs = fs
+			env.fs = fs
 
 			release := sync.OnceFunc(func() { close(fs.release) })
 			defer release()
@@ -332,7 +436,7 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 			done := make(chan error, 1)
 
 			go func() {
-				done <- supervise(t.Context(), env, uncorsConfig, "", frontend)
+				done <- env.supervise(t.Context(), frontendFunc(frontend))
 			}()
 
 			select {
@@ -344,7 +448,7 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 
 			assert.Equal(t, []string{"started", "stopped"}, eventTypes(received))
 
-			port, err := strconv.Atoi(uncorsConfig.Mappings[0].From.Port)
+			port, err := strconv.Atoi(env.port)
 			require.NoError(t, err)
 			assert.True(t, testutils.IsPortFree(port))
 
@@ -354,36 +458,4 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 				200*time.Millisecond, 10*time.Millisecond, "a reload finished after the shutdown must not listen again")
 		})
 	}
-}
-
-func TestOnSignal(t *testing.T) {
-	t.Run("moves past the echoed ^C in headless mode", func(t *testing.T) {
-		output := &bytes.Buffer{}
-		supervisor := &supervisor{env: Env{Stdout: output}}
-
-		supervisor.onSignal(syscall.SIGINT)
-
-		assert.Equal(t, "\n", output.String())
-	})
-
-	t.Run("writes nothing in interactive mode", func(t *testing.T) {
-		output := &bytes.Buffer{}
-		supervisor := &supervisor{
-			env:         Env{Stdout: output},
-			interactive: true,
-		}
-
-		supervisor.onSignal(syscall.SIGINT)
-
-		assert.Empty(t, output.String())
-	})
-
-	t.Run("writes nothing for other signals", func(t *testing.T) {
-		output := &bytes.Buffer{}
-		supervisor := &supervisor{env: Env{Stdout: output}}
-
-		supervisor.onSignal(syscall.SIGTERM)
-
-		assert.Empty(t, output.String())
-	})
 }

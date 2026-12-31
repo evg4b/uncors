@@ -53,12 +53,7 @@ func WithMemoryWidget(widget *MemoryWidget) AppOption {
 	}
 }
 
-func NewUncorsApp(
-	subscription *events.Subscription,
-	commands chan<- events.Command,
-	version string,
-	options ...AppOption,
-) *UncorsApp {
+func NewUncorsApp(subscription *events.Subscription, commands chan<- events.Command, options ...AppOption) *UncorsApp {
 	keys := NewKeyMap()
 	rendered := &bytes.Buffer{}
 
@@ -68,7 +63,7 @@ func NewUncorsApp(
 		commands:      commands,
 		stopped:       make(chan struct{}),
 		rendered:      rendered,
-		renderer:      render.NewEventRenderer(render.NewCliOutput(rendered), version),
+		renderer:      render.NewEventRenderer(render.NewCliOutput(rendered)),
 		historyWidget: NewHistoryWidget(keys),
 		trackerWidget: NewTrackerWidget(),
 		helpWidget:    NewHelpWidget(keys),

@@ -46,7 +46,7 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
   (non-blocking; slow subscribers drop). Each request publishes exactly
   `RequestStarted` and `RequestCompleted`; the handler that answers calls
   `tracking.Claim` (`internal/tracking`).
-- `internal/cli` supervisor: builds generations and owns the server, the config
+- `internal/supervisor`: builds generations and owns the server, the config
   watcher, signals, and the version check; frontends send it `events.Restart` /
   `events.Shutdown`. An invalid file publishes `ReloadFailed` and keeps the previous config.
 - Frontends only render events: the TUI (`internal/tui`, BubbleTea, the
@@ -71,7 +71,8 @@ Core and UI are separate (`TestCoreDoesNotImportTheUI` enforces it):
 
 ## Configuration
 
-- `internal/config` uses pflag + yaml.v3; flags override the file. Validation is
+- `cmd` defines the cobra flags; `internal/config` (`Manager`) loads the file with
+  yaml.v3 and applies the flag overrides. Validation is
   plain Go.
 - `schema.json` is editor/test-only (not used at runtime); keep it in sync by
   hand.

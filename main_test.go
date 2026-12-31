@@ -5,7 +5,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/evg4b/uncors/internal/cli"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -58,7 +57,7 @@ func TestMain_RunUncorsVersionPath(t *testing.T) {
 
 func TestMain_GenerateCertsPath(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	setArgs(t, []string{"uncors", cli.GenerateCertsCmd, "--validity-days=7"})
+	setArgs(t, []string{"uncors", "generate-certs", "--validity-days=7"})
 
 	assert.NotPanics(t, func() {
 		main()
@@ -66,7 +65,7 @@ func TestMain_GenerateCertsPath(t *testing.T) {
 }
 
 func TestMain_GenerateCertsHelpPath(t *testing.T) {
-	setArgs(t, []string{"uncors", cli.GenerateCertsCmd, "--help"})
+	setArgs(t, []string{"uncors", "generate-certs", "--help"})
 
 	assert.NotPanics(t, func() {
 		main()

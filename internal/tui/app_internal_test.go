@@ -32,7 +32,7 @@ func newTestApp(t *testing.T) testApp {
 
 	bus := events.NewBus()
 	commands := make(chan events.Command, 1)
-	app := NewUncorsApp(bus.Subscribe(10), commands, "x.x.x")
+	app := NewUncorsApp(bus.Subscribe(10), commands)
 
 	t.Cleanup(func() {
 		bus.Close()
@@ -375,7 +375,7 @@ func TestEventMsg(t *testing.T) {
 func TestWithMemoryWidget(t *testing.T) {
 	widget := NewMemoryWidget(WithMemoryUsage(func() float64 { return 3 }))
 
-	app := NewUncorsApp(events.NewBus().Subscribe(1), make(chan events.Command, 1), "test", WithMemoryWidget(widget))
+	app := NewUncorsApp(events.NewBus().Subscribe(1), make(chan events.Command, 1), WithMemoryWidget(widget))
 
 	assert.Same(t, widget, app.memWidget)
 }

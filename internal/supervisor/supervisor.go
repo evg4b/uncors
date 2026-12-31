@@ -1,21 +1,21 @@
-package cli
+package supervisor
 
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
-	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/frontends"
 	"github.com/evg4b/uncors/internal/generation"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/version"
+	"github.com/spf13/afero"
 )
 
 const (
@@ -24,73 +24,62 @@ const (
 	commandsBuffer    = 8
 )
 
-type supervisor struct {
-	env         Env
-	cfgPath     string
-	interactive bool
-	bus         *events.Bus
-	server      *server.Server
-	resources   *generation.Resources
+//go:generate go tool options-gen -from-struct=Supervisor -exclude=^(Commands|Reloads|Resources)
+type Supervisor struct {
+	interactive   bool
+	bus           *events.Bus
+	server        *server.Server
+	configManager *config.Manager
+	fs            afero.Fs
+	frontend      frontends.Frontend
 
-	commands chan events.Command
-	reloads  chan struct{}
+	commands  chan events.Command
+	reloads   chan struct{}
+	resources *generation.Resources
 }
 
-func supervise(
-	ctx context.Context,
-	env Env,
-	uncorsConfig *config.UncorsConfig,
-	cfgPath string,
-	frontend frontend,
-) error {
-	bus := events.NewBus()
-	supervisor := &supervisor{
-		env:         env,
-		cfgPath:     cfgPath,
-		interactive: uncorsConfig.Interactive,
-		bus:         bus,
-		server:      server.New(certs.NewManager(env.Fs, bus), bus),
-		resources:   generation.NewResources(),
-		commands:    make(chan events.Command, commandsBuffer),
-		// One pending reload is enough: it reads the file as it is then.
-		reloads: make(chan struct{}, 1),
+func (s *Supervisor) Supervise(ctx context.Context) error {
+	uncorsConfig, err := s.configManager.Load()
+	if err != nil {
+		return err
 	}
 
-	subscription := bus.Subscribe(frontendBuffer)
+	s.resources = generation.NewResources()
+	s.commands = make(chan events.Command, commandsBuffer)
+	s.reloads = make(chan struct{}, 1)
+
+	subscription := s.bus.Subscribe(frontendBuffer)
 	frontendDone := make(chan error, 1)
 
 	go func() {
-		frontendDone <- frontend(subscription, supervisor.commands)
+		frontendDone <- s.frontend.Run(subscription, s.commands)
 	}()
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	supervisor.watchConfig(ctx)
+	s.watchConfig(ctx)
 
-	initial, err := generation.NewGeneration(
-		generation.WithFs(env.Fs),
-		generation.WithPublisher(bus),
-		generation.WithVersion(env.Build.Version()),
-		generation.WithResources(supervisor.resources),
-		generation.WithUncorsConfig(uncorsConfig),
-	)
+	initial, err := s.nextGeneration(uncorsConfig)
 	if err == nil {
-		err = supervisor.server.Apply(ctx, initial, events.ServerStarted{Mappings: uncorsConfig.Mappings})
+		err = s.server.Apply(ctx, initial, events.ServerStarted{
+			Mappings: uncorsConfig.Mappings,
+		})
 	}
 
 	if err != nil {
-		bus.Close()
+		subscription.Finish()
 
-		return errors.Join(err, <-frontendDone, supervisor.server.Close())
+		return errors.Join(err, <-frontendDone, s.server.Close())
 	}
 
-	go supervisor.checkVersion(ctx, uncorsConfig.Proxy)
+	go s.checkVersion(ctx, uncorsConfig.Proxy)
 
-	frontendExited, frontendErr := supervisor.run(ctx, frontendDone)
+	frontendExited, frontendErr := s.run(ctx, frontendDone)
 
-	supervisor.shutdown(ctx)
-	supervisor.announceStopped()
+	s.shutdown(ctx)
+	s.bus.Publish(events.ServerStopped{})
+	subscription.Finish()
 
 	if !frontendExited {
 		frontendErr = <-frontendDone
@@ -99,7 +88,7 @@ func supervise(
 	return frontendErr
 }
 
-func (s *supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, error) {
+func (s *Supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, error) {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
 
@@ -118,7 +107,7 @@ func (s *supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, 
 		case <-ctx.Done():
 			return false, nil
 		case sig := <-signals:
-			s.onSignal(sig)
+			s.frontend.OnSignal(sig)
 
 			return false, nil
 		case err := <-frontendDone:
@@ -135,7 +124,7 @@ func (s *supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, 
 	}
 }
 
-func (s *supervisor) handle(ctx context.Context, command events.Command, reloads *reloader) bool {
+func (s *Supervisor) handle(ctx context.Context, command events.Command, reloads *reloader) bool {
 	switch command.(type) {
 	case events.Restart:
 		reloads.request(ctx)
@@ -178,25 +167,12 @@ func (r *reloader) finished(ctx context.Context) {
 	}
 }
 
-func (s *supervisor) onSignal(sig os.Signal) {
-	if sig == syscall.SIGINT && !s.interactive {
-		// Move past the "^C" the terminal echoed.
-		_, _ = io.WriteString(s.env.Stdout, "\n")
-	}
-}
-
-func (s *supervisor) reload(ctx context.Context) {
-	uncorsConfig, _, err := config.LoadConfiguration(s.env.Fs, nil, s.env.Args)
+func (s *Supervisor) reload(ctx context.Context) {
+	uncorsConfig, err := s.configManager.Load()
 	if err == nil {
 		var next *generation.Generation
 
-		next, err = generation.NewGeneration(
-			generation.WithFs(s.env.Fs),
-			generation.WithPublisher(s.bus),
-			generation.WithVersion(s.env.Build.Version()),
-			generation.WithResources(s.resources),
-			generation.WithUncorsConfig(uncorsConfig),
-		)
+		next, err = s.nextGeneration(uncorsConfig)
 		if err == nil {
 			err = s.server.Apply(ctx, next, events.ServerRestarted{Mappings: uncorsConfig.Mappings})
 		}
@@ -208,24 +184,13 @@ func (s *supervisor) reload(ctx context.Context) {
 }
 
 // Uses a fresh context: ctx may be the one that ended the run.
-func (s *supervisor) shutdown(ctx context.Context) {
+func (s *Supervisor) shutdown(ctx context.Context) {
 	_ = s.server.Shutdown(context.WithoutCancel(ctx))
 	s.server.Wait()
 }
 
-func (s *supervisor) announceStopped() {
-	s.bus.Publish(events.ServerStopped{})
-	s.bus.Close()
-}
-
-func (s *supervisor) watchConfig(ctx context.Context) {
-	if s.cfgPath == "" {
-		return
-	}
-
-	watcher := config.NewWatcher(s.cfgPath)
-
-	err := watcher.Watch(ctx, func() {
+func (s *Supervisor) watchConfig(ctx context.Context) {
+	err := s.configManager.Watch(ctx, func() {
 		select {
 		case s.reloads <- struct{}{}:
 		default:
@@ -244,15 +209,9 @@ func (s *supervisor) watchConfig(ctx context.Context) {
 
 		return
 	}
-
-	go func() {
-		<-ctx.Done()
-
-		_ = watcher.Close()
-	}()
 }
 
-func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
+func (s *Supervisor) checkVersion(ctx context.Context, proxyURL string) {
 	select {
 	case <-time.After(versionCheckDelay):
 	case <-ctx.Done():
@@ -268,7 +227,7 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	checker := version.NewVersionChecker(
 		version.WithHTTPClient(client),
-		version.WithCurrentVersion(s.env.Build.Version()),
+		version.WithCurrentVersion(version.Version),
 	)
 
 	latest, available := checker.CheckNewVersion(ctx)
@@ -278,4 +237,13 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 			Latest:  latest,
 		})
 	}
+}
+
+func (s *Supervisor) nextGeneration(uncorsConfig *config.UncorsConfig) (*generation.Generation, error) {
+	return generation.NewGeneration(
+		generation.WithFs(s.fs),
+		generation.WithPublisher(s.bus),
+		generation.WithResources(s.resources),
+		generation.WithUncorsConfig(uncorsConfig),
+	)
 }

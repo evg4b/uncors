@@ -6,6 +6,7 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNormalizeMappings(t *testing.T) {
@@ -167,5 +168,46 @@ func TestNormalizeMappings(t *testing.T) {
 				assert.Equal(t, testCase.expected, actual)
 			})
 		}
+	})
+}
+
+func TestToMappings(t *testing.T) {
+	first := hosts.Localhost1.HTTP().String()
+	second := hosts.Localhost2.HTTPPort(9090).String()
+	github := hosts.Github.Host().String()
+	stackoverflow := hosts.Stackoverflow.Host().String()
+
+	t.Run("pairs every from with its to", func(t *testing.T) {
+		actual, err := config.ToMappings([]string{first, second}, []string{github, stackoverflow})
+		require.NoError(t, err)
+
+		assert.Equal(t, config.Mappings{
+			{
+				From: hosts.Localhost1.HTTP(),
+				To:   hosts.Github.Host(),
+			},
+			{
+				From: hosts.Localhost2.HTTPPort(9090),
+				To:   hosts.Stackoverflow.Host(),
+			},
+		}, actual)
+	})
+
+	t.Run("rejects more from than to", func(t *testing.T) {
+		_, err := config.ToMappings([]string{first, second}, []string{github})
+		require.ErrorIs(t, err, config.ErrNoToPair)
+	})
+
+	t.Run("rejects more to than from", func(t *testing.T) {
+		_, err := config.ToMappings([]string{first}, []string{github, stackoverflow})
+		require.ErrorIs(t, err, config.ErrNoFromPair)
+	})
+
+	t.Run("rejects invalid hosts", func(t *testing.T) {
+		_, err := config.ToMappings([]string{first}, []string{"http://loca^host"})
+		require.ErrorContains(t, err, "invalid `to` value")
+
+		_, err = config.ToMappings([]string{"http://loca^host"}, []string{github})
+		require.ErrorContains(t, err, "invalid `from` value")
 	})
 }
