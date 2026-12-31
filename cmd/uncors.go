@@ -4,9 +4,11 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
-	"fmt"
 	"os"
 
+	"github.com/evg4b/uncors/internal/cli"
+	"github.com/evg4b/uncors/internal/version"
+	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
 )
 
@@ -20,16 +22,28 @@ examples and usage of using your application. For example:
 Cobra is a CLI library for Go that empowers applications.
 This application is a tool to generate the needed files
 to quickly create a Cobra application.`,
+
 	// Uncomment the following line if your bare application
 	// has an action associated with it:
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("uncors called")
+		cli.RunUncors(
+			cmd.Context(),
+			cli.Env{
+				Fs:      afero.NewOsFs(),
+				Stdout:  os.Stdout,
+				Args:    args,
+				Version: cmd.Version,
+			},
+			true, // TODO: provide flag
+		)
 	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
-func Execute() {
+func Execute(build version.Build) {
+	updateCommandMetadata(build)
+
 	err := uncorsCmd.Execute()
 	if err != nil {
 		os.Exit(1)
@@ -37,13 +51,15 @@ func Execute() {
 }
 
 func init() {
-	// Here you will define your flags and configuration settings.
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
+	flags := uncorsCmd.Flags()
+	flags.StringSliceP("to", "t", []string{}, "Target host with protocol for the resource to be proxied")
+	flags.StringSliceP("from", "f", []string{}, "Local host with protocol for the resource from which proxying will take place")
+	flags.String("proxy", "", "HTTP/HTTPS proxy for requests to the real server (uses system proxy by default)")
+	flags.StringP("config", "c", "", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
+	flags.Bool("interactive", true, "Run application in interactive TUI mode")
+	flags.BoolP("version", "v", false, "Print the version and exit")
+}
 
-	// rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is $HOME/.uncors.yaml)")
-
-	// Cobra also supports local flags, which will only run
-	// when this action is called directly.
-	uncorsCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+func updateCommandMetadata(build version.Build) {
+	uncorsCmd.Version = build.Version()
 }

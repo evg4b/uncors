@@ -12,7 +12,7 @@ type frontend func(subscription *events.Subscription, commands chan<- events.Com
 func headless(env Env) frontend {
 	return func(subscription *events.Subscription, _ chan<- events.Command) error {
 		output := render.NewCliOutput(env.Stdout)
-		renderer := render.NewEventRenderer(output, env.Build.Version())
+		renderer := render.NewEventRenderer(output, env.Version)
 
 		for event := range subscription.Events() {
 			renderer.Render(event)
@@ -28,7 +28,7 @@ func headless(env Env) frontend {
 
 func interactive(env Env) frontend {
 	return func(subscription *events.Subscription, commands chan<- events.Command) error {
-		app := tui.NewUncorsApp(subscription, commands, env.Build.Version())
+		app := tui.NewUncorsApp(subscription, commands, env.Version)
 
 		_, err := tea.NewProgram(app).Run()
 

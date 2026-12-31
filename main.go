@@ -15,7 +15,7 @@ import (
 var Version string
 
 func main() {
-	cmd.Execute()
+	cmd.Execute(version.ReadBuild(Version))
 	os.Exit(0)
 
 	defer helpers.PanicInterceptor(func(value any) {
@@ -28,10 +28,10 @@ func main() {
 
 func run(ctx context.Context, build version.Build) error {
 	env := cli.Env{
-		Fs:     afero.NewOsFs(),
-		Stdout: os.Stdout,
-		Args:   os.Args[1:],
-		Build:  build,
+		Fs:      afero.NewOsFs(),
+		Stdout:  os.Stdout,
+		Args:    os.Args[1:],
+		Version: build.Version(),
 	}
 
 	if len(os.Args) >= 2 && os.Args[1] == cli.GenerateCertsCmd {
@@ -40,7 +40,7 @@ func run(ctx context.Context, build version.Build) error {
 		return cli.GenerateCerts(env)
 	}
 
-	return cli.RunUncors(ctx, env)
+	return cli.RunUncors(ctx, env, true)
 }
 
 var osExit = os.Exit

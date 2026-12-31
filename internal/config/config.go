@@ -12,33 +12,24 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-var ErrVersionRequested = errors.New("version requested")
-
 var defaultConfigFiles = []string{".uncors.yaml", ".uncors.yml"}
 
 type UncorsConfig struct {
-	Mappings    Mappings  `yaml:"mappings"`
-	Proxy       string    `yaml:"proxy"`
-	Config      AppConfig `yaml:"config"`
-	Interactive bool      `yaml:"-"`
+	Mappings Mappings  `yaml:"mappings"`
+	Proxy    string    `yaml:"proxy"`
+	Config   AppConfig `yaml:"config"`
 }
 
 type AppConfig struct {
 	Cache CacheConfig `yaml:"cache"`
 }
 
-type Usage = func(flags *pflag.FlagSet)
-
-func LoadConfiguration(fs afero.Fs, usage Usage, args []string) (*UncorsConfig, string, error) {
-	flags := defineFlags(usage)
+func LoadConfiguration(fs afero.Fs, args []string) (*UncorsConfig, string, error) {
+	flags := &pflag.FlagSet{}
 
 	err := flags.Parse(args)
 	if err != nil {
 		return nil, "", fmt.Errorf("failed parsing flags: %w", err)
-	}
-
-	if printVersion, _ := flags.GetBool("version"); printVersion {
-		return nil, "", ErrVersionRequested
 	}
 
 	cfg := defaultConfig()
@@ -114,10 +105,6 @@ func readYAMLFile(fs afero.Fs, cfg *UncorsConfig, path string) error {
 func applyFlagOverrides(cfg *UncorsConfig, flags *pflag.FlagSet) error {
 	if flags.Changed("proxy") {
 		cfg.Proxy, _ = flags.GetString("proxy")
-	}
-
-	if flags.Changed("interactive") {
-		cfg.Interactive, _ = flags.GetBool("interactive")
 	}
 
 	from, _ := flags.GetStringSlice("from")

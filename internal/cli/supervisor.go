@@ -42,12 +42,13 @@ func supervise(
 	uncorsConfig *config.UncorsConfig,
 	cfgPath string,
 	frontend frontend,
+	isInteractive bool,
 ) error {
 	bus := events.NewBus()
 	supervisor := &supervisor{
 		env:         env,
 		cfgPath:     cfgPath,
-		interactive: uncorsConfig.Interactive,
+		interactive: isInteractive,
 		bus:         bus,
 		server:      server.New(certs.NewManager(env.Fs, bus), bus),
 		resources:   generation.NewResources(),
@@ -71,7 +72,7 @@ func supervise(
 	initial, err := generation.NewGeneration(
 		generation.WithFs(env.Fs),
 		generation.WithPublisher(bus),
-		generation.WithVersion(env.Build.Version()),
+		generation.WithVersion(env.Version),
 		generation.WithResources(supervisor.resources),
 		generation.WithUncorsConfig(uncorsConfig),
 	)
@@ -186,14 +187,14 @@ func (s *supervisor) onSignal(sig os.Signal) {
 }
 
 func (s *supervisor) reload(ctx context.Context) {
-	uncorsConfig, _, err := config.LoadConfiguration(s.env.Fs, nil, s.env.Args)
+	uncorsConfig, _, err := config.LoadConfiguration(s.env.Fs, s.env.Args)
 	if err == nil {
 		var next *generation.Generation
 
 		next, err = generation.NewGeneration(
 			generation.WithFs(s.env.Fs),
 			generation.WithPublisher(s.bus),
-			generation.WithVersion(s.env.Build.Version()),
+			generation.WithVersion(s.env.Version),
 			generation.WithResources(s.resources),
 			generation.WithUncorsConfig(uncorsConfig),
 		)
@@ -268,7 +269,7 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	checker := version.NewVersionChecker(
 		version.WithHTTPClient(client),
-		version.WithCurrentVersion(s.env.Build.Version()),
+		version.WithCurrentVersion(s.env.Version),
 	)
 
 	latest, available := checker.CheckNewVersion(ctx)
