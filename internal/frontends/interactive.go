@@ -1,17 +1,27 @@
 package frontends
 
 import (
+	"os"
+
 	tea "charm.land/bubbletea/v2"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/tui"
 )
 
+type InteractiveForntend struct{}
+
 func Interactive() Frontend {
-	return func(subscription *events.Subscription, commands chan<- events.Command) error {
-		app := tui.NewUncorsApp(subscription, commands)
+	return &InteractiveForntend{}
+}
 
-		_, err := tea.NewProgram(app).Run()
+func (f *InteractiveForntend) Run(subscription *events.Subscription, commands chan<- events.Command) error {
+	app := tui.NewUncorsApp(subscription, commands)
 
-		return err
-	}
+	_, err := tea.NewProgram(app).Run()
+
+	return err
+}
+
+func (f *InteractiveForntend) OnSignal(sig os.Signal) {
+
 }

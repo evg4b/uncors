@@ -13,6 +13,8 @@ import (
 	"github.com/evg4b/uncors/internal/frontends"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/supervisor"
+	"github.com/evg4b/uncors/internal/tui/render"
+	"github.com/evg4b/uncors/internal/tui/styles"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
@@ -28,14 +30,7 @@ const (
 
 // uncorsCmd represents the base command when called without any subcommands.
 var uncorsCmd = &cobra.Command{
-	Use:   "uncors",
-	Short: "A brief description of your application",
-	Long: `A longer description that spans multiple lines and likely contains
-examples and usage of using your application. For example:
-
-Cobra is a CLI library for Go that empowers applications.
-This application is a tool to generate the needed files
-to quickly create a Cobra application.`,
+	Use: "uncors",
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		flags := cmd.Flags()
 
@@ -80,19 +75,17 @@ to quickly create a Cobra application.`,
 
 		defer configManager.Close()
 
-		frontend := getFrontend(os.Stdout, interactive)
-
 		bus := events.NewBus()
 		supervisorInst := supervisor.NewSupervisor(
 			supervisor.WithFs(fs),
-			supervisor.WithStdout(os.Stdout),
 			supervisor.WithConfigManager(configManager),
 			supervisor.WithInteractive(interactive),
 			supervisor.WithBus(bus),
 			supervisor.WithServer(server.New(certs.NewManager(fs, bus), bus)),
+			supervisor.WithFrontend(getFrontend(os.Stdout, interactive)),
 		)
 
-		return supervisorInst.Supervise(cmd.Context(), frontend)
+		return supervisorInst.Supervise(cmd.Context())
 	},
 }
 
@@ -113,6 +106,7 @@ func init() {
 
 func updateCommandMetadata() {
 	uncorsCmd.Version = version.Version
+	uncorsCmd.Long = render.Logo(styles.Default, version.Version)
 }
 
 func getFrontend(stdout io.Writer, interactive bool) frontends.Frontend {
