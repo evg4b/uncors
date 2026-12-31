@@ -36,7 +36,7 @@ type supervisor struct {
 	reloads  chan struct{}
 }
 
-func supervise(
+func Supervise(
 	ctx context.Context,
 	env Env,
 	uncorsConfig *config.UncorsConfig,

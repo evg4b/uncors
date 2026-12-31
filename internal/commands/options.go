@@ -18,3 +18,15 @@ func WithFs(fs afero.Fs) Option {
 		c.fs = fs
 	}
 }
+
+func WithForce(force bool) Option {
+	return func(c *GenerateCertsCommand) {
+		c.force = force
+	}
+}
+
+func WithValidity(validityDays int) Option {
+	return func(c *GenerateCertsCommand) {
+		c.validityDays = validityDays
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/evg4b/uncors/internal/cli"
+	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
@@ -25,29 +26,40 @@ to quickly create a Cobra application.`,
 
 	// Uncomment the following line if your bare application
 	// has an action associated with it:
-	Run: func(cmd *cobra.Command, args []string) {
-		cli.RunUncors(
-			cmd.Context(),
-			cli.Env{
-				Fs:      afero.NewOsFs(),
-				Stdout:  os.Stdout,
-				Args:    args,
-				Version: cmd.Version,
-			},
-			true, // TODO: provide flag
-		)
+	RunE: func(cmd *cobra.Command, args []string) error {
+		flags := cmd.Flags()
+		interactive, err := flags.GetBool("interactive")
+		if err != nil {
+			return err
+		}
+
+		env := cli.Env{
+			Fs:      afero.NewOsFs(),
+			Stdout:  os.Stdout,
+			Args:    args,
+			Version: cmd.Version,
+		}
+
+		uncorsConfig, cfgPath, err := config.LoadConfiguration(env.Fs, env.Args)
+		if err != nil {
+			return err
+		}
+
+		render := cli.Headless(env)
+		if interactive {
+			render = cli.Interactive(env)
+		}
+
+		return cli.Supervise(cmd.Context(), env, uncorsConfig, cfgPath, render, interactive)
 	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
-func Execute(build version.Build) {
+func Execute(build version.Build) error {
 	updateCommandMetadata(build)
 
-	err := uncorsCmd.Execute()
-	if err != nil {
-		os.Exit(1)
-	}
+	return uncorsCmd.Execute()
 }
 
 func init() {

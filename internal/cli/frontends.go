@@ -9,7 +9,7 @@ import (
 
 type frontend func(subscription *events.Subscription, commands chan<- events.Command) error
 
-func headless(env Env) frontend {
+func Headless(env Env) frontend {
 	return func(subscription *events.Subscription, _ chan<- events.Command) error {
 		output := render.NewCliOutput(env.Stdout)
 		renderer := render.NewEventRenderer(output, env.Version)
@@ -26,7 +26,7 @@ func headless(env Env) frontend {
 	}
 }
 
-func interactive(env Env) frontend {
+func Interactive(env Env) frontend {
 	return func(subscription *events.Subscription, commands chan<- events.Command) error {
 		app := tui.NewUncorsApp(subscription, commands, env.Version)
 
