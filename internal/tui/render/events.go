@@ -5,14 +5,9 @@ import (
 	"github.com/evg4b/uncors/internal/version"
 )
 
+//go:generate go tool options-gen -from-struct=EventRenderer
 type EventRenderer struct {
-	output *CliOutput
-}
-
-func NewEventRenderer(output *CliOutput) *EventRenderer {
-	return &EventRenderer{
-		output: output,
-	}
+	output *CliOutput `option:"mandatory"`
 }
 
 func (r *EventRenderer) Render(event events.Event) {

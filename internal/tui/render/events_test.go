@@ -20,7 +20,7 @@ var errReload = errors.New("mappings must not be empty")
 func renderEvent(event events.Event) string {
 	var output strings.Builder
 
-	render.NewEventRenderer(render.NewCliOutput(&output)).Render(event)
+	new(render.NewEventRenderer(render.NewCliOutput(&output))).Render(event)
 
 	return ansi.Strip(output.String())
 }

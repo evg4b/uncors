@@ -63,7 +63,7 @@ func NewUncorsApp(subscription *events.Subscription, commands chan<- events.Comm
 		commands:      commands,
 		stopped:       make(chan struct{}),
 		rendered:      rendered,
-		renderer:      render.NewEventRenderer(render.NewCliOutput(rendered)),
+		renderer:      new(render.NewEventRenderer(render.NewCliOutput(rendered))),
 		historyWidget: NewHistoryWidget(keys),
 		trackerWidget: NewTrackerWidget(),
 		helpWidget:    NewHelpWidget(keys),

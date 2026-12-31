@@ -15,7 +15,7 @@ type HeadlessForntend struct {
 
 func (f *HeadlessForntend) Run(subscription *events.Subscription, _ chan<- events.Command) error {
 	output := render.NewCliOutput(f.stdout)
-	renderer := render.NewEventRenderer(output)
+	renderer := new(render.NewEventRenderer(output))
 
 	for event := range subscription.Events() {
 		renderer.Render(event)

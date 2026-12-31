@@ -149,7 +149,7 @@ func eventMsgs(evts ...events.Event) []tea.Msg {
 func rendered(evts ...events.Event) []string {
 	var buf bytes.Buffer
 
-	renderer := render.NewEventRenderer(render.NewCliOutput(&buf))
+	renderer := new(render.NewEventRenderer(render.NewCliOutput(&buf)))
 	lines := make([]string, 0, len(evts))
 
 	for _, event := range evts {
