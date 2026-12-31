@@ -7,7 +7,6 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/evg4b/uncors/testing/testutils/params"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,9 +19,7 @@ func loadConfigFile(t *testing.T, fs afero.Fs, content string) (*config.UncorsCo
 
 	require.NoError(t, afero.WriteFile(fs, configFile, []byte(content), os.ModePerm))
 
-	cfg, _, err := config.LoadConfiguration(fs, nil, []string{params.Config, configFile})
-
-	return cfg, err
+	return config.NewManager(config.WithFs(fs), config.WithConigPath(configFile, true)).Load()
 }
 
 func TestLoadConfigurationUnknownFields(t *testing.T) {

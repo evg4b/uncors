@@ -22,6 +22,4 @@ func (f *InteractiveForntend) Run(subscription *events.Subscription, commands ch
 	return err
 }
 
-func (f *InteractiveForntend) OnSignal(sig os.Signal) {
-
-}
+func (f *InteractiveForntend) OnSignal(os.Signal) {}

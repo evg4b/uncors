@@ -13,12 +13,10 @@ var Version string
 
 var osExit = os.Exit
 
-func init() {
-	version.InitializeVersion(Version)
-}
-
 func main() {
 	defer helpers.PanicInterceptor(handleError)
+
+	version.InitializeVersion(Version)
 	handleError(cmd.Execute())
 }
 

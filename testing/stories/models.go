@@ -95,7 +95,6 @@ func appStory(msgs []tea.Msg) tea.Model {
 	app := tui.NewUncorsApp(
 		events.NewBus().Subscribe(1),
 		make(chan events.Command, commandBuffer),
-		version,
 		tui.WithMemoryWidget(fixedMemoryWidget(memSmall)),
 	)
 

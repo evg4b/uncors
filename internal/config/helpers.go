@@ -23,7 +23,7 @@ func ToMappings(from, to []string) (Mappings, error) {
 		return nil, ErrNoFromPair
 	}
 
-	mappings := make(Mappings, len(from))
+	mappings := make(Mappings, 0, len(from))
 
 	for index, key := range from {
 		toHost, err := urlt.ParseHost(to[index])

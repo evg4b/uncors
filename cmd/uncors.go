@@ -1,6 +1,3 @@
-/*
-Copyright © 2026 NAME HERE <EMAIL ADDRESS>
-*/
 package cmd
 
 import (
@@ -30,7 +27,9 @@ const (
 
 // uncorsCmd represents the base command when called without any subcommands.
 var uncorsCmd = &cobra.Command{
-	Use: "uncors",
+	Use:           "uncors",
+	SilenceErrors: true,
+	SilenceUsage:  true,
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		flags := cmd.Flags()
 
@@ -98,14 +97,17 @@ func Execute() error {
 func init() {
 	flags := uncorsCmd.Flags()
 	flags.StringSliceP(toFlag, "t", []string{}, "Target host with protocol for the resource to be proxied")
-	flags.StringSliceP(fromFlag, "f", []string{}, "Local host with protocol for the resource from which proxying will take place")
+	flags.StringSliceP(fromFlag, "f", []string{},
+		"Local host with protocol for the resource from which proxying will take place")
 	flags.String(proxyFlag, "", "HTTP/HTTPS proxy for requests to the real server (uses system proxy by default)")
-	flags.StringP(configFlag, "c", ".uncors.yaml", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
+	flags.StringP(configFlag, "c", ".uncors.yaml",
+		"Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
 	flags.Bool(interactiveFlag, true, "Run application in interactive TUI mode")
 }
 
 func updateCommandMetadata() {
 	uncorsCmd.Version = version.Version
+	uncorsCmd.SetVersionTemplate(version.ReadBuild(version.Version).String())
 	uncorsCmd.Long = render.Logo(styles.Default, version.Version)
 }
 

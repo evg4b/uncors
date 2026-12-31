@@ -23,6 +23,17 @@ type AppConfig struct {
 	Cache CacheConfig `yaml:"cache"`
 }
 
+func findDefaultConfig(fs afero.Fs) string {
+	for _, name := range defaultConfigFiles {
+		info, err := fs.Stat(name)
+		if err == nil && !info.IsDir() {
+			return name
+		}
+	}
+
+	return ""
+}
+
 func readYAMLFile(fs afero.Fs, cfg *UncorsConfig, path string) error {
 	file, err := fs.Open(path)
 	if err != nil {

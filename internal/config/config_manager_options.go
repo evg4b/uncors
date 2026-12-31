@@ -8,7 +8,7 @@ type ManagerOption = func(l *Manager)
 
 func WithProxy(proxy string) ManagerOption {
 	return func(l *Manager) {
-		if len(proxy) > 0 {
+		if proxy != "" {
 			l.proxy = proxy
 		}
 	}

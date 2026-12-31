@@ -107,6 +107,7 @@ func (s *Supervisor) run(ctx context.Context, frontendDone <-chan error) (bool, 
 			return false, nil
 		case sig := <-signals:
 			s.frontend.OnSignal(sig)
+
 			return false, nil
 		case err := <-frontendDone:
 			return true, err

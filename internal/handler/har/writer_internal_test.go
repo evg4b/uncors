@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/version"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
@@ -63,7 +64,10 @@ func TestNewWriter(t *testing.T) {
 
 	t.Run("names uncors and its version as the creator", func(t *testing.T) {
 		fs := afero.NewMemMapFs()
-		writer := NewWriter("/out.har", fs, WithVersion("v1.2.3"))
+
+		version.InitializeVersion("v1.2.3")
+
+		writer := NewWriter("/out.har", fs)
 
 		require.NoError(t, writer.Close())
 

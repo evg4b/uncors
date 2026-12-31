@@ -11,7 +11,6 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
-	"github.com/evg4b/uncors/testing/testutils/params"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -120,50 +119,55 @@ func fullConfigExpected(proxy string) *config.UncorsConfig {
 				Methods:        []string{http.MethodGet, http.MethodPost},
 			},
 		},
-		Interactive: true,
 	}
 }
 
-func TestLoadConfiguration(t *testing.T) {
+func TestManagerLoad(t *testing.T) {
 	fs := makeTestFs(t)
+	defaultAppConfig := config.AppConfig{
+		Cache: config.CacheConfig{
+			ExpirationTime: config.DefaultExpirationTime,
+			MaxSize:        config.DefaultMaxSize,
+			Methods:        []string{http.MethodGet},
+		},
+	}
+	minimalMapping := config.Mapping{
+		From: hosts.Localhost.HTTPPort(8080),
+		To:   hosts.Github.HTTPS(),
+	}
+	minimalExpected := &config.UncorsConfig{
+		Mappings: config.Mappings{minimalMapping},
+		Config:   defaultAppConfig,
+	}
 
 	t.Run("correctly parse config", func(t *testing.T) {
 		tests := []struct {
 			name     string
-			args     []string
+			options  []config.ManagerOption
 			expected *config.UncorsConfig
 		}{
 			{
-				name: "minimal config is set",
-				args: []string{params.Config, minimalConfigPath},
-				expected: &config.UncorsConfig{
-					Mappings: config.Mappings{
-						{
-							From: hosts.Localhost.HTTPPort(8080),
-							To:   hosts.Github.HTTPS(),
-						},
-					},
-					Config: config.AppConfig{
-						Cache: config.CacheConfig{
-							ExpirationTime: config.DefaultExpirationTime,
-							MaxSize:        config.DefaultMaxSize,
-							Methods:        []string{http.MethodGet},
-						},
-					},
-					Interactive: true,
-				},
+				name:     "minimal config is set",
+				options:  []config.ManagerOption{config.WithConigPath(minimalConfigPath, true)},
+				expected: minimalExpected,
 			},
 			{
 				name:     "read all fields from config file config is set",
-				args:     []string{params.Config, fullConfigPath},
+				options:  []config.ManagerOption{config.WithConigPath(fullConfigPath, true)},
 				expected: fullConfigExpected("http://localhost:8080"),
 			},
 			{
-				name: "CLI args with default ports",
-				args: []string{
-					params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String(),
-					params.From, hosts.Localhost2.HTTPPort(9090).String(), params.To, hosts.Stackoverflow.Host().String(),
-				},
+				name: "mappings without a config file",
+				options: []config.ManagerOption{config.WithMappings(config.Mappings{
+					{
+						From: hosts.Localhost1.HTTP(),
+						To:   hosts.Github.Host(),
+					},
+					{
+						From: hosts.Localhost2.HTTPPort(9090),
+						To:   hosts.Stackoverflow.Host(),
+					},
+				})},
 				expected: &config.UncorsConfig{
 					Mappings: config.Mappings{
 						{
@@ -175,98 +179,56 @@ func TestLoadConfiguration(t *testing.T) {
 							To:   hosts.Stackoverflow.Host(),
 						},
 					},
-					Config: config.AppConfig{
-						Cache: config.CacheConfig{
-							ExpirationTime: config.DefaultExpirationTime,
-							MaxSize:        config.DefaultMaxSize,
-							Methods:        []string{http.MethodGet},
-						},
-					},
-					Interactive: true,
+					Config: defaultAppConfig,
 				},
 			},
 			{
-				name: "interactive mode can be disabled with CLI flag",
-				args: []string{
-					params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String(),
-					"--interactive=false",
-				},
-				expected: &config.UncorsConfig{
-					Mappings: config.Mappings{
-						{
-							From: hosts.Localhost1.HTTP(),
-							To:   hosts.Github.Host(),
-						},
-					},
-					Config: config.AppConfig{
-						Cache: config.CacheConfig{
-							ExpirationTime: config.DefaultExpirationTime,
-							MaxSize:        config.DefaultMaxSize,
-							Methods:        []string{http.MethodGet},
-						},
-					},
-					Interactive: false,
-				},
-			},
-			{
-				name: "CLI proxy flag overrides config file value",
-				args: []string{
-					params.Config, fullConfigPath,
-					"--proxy", "http://newproxy:9999",
+				name: "proxy overrides config file value",
+				options: []config.ManagerOption{
+					config.WithConigPath(fullConfigPath, true),
+					config.WithProxy("http://newproxy:9999"),
 				},
 				expected: fullConfigExpected("http://newproxy:9999"),
 			},
 			{
-				name: "CLI from without scheme updates existing mapping from config file",
-				args: []string{
-					params.Config, minimalConfigPath,
-					params.From, "LOCALHOST:8080", params.To, hosts.Stackoverflow.HTTPS().String(),
+				name: "mapping without scheme updates existing mapping from config file",
+				options: []config.ManagerOption{
+					config.WithConigPath(minimalConfigPath, true),
+					config.WithMappings(config.Mappings{{
+						From: hosts.Parse("LOCALHOST:8080"),
+						To:   hosts.Stackoverflow.HTTPS(),
+					}}),
 				},
 				expected: &config.UncorsConfig{
-					Mappings: config.Mappings{
-						{
-							From: hosts.Localhost.HTTPPort(8080),
-							To:   hosts.Stackoverflow.HTTPS(),
-						},
-					},
-					Config: config.AppConfig{
-						Cache: config.CacheConfig{
-							ExpirationTime: config.DefaultExpirationTime,
-							MaxSize:        config.DefaultMaxSize,
-							Methods:        []string{http.MethodGet},
-						},
-					},
-					Interactive: true,
+					Mappings: config.Mappings{{
+						From: hosts.Localhost.HTTPPort(8080),
+						To:   hosts.Stackoverflow.HTTPS(),
+					}},
+					Config: defaultAppConfig,
 				},
 			},
 			{
-				name: "CLI from/to updates existing mapping from config file",
-				args: []string{
-					params.Config, minimalConfigPath,
-					params.From, hosts.Localhost.HTTPPort(8080).String(), params.To, hosts.Stackoverflow.HTTPS().String(),
+				name: "mapping updates existing mapping from config file",
+				options: []config.ManagerOption{
+					config.WithConigPath(minimalConfigPath, true),
+					config.WithMappings(config.Mappings{{
+						From: hosts.Localhost.HTTPPort(8080),
+						To:   hosts.Stackoverflow.HTTPS(),
+					}}),
 				},
 				expected: &config.UncorsConfig{
-					Mappings: config.Mappings{
-						{
-							From: hosts.Localhost.HTTPPort(8080),
-							To:   hosts.Stackoverflow.HTTPS(),
-						},
-					},
-					Config: config.AppConfig{
-						Cache: config.CacheConfig{
-							ExpirationTime: config.DefaultExpirationTime,
-							MaxSize:        config.DefaultMaxSize,
-							Methods:        []string{http.MethodGet},
-						},
-					},
-					Interactive: true,
+					Mappings: config.Mappings{{
+						From: hosts.Localhost.HTTPPort(8080),
+						To:   hosts.Stackoverflow.HTTPS(),
+					}},
+					Config: defaultAppConfig,
 				},
 			},
 		}
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				actual, _, err := config.LoadConfiguration(fs, nil, testCase.args)
+				actual, err := config.NewManager(append(testCase.options, config.WithFs(fs))...).Load()
 				require.NoError(t, err)
 
 				assert.Equal(t, testCase.expected, actual)
@@ -274,48 +236,18 @@ func TestLoadConfiguration(t *testing.T) {
 		}
 	})
 
-	t.Run("returns config file path", func(t *testing.T) {
-		t.Run("empty when no config file flag", func(t *testing.T) {
-			args := []string{params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String()}
-			_, configPath, err := config.LoadConfiguration(afero.NewMemMapFs(), nil, args)
-			require.NoError(t, err)
-			assert.Empty(t, configPath)
-		})
-
-		t.Run("returns the given config path", func(t *testing.T) {
-			_, configPath, err := config.LoadConfiguration(fs, nil, []string{params.Config, minimalConfigPath})
-			require.NoError(t, err)
-			assert.Equal(t, minimalConfigPath, configPath)
-		})
-	})
-
 	t.Run("default config file", func(t *testing.T) {
-		minimalExpected := &config.UncorsConfig{
-			Mappings: config.Mappings{
-				{
-					From: hosts.Localhost.HTTPPort(8080),
-					To:   hosts.Github.HTTPS(),
-				},
-			},
-			Config: config.AppConfig{
-				Cache: config.CacheConfig{
-					ExpirationTime: config.DefaultExpirationTime,
-					MaxSize:        config.DefaultMaxSize,
-					Methods:        []string{http.MethodGet},
-				},
-			},
-			Interactive: true,
-		}
-
 		for _, name := range []string{".uncors.yaml", ".uncors.yml"} {
-			t.Run("loads "+name+" when no config flag", func(t *testing.T) {
+			t.Run("loads "+name+" when no config is required", func(t *testing.T) {
 				memFs := testutils.FsFromMap(t, map[string]string{name: minimalConfig})
 
-				actual, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
+				actual, err := config.NewManager(
+					config.WithFs(memFs),
+					config.WithConigPath(".uncors.yaml", false),
+				).Load()
 				require.NoError(t, err)
 
 				assert.Equal(t, minimalExpected, actual)
-				assert.Equal(t, name, configPath)
 			})
 		}
 
@@ -325,57 +257,57 @@ func TestLoadConfiguration(t *testing.T) {
 				".uncors.yml":  incorrectConfig,
 			})
 
-			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
+			actual, err := config.NewManager(config.WithFs(memFs)).Load()
 			require.NoError(t, err)
 
-			assert.Equal(t, ".uncors.yaml", configPath)
+			assert.Equal(t, minimalExpected, actual)
 		})
 
 		t.Run("ignores a directory named .uncors.yaml", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yml": minimalConfig})
 			require.NoError(t, memFs.Mkdir(".uncors.yaml", os.ModePerm))
 
-			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
+			actual, err := config.NewManager(config.WithFs(memFs)).Load()
 			require.NoError(t, err)
 
-			assert.Equal(t, ".uncors.yml", configPath)
+			assert.Equal(t, minimalExpected, actual)
 		})
 
-		t.Run("config flag takes precedence", func(t *testing.T) {
+		t.Run("required config takes precedence", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{
 				".uncors.yaml":    incorrectConfig,
 				minimalConfigPath: minimalConfig,
 			})
 
-			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{params.Config, minimalConfigPath})
+			actual, err := config.NewManager(
+				config.WithFs(memFs),
+				config.WithConigPath(minimalConfigPath, true),
+			).Load()
 			require.NoError(t, err)
 
-			assert.Equal(t, minimalConfigPath, configPath)
+			assert.Equal(t, minimalExpected, actual)
 		})
 
-		t.Run("CLI mappings are merged into the default config", func(t *testing.T) {
+		t.Run("mappings are merged into the default config", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yaml": minimalConfig})
-			args := []string{params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String()}
+			added := config.Mapping{
+				From: hosts.Localhost1.HTTP(),
+				To:   hosts.Github.Host(),
+			}
 
-			actual, _, err := config.LoadConfiguration(memFs, nil, args)
+			actual, err := config.NewManager(
+				config.WithFs(memFs),
+				config.WithMappings(config.Mappings{added}),
+			).Load()
 			require.NoError(t, err)
 
-			assert.Equal(t, config.Mappings{
-				{
-					From: hosts.Localhost.HTTPPort(8080),
-					To:   hosts.Github.HTTPS(),
-				},
-				{
-					From: hosts.Localhost1.HTTP(),
-					To:   hosts.Github.Host(),
-				},
-			}, actual.Mappings)
+			assert.Equal(t, config.Mappings{minimalMapping, added}, actual.Mappings)
 		})
 
 		t.Run("reports errors from the default config", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yaml": corruptedConfig})
 
-			_, _, err := config.LoadConfiguration(memFs, nil, []string{})
+			_, err := config.NewManager(config.WithFs(memFs)).Load()
 			require.ErrorContains(t, err, "failed to parse config file '.uncors.yaml'")
 		})
 	})
@@ -383,55 +315,28 @@ func TestLoadConfiguration(t *testing.T) {
 	t.Run("parse config with error", func(t *testing.T) {
 		tests := []struct {
 			name        string
-			args        []string
+			options     []config.ManagerOption
 			expectedErr string
 		}{
 			{
-				name:        "no args produces validation error",
-				args:        []string{},
+				name:        "no config and no mappings",
 				expectedErr: "mappings must not be empty",
 			},
 			{
-				name:        "incorrect flag provided",
-				args:        []string{"--incorrect-flag"},
-				expectedErr: "failed parsing flags: unknown flag: --incorrect-flag",
-			},
-			{
-				name:        "to without matching from",
-				args:        []string{params.To, hosts.Github.Host().String()},
-				expectedErr: "`from` values are not set for every `to`",
-			},
-			{
-				name: "from count exceeds to count",
-				args: []string{
-					params.From, hosts.Localhost1.Host().String(), params.To, hosts.Github.Host().String(),
-					params.From, hosts.Localhost2.Host().String(),
-				},
-				expectedErr: "`to` values are not set for every `from`",
-			},
-			{
-				name: "to count exceeds from count",
-				args: []string{
-					params.From, hosts.Localhost1.Host().String(), params.To, hosts.Github.Host().String(),
-					params.To, hosts.Stackoverflow.Host().String(),
-				},
-				expectedErr: "`from` values are not set for every `to`",
-			},
-			{
-				name: "config file doesn't exist",
-				args: []string{params.Config, "/not-exist-config.yaml"},
+				name:    "config file doesn't exist",
+				options: []config.ManagerOption{config.WithConigPath("/not-exist-config.yaml", true)},
 				expectedErr: "failed to read config file '/not-exist-config.yaml': " +
 					"open /not-exist-config.yaml: file does not exist",
 			},
 			{
-				name: "config file is corrupted",
-				args: []string{params.Config, corruptedConfigPath},
+				name:    "config file is corrupted",
+				options: []config.ManagerOption{config.WithConigPath(corruptedConfigPath, true)},
 				expectedErr: "failed to parse config file '/corrupted-config.yaml': " +
 					"yaml: line 2: mapping values are not allowed in this context",
 			},
 			{
-				name: "incorrect type in config file",
-				args: []string{params.Config, incorrectConfigPath},
+				name:    "incorrect type in config file",
+				options: []config.ManagerOption{config.WithConigPath(incorrectConfigPath, true)},
 				expectedErr: "failed to parse config file '/incorrect-config.yaml': " +
 					"mapping shorthand value must be a string URL",
 			},
@@ -439,16 +344,18 @@ func TestLoadConfiguration(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				_, _, err := config.LoadConfiguration(fs, nil, testCase.args)
+				_, err := config.NewManager(append(testCase.options, config.WithFs(fs))...).Load()
 				assert.EqualError(t, err, testCase.expectedErr)
 			})
 		}
 	})
 }
 
-func TestLoadConfiguration_VersionFlag(t *testing.T) {
-	_, _, err := config.LoadConfiguration(afero.NewMemMapFs(), nil, []string{"--version"})
-	require.ErrorIs(t, err, config.ErrVersionRequested)
+func TestManagerWatchWithoutConfigFile(t *testing.T) {
+	manager := config.NewManager(config.WithFs(afero.NewMemMapFs()))
+
+	require.NoError(t, manager.Watch(t.Context(), func() {}, func(error) {}))
+	require.NoError(t, manager.Close())
 }
 
 func TestUncorsConfigValidator(t *testing.T) {

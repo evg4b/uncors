@@ -13,7 +13,7 @@ type HeadlessForntend struct {
 	stdout io.Writer
 }
 
-func (f *HeadlessForntend) Run(subscription *events.Subscription, commands chan<- events.Command) error {
+func (f *HeadlessForntend) Run(subscription *events.Subscription, _ chan<- events.Command) error {
 	output := render.NewCliOutput(f.stdout)
 	renderer := render.NewEventRenderer(output)
 

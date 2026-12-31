@@ -10,6 +10,7 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/tui/render"
+	"github.com/evg4b/uncors/internal/version"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,12 +20,14 @@ var errReload = errors.New("mappings must not be empty")
 func renderEvent(event events.Event) string {
 	var output strings.Builder
 
-	render.NewEventRenderer(render.NewCliOutput(&output), "1.2.3").Render(event)
+	render.NewEventRenderer(render.NewCliOutput(&output)).Render(event)
 
 	return ansi.Strip(output.String())
 }
 
 func TestEventRenderer(t *testing.T) {
+	version.InitializeVersion("1.2.3")
+
 	mappings := config.Mappings{{
 		From: hosts.Localhost.HTTPPort(3000),
 		To:   hosts.Github.HTTPS(),

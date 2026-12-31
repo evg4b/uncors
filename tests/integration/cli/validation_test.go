@@ -262,7 +262,7 @@ func TestInvalidFlags(t *testing.T) {
 		{
 			name:    "unknown flag",
 			args:    []string{"--wat"},
-			message: "failed parsing flags: unknown flag: --wat",
+			message: "unknown flag: --wat",
 		},
 		{
 			name:    "from without to",

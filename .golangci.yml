@@ -106,6 +106,9 @@ linters:
           - bodyclose
           - forbidigo
           - gosec
+      - path: ^cmd/
+        linters:
+          - gochecknoinits
       - path: ^internal/handler/proxy/handler\.go$
         text: G704
         linters:
