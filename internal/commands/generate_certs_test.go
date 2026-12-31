@@ -26,10 +26,10 @@ const (
 func TestNewGenerateCertsCommand(t *testing.T) {
 	t.Run("should create new command", func(t *testing.T) {
 		fs := afero.NewOsFs()
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
-		)
+		))
 		assert.NotNil(t, cmd)
 	})
 }
@@ -45,11 +45,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 
 		require.NoError(t, os.MkdirAll(fakeHome, 0o755))
 
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
-		)
+		))
 
 		err := cmd.Execute()
 		require.NoError(t, err)
@@ -77,11 +77,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 
 		require.NoError(t, os.MkdirAll(fakeHome, 0o755))
 
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(730),
-		)
+		))
 
 		err := cmd.Execute()
 		require.NoError(t, err)
@@ -107,19 +107,19 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		require.NoError(t, os.MkdirAll(fakeHome, 0o755))
 		t.Setenv("HOME", fakeHome)
 
-		cmd1 := commands.NewGenerateCertsCommand(
+		cmd1 := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
-		)
+		))
 		err := cmd1.Execute()
 		require.NoError(t, err)
 
-		cmd2 := commands.NewGenerateCertsCommand(
+		cmd2 := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
-		)
+		))
 		err = cmd2.Execute()
 		require.Error(t, err)
 	})
@@ -132,11 +132,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		require.NoError(t, os.MkdirAll(fakeHome, 0o755))
 		t.Setenv("HOME", fakeHome)
 
-		cmd1 := commands.NewGenerateCertsCommand(
+		cmd1 := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
-		)
+		))
 		err := cmd1.Execute()
 		require.NoError(t, err)
 
@@ -147,12 +147,12 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		)
 		require.NoError(t, err)
 
-		cmd2 := commands.NewGenerateCertsCommand(
+		cmd2 := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
 			commands.WithForce(true),
-		)
+		))
 		err = cmd2.Execute()
 		require.NoError(t, err)
 
@@ -171,11 +171,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		t.Setenv("HOME", fakeHome)
 
 		fs := afero.NewOsFs()
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(fs),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
-		)
+		))
 
 		err := cmd.Execute()
 		require.NoError(t, err)
@@ -205,11 +205,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 			require.NoError(t, os.WriteFile(filepath.Join(caDir, testCase.filename), testCase.content, 0o600))
 
 			fs := afero.NewOsFs()
-			cmd := commands.NewGenerateCertsCommand(
+			cmd := new(commands.NewGenerateCertsCommand(
 				commands.WithFs(fs),
 				commands.WithOutput(mocks.NoopOutput()),
 				commands.WithValidity(validityDays),
-			)
+			))
 
 			err := cmd.Execute()
 			require.Error(t, err)
@@ -227,11 +227,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 
 		var output bytes.Buffer
 
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(afero.NewOsFs()),
 			commands.WithOutput(render.NewCliOutput(&output)),
 			commands.WithValidity(validityDays),
-		)
+		))
 
 		require.ErrorIs(t, cmd.Execute(), commands.ErrCAAlreadyExists)
 		assert.Contains(t, output.String(), "CA certificate already exists at "+filepath.Join(caDir, caCertFile))
@@ -250,12 +250,12 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 		require.NoError(t, os.WriteFile(keyPath, []byte("key"), 0o600))
 		require.NoError(t, os.Chmod(keyPath, 0o644))
 
-		cmd := commands.NewGenerateCertsCommand(
+		cmd := new(commands.NewGenerateCertsCommand(
 			commands.WithFs(afero.NewOsFs()),
 			commands.WithOutput(mocks.NoopOutput()),
 			commands.WithValidity(validityDays),
 			commands.WithForce(true),
-		)
+		))
 
 		require.NoError(t, cmd.Execute())
 
@@ -270,11 +270,11 @@ func TestGenerateCertsCommand_Execute(t *testing.T) {
 			t.Setenv("HOME", fakeHome)
 
 			fs := afero.NewMemMapFs()
-			cmd := commands.NewGenerateCertsCommand(
+			cmd := new(commands.NewGenerateCertsCommand(
 				commands.WithFs(fs),
 				commands.WithOutput(mocks.NoopOutput()),
 				commands.WithValidity(days),
-			)
+			))
 
 			err := cmd.Execute()
 			require.ErrorIs(t, err, commands.ErrInvalidValidityDays)

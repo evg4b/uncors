@@ -19,6 +19,7 @@ const (
 	bytesPerMegabyte = 1024 * 1024
 )
 
+//go:generate go tool options-gen -from-struct=UncorsApp -out-setter-name=AppOption -constructor=no -exclude=^(Keys|Events|Commands|Stopped|Rendered|Renderer|TermHeight|TermWidth|HistoryWidget|TrackerWidget|HelpWidget)$
 type UncorsApp struct {
 	keys KeyMap
 
@@ -37,21 +38,13 @@ type UncorsApp struct {
 	historyWidget *HistoryWidget
 	trackerWidget *TrackerWidget
 	helpWidget    *HelpWidget
-	memWidget     *MemoryWidget
+	memWidget     *MemoryWidget `option:"name=MemoryWidget"`
 }
 
 type (
 	lifecycleMsg    struct{ event events.Event }
 	eventsClosedMsg struct{}
 )
-
-type AppOption = func(*UncorsApp)
-
-func WithMemoryWidget(widget *MemoryWidget) AppOption {
-	return func(app *UncorsApp) {
-		app.memWidget = widget
-	}
-}
 
 func NewUncorsApp(subscription *events.Subscription, commands chan<- events.Command, options ...AppOption) *UncorsApp {
 	keys := NewKeyMap()
@@ -63,7 +56,7 @@ func NewUncorsApp(subscription *events.Subscription, commands chan<- events.Comm
 		commands:      commands,
 		stopped:       make(chan struct{}),
 		rendered:      rendered,
-		renderer:      render.NewEventRenderer(render.NewCliOutput(rendered)),
+		renderer:      new(render.NewEventRenderer(render.NewCliOutput(rendered))),
 		historyWidget: NewHistoryWidget(keys),
 		trackerWidget: NewTrackerWidget(),
 		helpWidget:    NewHelpWidget(keys),

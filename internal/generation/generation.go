@@ -30,14 +30,15 @@ import (
 	"github.com/spf13/afero"
 )
 
+//go:generate go tool options-gen -from-struct=Generation -out-setter-name=Option -constructor=no -exclude=^(CacheStore|Client|Targets|Releases)$
 type Generation struct {
-	fs          afero.Fs
-	publisher   events.Publisher
-	resources   *Resources
-	cacheConfig *config.CacheConfig
-	cacheStore  contracts.Cache
-	proxyURL    string
-	client      *http.Client
+	fs           afero.Fs
+	publisher    events.Publisher
+	resources    *Resources
+	uncorsConfig *config.UncorsConfig
+
+	cacheStore contracts.Cache
+	client     *http.Client
 
 	targets  []server.Target
 	releases []func(discard bool) error
@@ -49,15 +50,18 @@ var (
 )
 
 func NewGeneration(generationOptions ...Option) (*Generation, error) {
-	instance := &Generation{
-		publisher: events.NoopPublisher{},
-		resources: NewResources(),
-	}
+	instance := helpers.ApplyOptions(&Generation{
+		publisher:    events.NoopPublisher{},
+		resources:    NewResources(),
+		uncorsConfig: &config.UncorsConfig{},
+	}, generationOptions)
 
-	_, err := helpers.ApplyOptionsWithError(instance, generationOptions)
+	targets, err := instance.build()
 	if err != nil {
 		return nil, errors.Join(err, instance.Discard())
 	}
+
+	instance.targets = targets
 
 	return instance, nil
 }
@@ -88,11 +92,11 @@ func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, 
 }
 
 func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
-	return cache.NewMiddleware(
+	return new(cache.NewMiddleware(
 		g.cacheStore,
-		cache.WithMethods(g.cacheConfig.Methods),
+		cache.WithMethods(g.uncorsConfig.Config.Cache.Methods),
 		cache.WithGlobs(globs),
-	)
+	))
 }
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {
@@ -100,15 +104,15 @@ func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middle
 		return har.NewWriter(harConfig.File, g.fs, har.WithPublisher(g.publisher)), nil
 	})
 
-	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))
+	return new(har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders)))
 }
 
 func (g *Generation) StaticMiddleware(path string, dir config.Static) contracts.Middleware {
-	return static.NewMiddleware(
+	return new(static.NewMiddleware(
 		afero.NewBasePathFs(g.fs, dir.Dir),
 		static.WithIndex(dir.Index),
 		static.WithPrefix(path),
-	)
+	))
 }
 
 func (g *Generation) RewriteMiddleware(rewriting *config.Rewrite) contracts.Middleware {
@@ -116,14 +120,14 @@ func (g *Generation) RewriteMiddleware(rewriting *config.Rewrite) contracts.Midd
 }
 
 func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware {
-	return options.NewMiddleware(
+	return new(options.NewMiddleware(
 		options.WithHeaders(cfg.Headers),
 		options.WithCode(cfg.Code),
-	)
+	))
 }
 
 func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
-	return mock.NewHandler(response, g.fs)
+	return new(mock.NewHandler(response, g.fs))
 }
 
 func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handler {
@@ -131,14 +135,15 @@ func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handle
 }
 
 func (g *Generation) ProxyHandler() contracts.Handler {
-	return proxy.NewHandler(g.client)
+	return new(proxy.NewHandler(g.client))
 }
 
 func (g *Generation) openCache() error {
-	key := fmt.Sprintf("%d %s", g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+	cacheConfig := g.uncorsConfig.Config.Cache
+	key := fmt.Sprintf("%d %s", cacheConfig.MaxSize, cacheConfig.ExpirationTime)
 
 	store, err := acquire(g, g.resources.caches, key, func() (*cache.RistrettoCache, error) {
-		return cache.NewRistrettoCache(g.cacheConfig.MaxSize, g.cacheConfig.ExpirationTime)
+		return cache.NewRistrettoCache(cacheConfig.MaxSize, cacheConfig.ExpirationTime)
 	})
 	if err != nil {
 		return err
@@ -152,8 +157,8 @@ func (g *Generation) openCache() error {
 // Shared by every listener, and by the next generation while the proxy stays
 // the same, so upstream connections outlive a reload.
 func (g *Generation) openClient() error {
-	client, err := acquire(g, g.resources.clients, g.proxyURL, func() (*http.Client, error) {
-		return infra.MakeHTTPClient(g.proxyURL)
+	client, err := acquire(g, g.resources.clients, g.uncorsConfig.Proxy, func() (*http.Client, error) {
+		return infra.MakeHTTPClient(g.uncorsConfig.Proxy)
 	})
 	if err != nil {
 		return err
@@ -170,20 +175,20 @@ func hasCache(mappings config.Mappings) bool {
 	})
 }
 
-func (g *Generation) build(uncorsConfig *config.UncorsConfig) ([]server.Target, error) {
+func (g *Generation) build() ([]server.Target, error) {
 	err := g.openClient()
 	if err != nil {
 		return nil, err
 	}
 
-	if hasCache(uncorsConfig.Mappings) {
+	if hasCache(g.uncorsConfig.Mappings) {
 		err = g.openCache()
 		if err != nil {
 			return nil, err
 		}
 	}
 
-	groupedMappings, err := uncorsConfig.Mappings.GroupByPort()
+	groupedMappings, err := g.uncorsConfig.Mappings.GroupByPort()
 	if err != nil {
 		return nil, err
 	}

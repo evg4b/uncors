@@ -51,10 +51,10 @@ func TestCheckNewVersion(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				checker := version.NewVersionChecker(
+				checker := new(version.NewChecker(
 					version.WithHTTPClient(testCase.client),
 					version.WithCurrentVersion("0.0.3"),
-				)
+				))
 
 				latest, available := checker.CheckNewVersion(t.Context())
 
@@ -65,11 +65,11 @@ func TestCheckNewVersion(t *testing.T) {
 	})
 
 	t.Run("reports a newer release", func(t *testing.T) {
-		checker := version.NewVersionChecker(
+		checker := new(version.NewChecker(
 			version.WithHTTPClient(mocks.NewHTTPClientMock(t).
 				DoMock.Return(&http.Response{Body: versionResponse("0.0.7")}, nil)),
 			version.WithCurrentVersion("0.0.4"),
-		)
+		))
 
 		latest, available := checker.CheckNewVersion(t.Context())
 
@@ -79,7 +79,7 @@ func TestCheckNewVersion(t *testing.T) {
 	})
 
 	t.Run("skips the check for a development build", func(t *testing.T) {
-		checker := version.NewVersionChecker(version.WithCurrentVersion("X.X.X"))
+		checker := new(version.NewChecker(version.WithCurrentVersion("X.X.X")))
 
 		latest, available := checker.CheckNewVersion(t.Context())
 
@@ -89,7 +89,7 @@ func TestCheckNewVersion(t *testing.T) {
 	})
 
 	t.Run("skips the check when the current version is incorrect", func(t *testing.T) {
-		checker := version.NewVersionChecker(version.WithCurrentVersion("#"))
+		checker := new(version.NewChecker(version.WithCurrentVersion("#")))
 
 		latest, available := checker.CheckNewVersion(t.Context())
 

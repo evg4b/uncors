@@ -16,7 +16,8 @@ type versionInfo struct {
 }
 
 func (checker *Checker) CheckNewVersion(ctx context.Context) (string, bool) {
-	if checker.skip {
+	current, err := version.NewVersion(checker.currentVersion)
+	if err != nil {
 		return "", false
 	}
 
@@ -25,7 +26,7 @@ func (checker *Checker) CheckNewVersion(ctx context.Context) (string, bool) {
 		return "", false
 	}
 
-	if !latest.GreaterThan(checker.currentVersion) {
+	if !latest.GreaterThan(current) {
 		return "", false
 	}
 

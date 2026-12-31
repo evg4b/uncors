@@ -59,11 +59,11 @@ func attributionRouter(t *testing.T) (contracts.Handler, *cache.RistrettoCache) 
 
 	return newRouter(t, fs, mappings, upstream(t, http.StatusOK, "upstream"),
 		withCache(func(globs config.CacheGlobs) contracts.Middleware {
-			return cache.NewMiddleware(
+			return new(cache.NewMiddleware(
 				store,
 				cache.WithGlobs(globs),
 				cache.WithMethods([]string{http.MethodGet}),
-			)
+			))
 		}),
 	), store
 }

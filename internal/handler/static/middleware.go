@@ -20,14 +20,11 @@ import (
 
 var errNotHandled = errors.New("request is not handled")
 
+//go:generate go tool options-gen -from-struct=Middleware -out-setter-name=MiddlewareOption
 type Middleware struct {
-	fs     afero.Fs
+	fs     afero.Fs `option:"mandatory"`
 	index  string
 	prefix string
-}
-
-func NewMiddleware(fileSystem afero.Fs, options ...MiddlewareOption) *Middleware {
-	return helpers.ApplyOptions(&Middleware{fs: fileSystem}, options)
 }
 
 func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -108,18 +105,4 @@ func (h *Middleware) openIndexFile() (afero.File, os.FileInfo, error) {
 	}
 
 	return file, stat, nil
-}
-
-type MiddlewareOption = func(*Middleware)
-
-func WithIndex(index string) MiddlewareOption {
-	return func(h *Middleware) {
-		h.index = index
-	}
-}
-
-func WithPrefix(prefix string) MiddlewareOption {
-	return func(h *Middleware) {
-		h.prefix = prefix
-	}
 }

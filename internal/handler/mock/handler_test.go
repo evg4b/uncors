@@ -67,13 +67,13 @@ func TestHandler(t *testing.T) {
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
-				)
+				))
 
 				recorder := httptest.NewRecorder()
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -88,10 +88,10 @@ func TestHandler(t *testing.T) {
 
 	t.Run("file content releases the file handle", func(t *testing.T) {
 		trackingFs := testutils.NewTrackingFs(fileSystem)
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&config.Response{File: jsonFile},
 			trackingFs,
-		)
+		))
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -150,13 +150,13 @@ func TestHandler(t *testing.T) {
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
-				)
+				))
 
 				recorder := httptest.NewRecorder()
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -232,13 +232,13 @@ func TestHandler(t *testing.T) {
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
-				)
+				))
 
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 				recorder := httptest.NewRecorder()
@@ -286,13 +286,13 @@ func TestHandler(t *testing.T) {
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					fileSystem,
 					mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 						return time.After(time.Nanosecond)
 					}),
-				)
+				))
 
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 				recorder := httptest.NewRecorder()
@@ -335,10 +335,10 @@ func TestHandler(t *testing.T) {
 		}
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					fileSystem,
-				)
+				))
 
 				recorder := httptest.NewRecorder()
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -421,10 +421,10 @@ func TestHandler(t *testing.T) {
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
 				trackingFs := testutils.NewTrackingFs(fileSystem)
-				handler := mock.NewHandler(
+				handler := new(mock.NewHandler(
 					&testCase.response,
 					trackingFs,
-				)
+				))
 
 				recorder := httptest.NewRecorder()
 				request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -439,13 +439,13 @@ func TestHandler(t *testing.T) {
 	})
 
 	t.Run("file with 200 code supports range requests", func(t *testing.T) {
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&config.Response{
 				Code: http.StatusOK,
 				File: textFile,
 			},
 			fileSystem,
-		)
+		))
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -458,13 +458,13 @@ func TestHandler(t *testing.T) {
 	})
 
 	t.Run("file with other code ignores range requests", func(t *testing.T) {
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&config.Response{
 				Code: http.StatusNotFound,
 				File: textFile,
 			},
 			fileSystem,
-		)
+		))
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -477,13 +477,13 @@ func TestHandler(t *testing.T) {
 	})
 
 	t.Run("undefined response error", func(t *testing.T) {
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&config.Response{},
 			fileSystem,
 			mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 				return time.After(time.Nanosecond)
 			}),
-		)
+		))
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -495,13 +495,13 @@ func TestHandler(t *testing.T) {
 
 	t.Run("raw content longer than sniff limit gets truncated for detection", func(t *testing.T) {
 		longRaw := string(make([]byte, 600))
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&config.Response{Raw: longRaw},
 			fileSystem,
 			mock.WithAfter(func(_ time.Duration) <-chan time.Time {
 				return time.After(time.Nanosecond)
 			}),
-		)
+		))
 
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
@@ -570,7 +570,7 @@ func TestHandler(t *testing.T) {
 			for _, testCase := range tests {
 				t.Run(testCase.name, func(t *testing.T) {
 					called := false
-					handler := mock.NewHandler(
+					handler := new(mock.NewHandler(
 						&testCase.response,
 						fileSystem,
 						mock.WithAfter(func(duration time.Duration) <-chan time.Time {
@@ -580,7 +580,7 @@ func TestHandler(t *testing.T) {
 
 							return time.After(time.Nanosecond)
 						}),
-					)
+					))
 
 					request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 					recorder := httptest.NewRecorder()
@@ -594,14 +594,14 @@ func TestHandler(t *testing.T) {
 		})
 
 		t.Run("correctly cancel delay", func(t *testing.T) {
-			handler := mock.NewHandler(
+			handler := new(mock.NewHandler(
 				&config.Response{
 					Code:  http.StatusOK,
 					Delay: 1 * time.Hour,
 					Raw:   "Text content",
 				},
 				fileSystem,
-			)
+			))
 
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 			ctx, cancel := context.WithCancel(t.Context())

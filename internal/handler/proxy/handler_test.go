@@ -548,7 +548,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 					setCookie += "; Domain=" + testCase.domain
 				}
 
-				handler := testutils.WithReplacers(t, testCase.from, "https://{tenant}.api.com", proxy.NewHandler(
+				handler := testutils.WithReplacers(t, testCase.from, "https://{tenant}.api.com", new(proxy.NewHandler(
 					testutils.NewTestClient(func(req *http.Request) *http.Response {
 						return &http.Response{
 							StatusCode: http.StatusOK,
@@ -557,7 +557,7 @@ func TestProxyHandlerCookies(t *testing.T) {
 							Request:    req,
 						}
 					}),
-				))
+				)))
 
 				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+testCase.host+"/", http.NoBody)
 				helpers.NormalizeRequest(req)
@@ -810,7 +810,7 @@ func TestProxyHandlerRewriteScheme(t *testing.T) {
 func premiumProxy(t *testing.T, client contracts.HTTPClient) contracts.Handler {
 	t.Helper()
 
-	return testutils.WithReplacers(t, "http://premium.local.com", "https://premium.api.com", proxy.NewHandler(client))
+	return testutils.WithReplacers(t, "http://premium.local.com", "https://premium.api.com", new(proxy.NewHandler(client)))
 }
 
 func rewritingProxy(t *testing.T, local, rewriteHost string, client contracts.HTTPClient) contracts.Handler {
@@ -821,7 +821,7 @@ func rewritingProxy(t *testing.T, local, rewriteHost string, client contracts.HT
 		Host: hosts.Parse(rewriteHost),
 	})
 
-	handler := infra.Wrap(middleware, proxy.NewHandler(client))
+	handler := infra.Wrap(middleware, new(proxy.NewHandler(client)))
 
 	return testutils.WithReplacers(t, local, "https://premium.api.com", handler)
 }

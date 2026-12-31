@@ -36,11 +36,11 @@ func newCachedServer(t *testing.T, serve func(contracts.ResponseWriter, *contrac
 	t.Cleanup(func() { testutils.Close(t, store) })
 
 	counter := testutils.NewCounter(serve)
-	middleware := cache.NewMiddleware(
+	middleware := new(cache.NewMiddleware(
 		store,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{"/api/**"}),
-	)
+	))
 
 	return &cachedServer{
 		handler: infra.Wrap(middleware, counter),
@@ -117,11 +117,11 @@ func TestCacheMiddlewareStoredHeaders(t *testing.T) {
 		return true
 	})
 
-	middleware := cache.NewMiddleware(
+	middleware := new(cache.NewMiddleware(
 		storage,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{"/api/**"}),
-	)
+	))
 
 	handler := infra.Wrap(middleware, infra.HandlerFunc(
 		proxyLike(http.StatusOK, http.Header{"X-Custom": {"value"}}, "body"),

@@ -37,9 +37,9 @@ type stubProxyFactory struct {
 }
 
 func (stubProxyFactory) ProxyHandler() contracts.Handler {
-	return proxy.NewHandler(
+	return new(proxy.NewHandler(
 		&http.Client{Transport: stubTransport{}},
-	)
+	))
 }
 
 func benchmarkRequest(b *testing.B) {

@@ -25,6 +25,7 @@ const (
 // Fits " ERROR ", so every level label is as wide.
 const boxLength = 7
 
+//go:generate go tool options-gen -from-struct=CliOutput -out-setter-name=Option -constructor=no -exclude=^(Mutex|Output|Formatter|Levels|Buffer)$
 type CliOutput struct {
 	mutex     sync.RWMutex
 	output    io.Writer
@@ -32,14 +33,6 @@ type CliOutput struct {
 	formatter *Formatter
 	levels    map[outputType]string
 	buffer    bytes.Buffer
-}
-
-type Option = func(*CliOutput)
-
-func WithTheme(theme *styles.Theme) Option {
-	return func(o *CliOutput) {
-		o.theme = theme
-	}
 }
 
 func NewCliOutput(output io.Writer, options ...Option) *CliOutput {

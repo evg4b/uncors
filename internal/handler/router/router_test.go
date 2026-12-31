@@ -90,10 +90,10 @@ func withCache(middleware func(globs config.CacheGlobs) contracts.Middleware) ro
 
 func cacheFactory() func(globs config.CacheGlobs) contracts.Middleware {
 	return func(globs config.CacheGlobs) contracts.Middleware {
-		return cache.NewMiddleware(
+		return new(cache.NewMiddleware(
 			lo.Must(cache.NewRistrettoCache(100, time.Minute)),
 			cache.WithGlobs(globs),
-		)
+		))
 	}
 }
 
@@ -104,7 +104,7 @@ func proxyFactory(t *testing.T, httpClient contracts.HTTPClient) contracts.Handl
 		httpClient = mocks.NewHTTPClientMock(t)
 	}
 
-	return proxy.NewHandler(httpClient)
+	return new(proxy.NewHandler(httpClient))
 }
 
 func serveHTTP(_ *testing.T, handler contracts.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {

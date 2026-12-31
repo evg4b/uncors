@@ -24,10 +24,10 @@ func TestHandlerCORS(t *testing.T) {
 	serve := func(t *testing.T, response config.Response, origin string) http.Header {
 		t.Helper()
 
-		handler := mock.NewHandler(
+		handler := new(mock.NewHandler(
 			&response,
 			fileSystem,
-		)
+		))
 
 		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
 		if origin != "" {

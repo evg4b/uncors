@@ -225,10 +225,10 @@ func (s *Supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	defer client.CloseIdleConnections()
 
-	checker := version.NewVersionChecker(
+	checker := new(version.NewChecker(
 		version.WithHTTPClient(client),
 		version.WithCurrentVersion(version.Version),
-	)
+	))
 
 	latest, available := checker.CheckNewVersion(ctx)
 	if available {

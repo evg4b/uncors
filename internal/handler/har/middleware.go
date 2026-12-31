@@ -10,7 +10,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
-	"github.com/evg4b/uncors/internal/helpers"
 	harlib "github.com/evg4b/uncors/pkg/har"
 )
 
@@ -20,18 +19,10 @@ type EntryWriter interface {
 	AddEntry(entry harlib.Entry) bool
 }
 
+//go:generate go tool options-gen -from-struct=Middleware -out-setter-name=MiddlewareOption
 type Middleware struct {
-	writer               EntryWriter
+	writer               EntryWriter `option:"mandatory"`
 	captureSecureHeaders bool
-	options              []harlib.Option
-}
-
-func NewMiddleware(writer EntryWriter, opts ...MiddlewareOption) *Middleware {
-	middleware := helpers.ApplyOptions(&Middleware{writer: writer}, opts)
-
-	middleware.options = []harlib.Option{harlib.WithSecureHeaders(middleware.captureSecureHeaders)}
-
-	return middleware
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, req *contracts.Request, next contracts.Next) error {
@@ -111,17 +102,18 @@ func (m *Middleware) buildEntry(
 	elapsed time.Duration,
 	reqBody []byte,
 ) harlib.Entry {
+	secureHeaders := harlib.WithSecureHeaders(m.captureSecureHeaders)
 	response := &http.Response{
 		StatusCode: capture.StatusCode,
 		Proto:      req.Proto,
 		Header:     capture.Header,
 	}
 
-	harResponse := harlib.NewResponse(response, capture.Body, m.options...)
+	harResponse := harlib.NewResponse(response, capture.Body, secureHeaders)
 	if capture.Truncated {
 		harResponse.BodySize = capture.Written
 		harResponse.Content.Comment = fmt.Sprintf("Only the first %d bytes of the body are recorded", len(capture.Body))
 	}
 
-	return harlib.NewEntry(start, elapsed, harlib.NewRequest(req, reqBody, m.options...), harResponse)
+	return harlib.NewEntry(start, elapsed, harlib.NewRequest(req, reqBody, secureHeaders), harResponse)
 }

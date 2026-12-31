@@ -44,7 +44,7 @@ func newHARMiddleware(t *testing.T, opts ...har.MiddlewareOption) (*har.Middlewa
 
 	path := filepath.Join(t.TempDir(), "test.har")
 	harWriter := har.NewWriter(path, afero.NewOsFs())
-	mdlw := har.NewMiddleware(harWriter, opts...)
+	mdlw := new(har.NewMiddleware(harWriter, opts...))
 
 	return mdlw, harWriter, path
 }

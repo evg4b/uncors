@@ -22,18 +22,11 @@ func getMemUsage() float64 {
 	return float64(samples[0].Value.Uint64()-samples[1].Value.Uint64()) / bytesPerMegabyte
 }
 
+//go:generate go tool options-gen -from-struct=MemoryWidget -out-setter-name=MemoryWidgetOption -constructor=no -exclude=^(MemMB|Rendered)$
 type MemoryWidget struct {
 	memMB       float64
 	rendered    string
-	getMemUsage func() float64
-}
-
-type MemoryWidgetOption = func(*MemoryWidget)
-
-func WithMemoryUsage(usage func() float64) MemoryWidgetOption {
-	return func(widget *MemoryWidget) {
-		widget.getMemUsage = usage
-	}
+	getMemUsage func() float64 `option:"name=MemoryUsage"`
 }
 
 func NewMemoryWidget(options ...MemoryWidgetOption) *MemoryWidget {

@@ -4,23 +4,17 @@ import (
 	"context"
 	"slices"
 
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/spf13/afero"
 )
 
+//go:generate go tool options-gen -from-struct=Manager -out-setter-name=ManagerOption -exclude=^Watcher$
 type Manager struct {
 	fs             afero.Fs
 	proxy          string
 	mappings       Mappings
 	watcher        *Watcher
 	configPath     string
-	requaredConfig bool
-}
-
-func NewManager(options ...ManagerOption) *Manager {
-	manager := &Manager{}
-
-	return helpers.ApplyOptions(manager, options)
+	requiredConfig bool
 }
 
 func (l *Manager) Load() (*UncorsConfig, error) {
@@ -60,7 +54,7 @@ func (l *Manager) Close() error {
 }
 
 func (l *Manager) resolvePath() string {
-	if l.requaredConfig {
+	if l.requiredConfig {
 		return l.configPath
 	}
 

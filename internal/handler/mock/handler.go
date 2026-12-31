@@ -23,9 +23,10 @@ import (
 	"github.com/spf13/afero"
 )
 
+//go:generate go tool options-gen -from-struct=Handler -out-setter-name=HandlerOption -defaults-from=var=defaultHandler
 type Handler struct {
-	response *config.Response
-	fs       afero.Fs
+	response *config.Response `option:"mandatory"`
+	fs       afero.Fs         `option:"mandatory"`
 	after    func(duration time.Duration) <-chan time.Time
 }
 
@@ -33,13 +34,7 @@ const contentTypeSniffLen = 512
 
 var ErrResponseIsNotDefined = errors.New("response is not defined")
 
-func NewHandler(response *config.Response, fs afero.Fs, options ...HandlerOption) *Handler {
-	return helpers.ApplyOptions(&Handler{
-		response: response,
-		fs:       fs,
-		after:    time.After,
-	}, options)
-}
+var defaultHandler = Handler{after: time.After}
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
 	tracking.Claim(request.Context(), events.HandlerMock)

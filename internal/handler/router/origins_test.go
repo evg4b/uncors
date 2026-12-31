@@ -71,11 +71,11 @@ func originsRouter(t *testing.T) contracts.Handler {
 
 	return newRouter(t, testutils.FsFromMap(t, nil), config.Mappings{mapping("http://localhost"), forwarded}, client,
 		withCache(func(globs config.CacheGlobs) contracts.Middleware {
-			return cache.NewMiddleware(
+			return new(cache.NewMiddleware(
 				store,
 				cache.WithGlobs(globs),
 				cache.WithMethods([]string{http.MethodGet}),
-			)
+			))
 		}),
 	)
 }

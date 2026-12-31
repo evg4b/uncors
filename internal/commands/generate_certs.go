@@ -5,20 +5,16 @@ import (
 
 	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/spf13/afero"
 )
 
+//go:generate go tool options-gen -from-struct=GenerateCertsCommand -out-setter-name=Option -exclude=^OutputDir$
 type GenerateCertsCommand struct {
-	validityDays int
+	validityDays int `option:"name=Validity"`
 	force        bool
 	outputDir    string
 	fs           afero.Fs
 	output       contracts.Output
-}
-
-func NewGenerateCertsCommand(options ...Option) *GenerateCertsCommand {
-	return helpers.ApplyOptions(&GenerateCertsCommand{}, options)
 }
 
 func (c *GenerateCertsCommand) Execute() error {
