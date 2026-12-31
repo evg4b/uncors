@@ -19,19 +19,9 @@ var (
 	ErrDuplicateSourceKey = errors.New("source url contains duplicate placeholder key")
 )
 
-type hook = func(string) string
-
-var templatePartRegexp = regexp.MustCompile(`\$\{(\w+)\}`)
-
-type templatePart struct {
-	literal string
-	group   int
-	hook    hook
-}
-
 type Replacer struct {
 	regexp   *regexp.Regexp
-	template []templatePart
+	template string
 	scheme   string
 }
 
@@ -59,88 +49,34 @@ func NewReplacer(source, target string) (*Replacer, error) {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidTargetURL, err)
 	}
 
-	replacer := &Replacer{}
-
-	replacer.regexp, err = wildCardToRegexp(source)
+	compiled, err := wildCardToRegexp(source)
 	if err != nil {
 		return nil, err
 	}
 
-	replacer.scheme = extractScheme(target)
-
-	hooks := map[string]hook{}
-	if replacer.scheme != "" {
-		hooks["scheme"] = schemeHookFactory(replacer.scheme)
-	}
-
-	replacer.template = compileTemplate(wildCardToReplacePattern(target), replacer.regexp, hooks)
-
-	return replacer, nil
-}
-
-func compileTemplate(pattern string, source *regexp.Regexp, hooks map[string]hook) []templatePart {
-	var parts []templatePart
-
-	last := 0
-
-	for _, match := range templatePartRegexp.FindAllStringSubmatchIndex(pattern, -1) {
-		name := pattern[match[2]:match[3]]
-
-		group := source.SubexpIndex(name)
-		if group < 0 {
-			continue
-		}
-
-		if match[0] > last {
-			parts = append(parts, templatePart{
-				literal: pattern[last:match[0]],
-				group:   -1,
-			})
-		}
-
-		parts = append(parts, templatePart{
-			group: group,
-			hook:  hooks[name],
-		})
-		last = match[1]
-	}
-
-	if last < len(pattern) {
-		parts = append(parts, templatePart{
-			literal: pattern[last:],
-			group:   -1,
-		})
-	}
-
-	return parts
+	return &Replacer{
+		regexp:   compiled,
+		template: buildTargetTemplate(target, sourceKeys),
+		scheme:   extractScheme(target),
+	}, nil
 }
 
 func (r *Replacer) Replace(source string) (string, error) {
-	matches := r.regexp.FindStringSubmatch(source)
-	if len(matches) < 1 {
+	scheme, host, path := splitURL(source)
+
+	match := r.regexp.FindStringSubmatchIndex(host)
+	if match == nil || strings.Contains(path, "\n") {
 		return "", fmt.Errorf("url '%s' %w", source, ErrURLNotMatched)
 	}
 
-	var builder strings.Builder
-
-	builder.Grow(len(source))
-
-	for _, part := range r.template {
-		if part.group < 0 {
-			builder.WriteString(part.literal)
-
-			continue
-		}
-
-		value := matches[part.group]
-		if part.hook != nil {
-			value = part.hook(value)
-		}
-
-		builder.WriteString(value)
+	if scheme != "" && r.scheme != "" {
+		scheme = r.scheme + "://"
 	}
 
-	return builder.String(), nil
+	target := make([]byte, 0, len(host)+len(r.template))
+	target = r.regexp.ExpandString(target, r.template, host, match)
+
+	return scheme + string(target) + path, nil
 }
 
 func (r *Replacer) ReplaceSoft(source string) string {

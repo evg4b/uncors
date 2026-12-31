@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/evg4b/uncors/pkg/urlt"
@@ -45,6 +46,25 @@ func hasDuplicateKeys(keys []string) (string, bool) {
 	return "", false
 }
 
+func splitURL(rawURL string) (string, string, string) {
+	scheme := ""
+
+	for _, prefix := range []string{"http://", "https://", "//"} {
+		if strings.HasPrefix(rawURL, prefix) {
+			scheme = prefix
+
+			break
+		}
+	}
+
+	host := rawURL[len(scheme):]
+	if i := strings.IndexAny(host, "/?"); i >= 0 {
+		return scheme, host[:i], host[i:]
+	}
+
+	return scheme, host, ""
+}
+
 func rawHostPort(rawURL string) string {
 	if i := strings.Index(rawURL, "://"); i >= 0 {
 		rawURL = rawURL[i+3:]
@@ -80,7 +100,7 @@ func rawHost(hostport string) (string, error) {
 func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	var result strings.Builder
 
-	result.WriteString(`^(?P<scheme>(http(s?):)?\/\/)?(?P<_dot>\.)?`)
+	result.WriteString(`^(?P<_dot>\.)?`)
 
 	hp := rawHostPort(rawSource)
 
@@ -100,8 +120,7 @@ func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	}
 
 	result.WriteString(regexp.QuoteMeta(host[lastIndex:]))
-	result.WriteString(`(:\d+)?`)
-	result.WriteString(`(?P<path>[\/?].*)?$`)
+	result.WriteString(`(?::\d+)?$`)
 
 	compiled, err := regexp.Compile(result.String())
 	if err != nil {
@@ -111,21 +130,17 @@ func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	return compiled, nil
 }
 
-func wildCardToReplacePattern(rawTarget string) string {
-	result := &strings.Builder{}
-	result.WriteString("${scheme}${_dot}")
+func buildTargetTemplate(rawTarget string, sourceKeys []string) string {
+	hostPort := strings.ReplaceAll(rawHostPort(rawTarget), "$", "$$")
+	template := placeholderRegexp.ReplaceAllStringFunc(hostPort, func(placeholder string) string {
+		if slices.Contains(sourceKeys, strings.Trim(placeholder, "{}")) {
+			return "$" + placeholder
+		}
 
-	hp := rawHostPort(rawTarget)
-	replaced := placeholderRegexp.ReplaceAllStringFunc(hp, func(match string) string {
-		key := match[1 : len(match)-1]
-
-		return "${" + key + "}"
+		return "$$" + placeholder
 	})
 
-	result.WriteString(replaced)
-	result.WriteString("${path}")
-
-	return result.String()
+	return "${_dot}" + template
 }
 
 func validateRawURL(rawURL string) error {
