@@ -100,7 +100,7 @@ func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middle
 		return har.NewWriter(harConfig.File, g.fs, har.WithPublisher(g.publisher)), nil
 	})
 
-	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))
+	return new(har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders)))
 }
 
 func (g *Generation) StaticMiddleware(path string, dir config.Static) contracts.Middleware {
