@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -16,7 +15,6 @@ import (
 	"github.com/evg4b/uncors/internal/generation"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/version"
 )
 
@@ -61,13 +59,6 @@ func supervise(
 	subscription := bus.Subscribe(frontendBuffer)
 	frontendDone := make(chan error, 1)
 
-	telemetry.OnExportError(func(signal string, err error) {
-		bus.Publish(events.Notice{
-			Level: events.NoticeWarning,
-			Text:  "Tracing is enabled but " + signal + " cannot be exported: " + err.Error(),
-		})
-	})
-
 	go func() {
 		frontendDone <- frontend(subscription, supervisor.commands)
 	}()
@@ -92,13 +83,6 @@ func supervise(
 		bus.Close()
 
 		return errors.Join(err, <-frontendDone, supervisor.server.Close())
-	}
-
-	if telemetry.Enabled() {
-		bus.Publish(events.Notice{
-			Level: events.NoticeInfo,
-			Text:  "Tracing is enabled, exporting to " + telemetry.Endpoint(),
-		})
 	}
 
 	go supervisor.checkVersion(ctx, uncorsConfig.Proxy)
@@ -195,8 +179,6 @@ func (r *reloader) finished(ctx context.Context) {
 }
 
 func (s *supervisor) onSignal(sig os.Signal) {
-	telemetry.Info(context.Background(), "shutdown signal received", slog.String("signal", sig.String()))
-
 	if sig == syscall.SIGINT && !s.interactive {
 		// Move past the "^C" the terminal echoed.
 		_, _ = io.WriteString(s.env.Stdout, "\n")
@@ -204,10 +186,7 @@ func (s *supervisor) onSignal(sig os.Signal) {
 }
 
 func (s *supervisor) reload(ctx context.Context) {
-	ctx, span := telemetry.Start(ctx, "supervisor.reload")
-	defer span.End()
-
-	uncorsConfig, _, err := config.LoadConfiguration(ctx, s.env.Fs, nil, s.env.Args)
+	uncorsConfig, _, err := config.LoadConfiguration(s.env.Fs, nil, s.env.Args)
 	if err == nil {
 		var next *generation.Generation
 
@@ -223,25 +202,14 @@ func (s *supervisor) reload(ctx context.Context) {
 		}
 	}
 
-	telemetry.ConfigReloaded(ctx, err)
-
 	if err != nil && ctx.Err() == nil {
-		telemetry.Fail(span, err)
 		s.bus.Publish(events.ReloadFailed{Err: err})
 	}
 }
 
 // Uses a fresh context: ctx may be the one that ended the run.
 func (s *supervisor) shutdown(ctx context.Context) {
-	ctx, span := telemetry.Start(context.WithoutCancel(ctx), "supervisor.shutdown")
-	defer span.End()
-
-	err := s.server.Shutdown(ctx)
-	if err != nil {
-		telemetry.Fail(span, err)
-		telemetry.Warn(ctx, "in-flight requests did not finish before shutdown", telemetry.Err(err))
-	}
-
+	_ = s.server.Shutdown(context.WithoutCancel(ctx))
 	s.server.Wait()
 }
 
@@ -263,15 +231,12 @@ func (s *supervisor) watchConfig(ctx context.Context) {
 		default:
 		}
 	}, func(err error) {
-		telemetry.Error(ctx, "config watcher error", telemetry.Err(err))
 		s.bus.Publish(events.Notice{
 			Level: events.NoticeError,
 			Text:  "Config watcher error: " + err.Error(),
 		})
 	})
 	if err != nil {
-		telemetry.Error(ctx, "failed to watch config file",
-			slog.String("path", s.cfgPath), telemetry.Err(err))
 		s.bus.Publish(events.Notice{
 			Level: events.NoticeError,
 			Text:  "Failed to watch config file: " + err.Error(),
@@ -296,8 +261,6 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	client, err := infra.MakeHTTPClient(proxyURL)
 	if err != nil {
-		telemetry.Warn(ctx, "version check skipped", telemetry.Err(err))
-
 		return
 	}
 

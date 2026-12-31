@@ -23,7 +23,6 @@ import (
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/codes"
 )
 
 const (
@@ -626,12 +625,10 @@ func TestProxyHandlerCookies(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("should return and trace error when http client fails", func(t *testing.T) {
+	t.Run("should return an error when http client fails", func(t *testing.T) {
 		httpMock := mocks.NewHTTPClientMock(t).DoMock.Set(func(_ *http.Request) (*http.Response, error) {
 			return nil, errNetworkError
 		})
-
-		spans := testutils.Telemetry(t).Spans
 
 		handler := premiumProxy(t,
 			httpMock,
@@ -650,12 +647,6 @@ func TestProxyHandlerCookies(t *testing.T) {
 		handlerErr := handler.ServeHTTP(responseWriter, req)
 
 		require.ErrorIs(t, handlerErr, errNetworkError)
-
-		ended := spans.Ended()
-		require.Len(t, ended, 1)
-		assert.Equal(t, "proxy.forward", ended[0].Name())
-		assert.Equal(t, codes.Error, ended[0].Status().Code)
-		assert.Contains(t, ended[0].Status().Description, "network error")
 	})
 
 	t.Run("OPTIONS request handling", func(t *testing.T) {

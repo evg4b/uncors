@@ -14,19 +14,18 @@ browser accepts them.
 
 | Package                | Responsibility                                                                                                                       |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `main.go`              | Sets up telemetry, dispatches to `generate-certs` or the main command, and flushes it on exit.                                       |
+| `main.go`              | Dispatches to `generate-certs` or the main command.                                                                                  |
 | `internal/cli`         | Command entry points (`RunUncors`, `GenerateCerts`), the supervisor that owns the server, and the two frontends.                     |
 | `internal/commands`    | The `generate-certs` command implementation.                                                                                         |
 | `internal/generation`  | `Generation`: everything built from one config; `Resources`: what a reload preserves (HTTP clients, caches, HAR writers, replacers). |
 | `internal/shared`      | The reference-counted pool behind `Resources`.                                                                                       |
 | `internal/config`      | Flag parsing, YAML loading, normalization, validation, and the file watcher.                                                         |
 | `internal/handler`     | Router, handlers, and middleware (see below).                                                                                        |
-| `internal/server`      | Serves a `Generation` and swaps it on reload: listeners, and the per-request scope, trace, and metrics.                              |
+| `internal/server`      | Serves a `Generation` and swaps it on reload: listeners, and the per-request scope.                                                  |
 | `internal/certs`       | The local CA and the host certificates signed with it on the first TLS handshake.                                                    |
 | `internal/infra`       | HTTP client, CORS header helpers, error pages.                                                                                       |
 | `internal/events`      | Events the core publishes, commands frontends send, and the non-blocking `Bus`.                                                      |
 | `internal/tracking`    | Per-request scope: attributes each request to the component that answered it and publishes its two events.                           |
-| `internal/telemetry`   | OpenTelemetry spans and logs, exported over OTLP when `UNCORS_TRACE=true`; free when off.                                            |
 | `internal/urlreplacer` | Matching `from` hosts (with `{name}` placeholders) and building upstream URLs.                                                       |
 | `internal/tui`         | The interactive Bubble Tea UI: the app model and its widgets.                                                                        |
 | `internal/tui/render`  | Line formatting and console output shared by both frontends and the CLI commands; no Bubble Tea.                                     |
@@ -107,11 +106,9 @@ cli.RunUncors ─► supervisor ──Apply(generation)/Shutdown──► server
   starts. `ServerStopped` is the last event; the bus closes after it. If the
   server fails to start, the bus closes without it. If the frontend exits on
   its own, the supervisor shuts down.
-- Diagnostics are OpenTelemetry spans and logs (`internal/telemetry`), never
-  terminal output. Each request is one trace: `server.handleRequest` starts the
-  root span and every handler and middleware adds a child span. Failures the
-  user must act on (HAR writes, the config watcher, TLS certificates, cut-off
-  requests) are also published as `events.Notice`.
+- Failures the user must act on (HAR writes, the config watcher, TLS
+  certificates, cut-off requests) are published as `events.Notice`; the core
+  never writes to the terminal.
 
 ## Request flow
 
@@ -196,14 +193,14 @@ Handlers return errors instead of writing error pages themselves. The server
 wraps the connection's writer in a `contracts.ResponseWriter` before anything
 else runs, calls the target's `contracts.Handler` (the router, which matches a
 route with `mux.Router.Match`), and passes a returned error to
-`infra.HandleError`, which logs it and turns it into a response. Components take what they need as constructor arguments and
+`infra.HandleError`, which records it on the request's scope and turns it into a response. Components take what they need as constructor arguments and
 the rest as functional options (`helpers.ApplyOptions`); they are built and
 wired in `generation.Generation`.
 
 ## HAR collector
 
 `internal/handler/har` records traffic in HAR 1.2 format with `pkg/har`, and
-reports the writer's flushes to telemetry and its failures as notices.
+reports the writer's failures as notices.
 
 - Requests never wait for disk I/O. The middleware sends each entry over a
   channel with capacity 4096 and drops the entry if the channel is full.

@@ -4,24 +4,18 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
-	"go.opentelemetry.io/otel/trace"
 )
 
 var errNotHandled = errors.New("request is not handled")
@@ -37,35 +31,17 @@ func NewMiddleware(fileSystem afero.Fs, options ...MiddlewareOption) *Middleware
 }
 
 func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
-	original := request
-
-	request, span := telemetry.StartRequest(request, "static.serve")
-	defer span.End()
-
 	filePath := h.extractFilePath(request)
-
-	if span.IsRecording() {
-		span.SetAttributes(
-			attribute.String("uncors.static.prefix", h.prefix),
-			attribute.String("uncors.static.file", filePath),
-		)
-	}
 
 	file, stat, err := h.openFile(request.Method, filePath)
 	defer helpers.CloseSafe(file)
 
 	if err != nil {
 		if errors.Is(err, errNotHandled) {
-			h.recordFallThrough(request, span, filePath)
-			// The default handler is not part of this span.
-			span.End()
-
-			return next(writer, original)
+			return next(writer, request)
 		}
 
 		tracking.Claim(request.Context(), events.HandlerStatic)
-		telemetry.Fail(span, err)
-		telemetry.StaticRequest(request.Context(), telemetry.ResultError)
 
 		return err
 	}
@@ -73,41 +49,7 @@ func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 	tracking.Claim(request.Context(), events.HandlerStatic)
 	http.ServeContent(writer, request, stat.Name(), stat.ModTime(), file)
 
-	if span.IsRecording() {
-		span.SetAttributes(
-			attribute.String("uncors.static.served", stat.Name()),
-			attribute.Bool("uncors.static.index_used", stat.Name() != filepath.Base(filePath)),
-			attribute.Int64("uncors.static.file_bytes", stat.Size()),
-			attribute.String("uncors.static.modified", stat.ModTime().UTC().Format(time.RFC3339)),
-			semconv.HTTPResponseStatusCode(helpers.NormalizeStatusCode(writer.StatusCode())),
-		)
-	}
-
-	telemetry.StaticRequest(request.Context(), telemetry.ResultServed)
-
-	if telemetry.Enabled() {
-		telemetry.Debug(request.Context(), "served static file",
-			slog.String("file", filePath),
-			slog.String("served", stat.Name()),
-			slog.Int64("bytes", stat.Size()),
-			slog.Int("status", helpers.NormalizeStatusCode(writer.StatusCode())),
-		)
-	}
-
 	return nil
-}
-
-func (h *Middleware) recordFallThrough(request *contracts.Request, span trace.Span, filePath string) {
-	if span.IsRecording() {
-		span.SetAttributes(attribute.Bool("uncors.static.fall_through", true))
-	}
-
-	telemetry.StaticRequest(request.Context(), telemetry.ResultFallThrough)
-
-	if telemetry.Enabled() {
-		telemetry.Debug(request.Context(), "no static file, passing the request on",
-			slog.String("prefix", h.prefix), slog.String("file", filePath))
-	}
 }
 
 func (h *Middleware) extractFilePath(request *http.Request) string {

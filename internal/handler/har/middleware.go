@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -12,16 +11,13 @@ import (
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/telemetry"
 	harlib "github.com/evg4b/uncors/pkg/har"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 const maxRecordedRequestBody = 10 << 20
 
 type EntryWriter interface {
 	AddEntry(entry harlib.Entry) bool
-	Path() string
 }
 
 type Middleware struct {
@@ -39,15 +35,10 @@ func NewMiddleware(writer EntryWriter, opts ...MiddlewareOption) *Middleware {
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, req *contracts.Request, next contracts.Next) error {
-	req, span := telemetry.StartRequest(req, "har.record")
-	defer span.End()
-
 	start := time.Now()
 
 	reqBody, streamed, err := recordRequestBody(req)
 	if err != nil {
-		telemetry.Fail(span, err)
-
 		return err
 	}
 
@@ -63,24 +54,7 @@ func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, req *contracts.R
 		entry.Request.PostData = &harlib.PostData{MimeType: req.Header.Get(headers.ContentType)}
 	}
 
-	reqBodySize := entry.Request.BodySize
-	recorded := m.writer.AddEntry(entry)
-	telemetry.HAREntry(req.Context(), recorded)
-
-	if !recorded && telemetry.Enabled() {
-		telemetry.Warn(req.Context(), "HAR entry dropped: the write queue is full",
-			slog.String("file", m.writer.Path()), slog.String("url", helpers.LogURL(req.URL)))
-	}
-
-	if span.IsRecording() {
-		span.SetAttributes(
-			attribute.String("uncors.har.file", m.writer.Path()),
-			attribute.Int64("uncors.har.request_body_bytes", reqBodySize),
-			attribute.Int64("uncors.har.response_body_bytes", entry.Response.BodySize),
-			attribute.Bool("uncors.har.recorded", recorded),
-			attribute.Bool("uncors.har.secure_headers", m.captureSecureHeaders),
-		)
-	}
+	m.writer.AddEntry(entry)
 
 	return err
 }

@@ -444,16 +444,6 @@ config:
 
 ## Getting more help
 
-Capture traces and diagnostic logs with a local collector (see
-[Tracing and diagnostics](Configuration#tracing-and-diagnostics)):
-
-```bash
-docker run --rm -p 4318:4318 -p 4319:4319 ghcr.io/mashiro/otelop
-UNCORS_TRACE=true uncors
-```
-
-Then open <http://localhost:4319>.
-
 Check your version:
 
 ```bash
@@ -462,5 +452,5 @@ uncors --version
 
 If the problem remains, open an issue on
 [GitHub](https://github.com/evg4b/uncors/issues) with the UNCORS version, your
-operating system, the configuration file with secrets removed, the failing
-trace if you captured one, and the steps to reproduce.
+operating system, the configuration file with secrets removed, and the steps to
+reproduce.

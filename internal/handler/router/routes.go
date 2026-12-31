@@ -8,19 +8,19 @@ import (
 func registerMatchedRoutes[T any](
 	items []T,
 	matcher func(*T) *config.RequestMatcher,
-	register func(int, *T),
+	register func(*T),
 ) {
 	var defaults []int
 
 	for i := range items {
 		if !matcher(&items[i]).IsPathOnly() {
-			register(i, &items[i])
+			register(&items[i])
 		} else {
 			defaults = append(defaults, i)
 		}
 	}
 
 	for _, i := range defaults {
-		register(i, &items[i])
+		register(&items[i])
 	}
 }

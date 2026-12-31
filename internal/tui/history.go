@@ -1,12 +1,8 @@
 package tui
 
 import (
-	"context"
-	"log/slog"
 	"strings"
 	"sync"
-
-	"github.com/evg4b/uncors/internal/telemetry"
 )
 
 const (
@@ -20,8 +16,6 @@ type history struct {
 }
 
 func newHistory() *history {
-	telemetry.Debug(context.Background(), "Initializing new history")
-
 	return &history{lines: make([]string, 0, historyCapacity)}
 }
 
@@ -43,11 +37,6 @@ func (h *history) AppendLine(line string) int {
 		h.lines[h.start] = newLine
 		h.start = (h.start + 1) % historyCapacity
 		evicted++
-	}
-
-	if telemetry.Enabled() {
-		telemetry.Debug(context.Background(), "appended lines to history",
-			slog.Int("lines", len(newLines)), slog.Int("total", len(h.lines)))
 	}
 
 	return evicted
@@ -83,7 +72,6 @@ func (h *history) Close() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
-	telemetry.Debug(context.Background(), "closing history", slog.Int("lines", len(h.lines)))
 	h.lines = nil
 	h.start = 0
 

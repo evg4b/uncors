@@ -3,11 +3,9 @@ package main
 import (
 	"context"
 	"os"
-	"time"
 
 	"github.com/evg4b/uncors/internal/cli"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tui/render"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/spf13/afero"
@@ -15,33 +13,13 @@ import (
 
 var Version string
 
-const flushTimeout = 5 * time.Second
-
 func main() {
-	ctx := context.Background()
-	build := version.ReadBuild(Version)
-	flush := flusher(telemetry.Setup(ctx, build.Version()))
-
 	defer helpers.PanicInterceptor(func(value any) {
-		flush()
 		report(value)
 		osExit(1)
 	})
 
-	// handleError exits without running defers, so the exporters are flushed first.
-	err := run(ctx, build)
-
-	flush()
-	handleError(err)
-}
-
-func flusher(shutdown func(context.Context) error) func() {
-	return func() {
-		ctx, cancel := context.WithTimeout(context.Background(), flushTimeout)
-		defer cancel()
-
-		_ = shutdown(ctx)
-	}
+	handleError(run(context.Background(), version.ReadBuild(Version)))
 }
 
 func run(ctx context.Context, build version.Build) error {

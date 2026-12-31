@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"context"
-	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -11,7 +9,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tui/render"
 	"github.com/evg4b/uncors/internal/tui/styles"
 )
@@ -29,8 +26,6 @@ type TrackerWidget struct {
 }
 
 func NewTrackerWidget() *TrackerWidget {
-	telemetry.Debug(context.Background(), "Creating TrackerWidget")
-
 	loader := spinner.New()
 	loader.Spinner = spinner.Meter
 	// Plain: render.Formatter styles the frame together with the method.
@@ -50,20 +45,11 @@ func (m *TrackerWidget) Init() tea.Cmd {
 func (m *TrackerWidget) Update(msg tea.Msg) (*TrackerWidget, tea.Cmd) {
 	switch typedMsg := msg.(type) {
 	case requestStartedMsg:
-		if telemetry.Enabled() {
-			telemetry.Debug(context.Background(), "TrackerWidget: request started",
-				slog.Uint64("id", typedMsg.ID), slog.String("method", typedMsg.Method))
-		}
-
 		m.pending[typedMsg.ID] = events.RequestStarted(typedMsg)
 
 		return m, m.startTicking()
 
 	case requestCompletedMsg:
-		if telemetry.Enabled() {
-			telemetry.Debug(context.Background(), "TrackerWidget: request done", slog.Uint64("id", typedMsg.ID))
-		}
-
 		delete(m.pending, typedMsg.ID)
 
 		return m, nil
@@ -106,8 +92,6 @@ func (m *TrackerWidget) startTicking() tea.Cmd {
 	if len(m.pending) == 0 || m.ticking {
 		return nil
 	}
-
-	telemetry.Debug(context.Background(), "TrackerWidget: starting tick")
 
 	m.ticking = true
 

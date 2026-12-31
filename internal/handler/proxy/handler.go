@@ -1,16 +1,13 @@
 package proxy
 
 import (
-	"context"
 	"fmt"
 	"io"
-	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
@@ -19,9 +16,6 @@ import (
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type Handler struct {
@@ -33,21 +27,9 @@ func NewHandler(client contracts.HTTPClient) *Handler {
 }
 
 func (h *Handler) ServeHTTP(response contracts.ResponseWriter, request *contracts.Request) error {
-	request, span := telemetry.StartRequest(request, "proxy.forward")
-	defer span.End()
-
 	tracking.Claim(request.Context(), events.HandlerProxy)
 
-	err := h.handle(response, request)
-	if err != nil {
-		if request.Context().Err() == nil {
-			telemetry.Fail(span, err)
-		}
-
-		return err
-	}
-
-	return nil
+	return h.handle(response, request)
 }
 
 func (h *Handler) handle(resp http.ResponseWriter, req *http.Request) error {
@@ -61,16 +43,9 @@ func (h *Handler) handle(resp http.ResponseWriter, req *http.Request) error {
 		return fmt.Errorf("failed to create request to original source: %w", err)
 	}
 
-	var target string
-
-	if telemetry.Enabled() {
-		target = helpers.LogURL(originalRequest.URL)
-		recordTarget(req, originalRequest, target)
-	}
-
-	originalResponse, err := h.executeQuery(originalRequest, target)
+	originalResponse, err := h.http.Do(originalRequest)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to execute request: %w", err)
 	}
 
 	if isProtocolSwitch(req, originalResponse) {
@@ -146,13 +121,13 @@ func (h *Handler) makeUncorsResponse(
 	target.WriteHeader(original.StatusCode)
 
 	if !isStreaming(original) {
-		return copyBody(req.Context(), target, original.Body)
+		return copyBody(target, original.Body)
 	}
 
 	controller := http.NewResponseController(target)
 	_ = controller.Flush()
 
-	return copyBody(req.Context(), flushWriter{
+	return copyBody(flushWriter{
 		writer:     target,
 		controller: controller,
 	}, original.Body)
@@ -201,77 +176,14 @@ var copyBuffers = sync.Pool{
 	},
 }
 
-func copyBody(ctx context.Context, target io.Writer, body io.Reader) error {
-	_, span := telemetry.Start(ctx, "proxy.copy_body")
-	defer span.End()
-
+func copyBody(target io.Writer, body io.Reader) error {
 	buffer, _ := copyBuffers.Get().(*[]byte)
 	defer copyBuffers.Put(buffer)
 
-	written, err := io.CopyBuffer(target, body, *buffer)
-
-	if span.IsRecording() {
-		span.SetAttributes(attribute.Int64("uncors.proxy.body_bytes", written))
-	}
-
+	_, err := io.CopyBuffer(target, body, *buffer)
 	if err != nil {
-		err = fmt.Errorf("failed to copy body to response: %w", err)
-		telemetry.Fail(span, err)
-
-		return err
+		return fmt.Errorf("failed to copy body to response: %w", err)
 	}
 
 	return nil
-}
-
-// executeQuery sends the request upstream. The request carries the
-// proxy.forward span, so the HTTP client's span nests under it.
-func (h *Handler) executeQuery(request *http.Request, target string) (*http.Response, error) {
-	originalResponse, err := h.http.Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("failed to execute request: %w", err)
-	}
-
-	if telemetry.Enabled() {
-		recordUpstreamResponse(request.Context(), target, originalResponse)
-	}
-
-	return originalResponse, nil
-}
-
-func recordTarget(source, target *http.Request, targetURL string) {
-	ctx := source.Context()
-
-	if span := trace.SpanFromContext(ctx); span.IsRecording() {
-		span.SetAttributes(
-			attribute.String("uncors.proxy.target", targetURL),
-			attribute.String("uncors.proxy.target_host", target.URL.Host),
-		)
-	}
-
-	telemetry.Debug(ctx, "forwarding request upstream",
-		slog.String("method", target.Method), slog.String("target", targetURL))
-}
-
-// recordUpstreamResponse adds what the HTTP client's span leaves out, and
-// warns about upstream server errors: the client sees them as uncors
-// responses.
-func recordUpstreamResponse(ctx context.Context, target string, response *http.Response) {
-	if span := trace.SpanFromContext(ctx); span.IsRecording() {
-		span.SetAttributes(
-			attribute.Int64("uncors.proxy.upstream_content_length", response.ContentLength),
-			attribute.String("uncors.proxy.upstream_content_type", response.Header.Get(headers.ContentType)),
-			semconv.NetworkProtocolVersion(telemetry.ProtocolVersion(response.ProtoMajor, response.ProtoMinor)),
-		)
-	}
-
-	attrs := []slog.Attr{slog.String("target", target), slog.Int("status", response.StatusCode)}
-
-	if response.StatusCode >= http.StatusInternalServerError {
-		telemetry.Warn(ctx, "upstream responded with a server error", attrs...)
-
-		return
-	}
-
-	telemetry.Debug(ctx, "upstream responded", attrs...)
 }

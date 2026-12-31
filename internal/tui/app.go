@@ -2,8 +2,6 @@ package tui
 
 import (
 	"bytes"
-	"context"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -13,9 +11,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/tui/render"
-	"github.com/evg4b/uncors/internal/tui/styles"
 )
 
 const (
@@ -37,8 +33,6 @@ type UncorsApp struct {
 
 	termHeight int
 	termWidth  int
-
-	tracingBadge string
 
 	historyWidget *HistoryWidget
 	trackerWidget *TrackerWidget
@@ -68,11 +62,6 @@ func NewUncorsApp(
 	keys := NewKeyMap()
 	rendered := &bytes.Buffer{}
 
-	tracingBadge := ""
-	if telemetry.Enabled() {
-		tracingBadge = styles.Default.InfoBlock.Render("TRACING") + " "
-	}
-
 	return helpers.ApplyOptions(&UncorsApp{
 		keys:          keys,
 		events:        subscription,
@@ -84,13 +73,10 @@ func NewUncorsApp(
 		trackerWidget: NewTrackerWidget(),
 		helpWidget:    NewHelpWidget(keys),
 		memWidget:     NewMemoryWidget(),
-		tracingBadge:  tracingBadge,
 	}, options)
 }
 
 func (m *UncorsApp) Init() tea.Cmd {
-	telemetry.Debug(context.Background(), "Initializing UncorsApp")
-
 	return tea.Batch(
 		m.watchEventsCmd(),
 		m.memWidget.Init(),
@@ -165,7 +151,7 @@ func (m *UncorsApp) View() tea.View {
 	viewBuilder.WriteByte('\n')
 
 	helpStr := m.helpWidget.View().Content
-	memStr := m.tracingBadge + m.memWidget.View().Content
+	memStr := m.memWidget.View().Content
 
 	gap := m.termWidth - lipgloss.Width(helpStr) - lipgloss.Width(memStr)
 	if gap > 0 {
@@ -190,21 +176,12 @@ func (m *UncorsApp) updateLayout(msg tea.Msg) {
 }
 
 func (m *UncorsApp) resize(msg tea.WindowSizeMsg) {
-	if telemetry.Enabled() {
-		telemetry.Debug(context.Background(), "window resized",
-			slog.Int("width", msg.Width), slog.Int("height", msg.Height))
-	}
-
 	m.termHeight = msg.Height
 	m.termWidth = msg.Width
 	m.updateHistoryHeight()
 }
 
 func (m *UncorsApp) handleKeyPress(msg tea.KeyPressMsg) tea.Cmd {
-	if telemetry.Enabled() {
-		telemetry.Debug(context.Background(), "key pressed", slog.String("key", msg.String()))
-	}
-
 	if key.Matches(msg, m.keys.Restart) {
 		return m.sendCmd(events.Restart{})
 	}
@@ -219,14 +196,6 @@ func (m *UncorsApp) handleKeyPress(msg tea.KeyPressMsg) tea.Cmd {
 func (m *UncorsApp) updateHistoryHeight() {
 	footerHeight := m.helpWidget.Height()
 	viewportHeight := max(m.termHeight-footerHeight, 1)
-
-	if telemetry.Enabled() {
-		telemetry.Debug(context.Background(), "updating layout",
-			slog.Int("termHeight", m.termHeight),
-			slog.Int("footerHeight", footerHeight),
-			slog.Int("viewportHeight", viewportHeight),
-		)
-	}
 
 	m.historyWidget.SetHeight(viewportHeight)
 }
@@ -243,8 +212,6 @@ func (m *UncorsApp) render(event events.Event) {
 }
 
 func (m *UncorsApp) quit() tea.Cmd {
-	telemetry.Debug(context.Background(), "Handling shutdown")
-
 	select {
 	case <-m.stopped:
 	default:

@@ -20,7 +20,7 @@ func loadConfigFile(t *testing.T, fs afero.Fs, content string) (*config.UncorsCo
 
 	require.NoError(t, afero.WriteFile(fs, configFile, []byte(content), os.ModePerm))
 
-	cfg, _, err := config.LoadConfiguration(t.Context(), fs, nil, []string{params.Config, configFile})
+	cfg, _, err := config.LoadConfiguration(fs, nil, []string{params.Config, configFile})
 
 	return cfg, err
 }
