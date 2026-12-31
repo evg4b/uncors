@@ -12,13 +12,10 @@ import (
 	"github.com/evg4b/uncors/internal/infra"
 )
 
+//go:generate go tool options-gen -from-struct=Middleware -out-setter-name=MiddlewareOption
 type Middleware struct {
 	headers map[string]string
 	code    int
-}
-
-func NewMiddleware(options ...MiddlewareOption) *Middleware {
-	return helpers.ApplyOptions(&Middleware{}, options)
 }
 
 func (m *Middleware) ServeHTTP(resp contracts.ResponseWriter, req *contracts.Request, next contracts.Next) error {
@@ -48,18 +45,4 @@ func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) {
 	}
 
 	resp.WriteHeader(helpers.NormalizeStatusCode(m.code))
-}
-
-type MiddlewareOption = func(*Middleware)
-
-func WithHeaders(headers map[string]string) MiddlewareOption {
-	return func(m *Middleware) {
-		m.headers = headers
-	}
-}
-
-func WithCode(code int) MiddlewareOption {
-	return func(m *Middleware) {
-		m.code = code
-	}
 }

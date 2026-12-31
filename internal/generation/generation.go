@@ -116,10 +116,10 @@ func (g *Generation) RewriteMiddleware(rewriting *config.Rewrite) contracts.Midd
 }
 
 func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Middleware {
-	return options.NewMiddleware(
+	return new(options.NewMiddleware(
 		options.WithHeaders(cfg.Headers),
 		options.WithCode(cfg.Code),
-	)
+	))
 }
 
 func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
