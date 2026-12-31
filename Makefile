@@ -32,9 +32,9 @@ help:
 	@echo ""
 	@grep -E '^## ' $(MAKEFILE_LIST) | sed 's/^## /  /' | column -t -s ':'
 
-## generate: Generate the mocks in testing/mocks
+## generate: Generate the mocks in testing/mocks and the functional options
 generate:
-	@gum style --foreground 11 "Generating mocks..."
+	@gum style --foreground 11 "Generating code..."
 	@$(GO) generate ./internal/...
 
 ## format: Format code using gofmt, gofumpt, and golangci-lint
