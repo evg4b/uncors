@@ -21,13 +21,9 @@ type Build struct {
 	Modified  bool
 }
 
-func ReadBuild(release string) Build {
+func readBuild(release string) Build {
 	info, _ := debug.ReadBuildInfo()
 
-	return NewBuild(release, info)
-}
-
-func NewBuild(release string, info *debug.BuildInfo) Build {
 	build := Build{
 		Release:   release,
 		GoVersion: runtime.Version(),

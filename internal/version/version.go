@@ -1,8 +1,12 @@
 package version
 
-var Version string
+var (
+	Version         string
+	VersionDetailed string
+)
 
 func InitializeVersion(injectedVersion string) {
-	build := ReadBuild(injectedVersion)
+	build := readBuild(injectedVersion)
 	Version = build.Version()
+	VersionDetailed = build.String()
 }

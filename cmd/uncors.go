@@ -107,7 +107,7 @@ func init() {
 
 func updateCommandMetadata() {
 	uncorsCmd.Version = version.Version
-	uncorsCmd.SetVersionTemplate(version.ReadBuild(version.Version).String())
+	uncorsCmd.SetVersionTemplate(version.VersionDetailed)
 	uncorsCmd.Long = render.Logo(styles.Default, version.Version)
 }
 
