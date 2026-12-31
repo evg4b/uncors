@@ -46,6 +46,25 @@ func hasDuplicateKeys(keys []string) (string, bool) {
 	return "", false
 }
 
+func splitURL(rawURL string) (string, string, string) {
+	scheme := ""
+
+	for _, prefix := range []string{"http://", "https://", "//"} {
+		if strings.HasPrefix(rawURL, prefix) {
+			scheme = prefix
+
+			break
+		}
+	}
+
+	host := rawURL[len(scheme):]
+	if i := strings.IndexAny(host, "/?"); i >= 0 {
+		return scheme, host[:i], host[i:]
+	}
+
+	return scheme, host, ""
+}
+
 func rawHostPort(rawURL string) string {
 	if i := strings.Index(rawURL, "://"); i >= 0 {
 		rawURL = rawURL[i+3:]
@@ -81,7 +100,7 @@ func rawHost(hostport string) (string, error) {
 func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	var result strings.Builder
 
-	result.WriteString(`^(?P<scheme>(http(s?):)?\/\/)?(?P<_dot>\.)?`)
+	result.WriteString(`^(?P<_dot>\.)?`)
 
 	hp := rawHostPort(rawSource)
 
@@ -101,8 +120,7 @@ func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	}
 
 	result.WriteString(regexp.QuoteMeta(host[lastIndex:]))
-	result.WriteString(`(:\d+)?`)
-	result.WriteString(`(?P<path>[\/?].*)?$`)
+	result.WriteString(`(?::\d+)?$`)
 
 	compiled, err := regexp.Compile(result.String())
 	if err != nil {
@@ -122,7 +140,7 @@ func buildTargetTemplate(rawTarget string, sourceKeys []string) string {
 		return "$$" + placeholder
 	})
 
-	return "${_dot}" + template + "${path}"
+	return "${_dot}" + template
 }
 
 func validateRawURL(rawURL string) error {

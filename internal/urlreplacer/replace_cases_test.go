@@ -186,6 +186,15 @@ func TestReplacerReplaceCases(t *testing.T) {
 			},
 		},
 		{
+			name:   "placeholders named like url parts",
+			source: "http://{path}.{scheme}.dev",
+			target: "https://{scheme}.{path}.com",
+			cases: map[string]string{
+				"http://a.b.dev/users": "https://b.a.com/users",
+				"a.b.dev/users":        "b.a.com/users",
+			},
+		},
+		{
 			name:   "cookie domain",
 			source: "https://{tenant}.api.com",
 			target: "http://{tenant}.local.dev:3000",

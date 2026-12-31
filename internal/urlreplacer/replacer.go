@@ -21,8 +21,6 @@ var (
 	ErrURLHasQuery        = errors.New("url must not have query parameters")
 )
 
-const schemeGroup = 1
-
 type Replacer struct {
 	regexp   *regexp.Regexp
 	template string
@@ -66,22 +64,21 @@ func NewReplacer(source, target string) (*Replacer, error) {
 }
 
 func (r *Replacer) Replace(source string) (string, error) {
-	match := r.regexp.FindStringSubmatchIndex(source)
-	if match == nil {
+	scheme, host, path := splitURL(source)
+
+	match := r.regexp.FindStringSubmatchIndex(host)
+	if match == nil || strings.Contains(path, "\n") {
 		return "", fmt.Errorf("url '%s' %w", source, ErrURLNotMatched)
 	}
 
-	result := make([]byte, 0, len(source)+len(r.template))
-
-	if start, end := match[2*schemeGroup], match[2*schemeGroup+1]; start >= 0 {
-		if r.scheme != "" {
-			result = append(result, r.scheme+"://"...)
-		} else {
-			result = append(result, source[start:end]...)
-		}
+	if scheme != "" && r.scheme != "" {
+		scheme = r.scheme + "://"
 	}
 
-	return string(r.regexp.ExpandString(result, r.template, source, match)), nil
+	target := make([]byte, 0, len(host)+len(r.template))
+	target = r.regexp.ExpandString(target, r.template, host, match)
+
+	return scheme + string(target) + path, nil
 }
 
 func (r *Replacer) ReplaceSoft(source string) string {
@@ -99,10 +96,6 @@ func (r *Replacer) IsTargetSecure() bool {
 	}
 
 	return false
-}
-
-func (r *Replacer) IsMatched(source string) bool {
-	return r.regexp.MatchString(source)
 }
 
 func isSecure(scheme string) bool {

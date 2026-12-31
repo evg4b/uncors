@@ -141,7 +141,9 @@ func TestReplacerPlaceholderMatchesOneLabel(t *testing.T) {
 		}
 
 		for _, url := range urls {
-			assert.False(t, replacer.IsMatched(url), url)
+			_, err := replacer.Replace(url)
+
+			require.ErrorIs(t, err, urlreplacer.ErrURLNotMatched, url)
 		}
 	})
 
@@ -215,7 +217,7 @@ func TestReplacerReplaceSoft(t *testing.T) {
 	})
 }
 
-func TestReplacerIsMatched(t *testing.T) {
+func TestReplacerMatching(t *testing.T) {
 	replacer, err := urlreplacer.NewReplacer("{tenant}.my.cc:3000", "https://{tenant}.master-staging.com")
 	require.NoError(t, err)
 
@@ -262,9 +264,9 @@ func TestReplacerIsMatched(t *testing.T) {
 	}
 	for _, testsCase := range testsCases {
 		t.Run(testsCase.name, func(t *testing.T) {
-			actual := replacer.IsMatched(testsCase.url)
+			_, err := replacer.Replace(testsCase.url)
 
-			assert.Equal(t, testsCase.expected, actual)
+			assert.Equal(t, testsCase.expected, err == nil)
 		})
 	}
 }
