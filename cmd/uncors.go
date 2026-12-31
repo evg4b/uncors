@@ -7,9 +7,12 @@ import (
 	"io"
 	"os"
 
-	"github.com/evg4b/uncors/internal/cli"
+	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/frontends"
+	"github.com/evg4b/uncors/internal/server"
+	"github.com/evg4b/uncors/internal/supervisor"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
@@ -68,18 +71,28 @@ to quickly create a Cobra application.`,
 			return err
 		}
 
-		loader := config.NewManager(
+		configManager := config.NewManager(
 			config.WithConigPath(configPath, flags.Changed(configFlag)),
 			config.WithMappings(mappings),
 			config.WithFs(fs),
 			config.WithProxy(proxy),
 		)
 
-		defer loader.Close()
+		defer configManager.Close()
 
 		frontend := getFrontend(os.Stdout, interactive)
 
-		return cli.Supervise(cmd.Context(), fs, os.Stdout, loader, frontend, interactive)
+		bus := events.NewBus()
+		supervisorInst := supervisor.NewSupervisor(
+			supervisor.WithFs(fs),
+			supervisor.WithStdout(os.Stdout),
+			supervisor.WithConfigManager(configManager),
+			supervisor.WithInteractive(interactive),
+			supervisor.WithBus(bus),
+			supervisor.WithServer(server.New(certs.NewManager(fs, bus), bus)),
+		)
+
+		return supervisorInst.Supervise(cmd.Context(), frontend)
 	},
 }
 

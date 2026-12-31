@@ -1,4 +1,4 @@
-package cli
+package supervisor
 
 import (
 	"bytes"
@@ -358,7 +358,7 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 func TestOnSignal(t *testing.T) {
 	t.Run("moves past the echoed ^C in headless mode", func(t *testing.T) {
 		output := &bytes.Buffer{}
-		supervisor := &supervisor{env: Env{Stdout: output}}
+		supervisor := &Supervisor{env: Env{Stdout: output}}
 
 		supervisor.onSignal(syscall.SIGINT)
 
@@ -367,7 +367,7 @@ func TestOnSignal(t *testing.T) {
 
 	t.Run("writes nothing in interactive mode", func(t *testing.T) {
 		output := &bytes.Buffer{}
-		supervisor := &supervisor{
+		supervisor := &Supervisor{
 			env:         Env{Stdout: output},
 			interactive: true,
 		}
@@ -379,7 +379,7 @@ func TestOnSignal(t *testing.T) {
 
 	t.Run("writes nothing for other signals", func(t *testing.T) {
 		output := &bytes.Buffer{}
-		supervisor := &supervisor{env: Env{Stdout: output}}
+		supervisor := &Supervisor{env: Env{Stdout: output}}
 
 		supervisor.onSignal(syscall.SIGTERM)
 
