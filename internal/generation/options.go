@@ -24,14 +24,6 @@ func WithPublisher(publisher events.Publisher) Option {
 	}
 }
 
-func WithVersion(version string) Option {
-	return func(g *Generation) error {
-		g.version = version
-
-		return nil
-	}
-}
-
 func WithResources(resources *Resources) Option {
 	return func(g *Generation) error {
 		g.resources = resources

@@ -12,10 +12,12 @@ import (
 	"github.com/evg4b/uncors/internal/certs"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/frontends"
 	"github.com/evg4b/uncors/internal/generation"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
 	"github.com/evg4b/uncors/internal/version"
+	"github.com/spf13/afero"
 )
 
 const (
@@ -25,34 +27,41 @@ const (
 )
 
 type supervisor struct {
-	env         Env
-	cfgPath     string
-	interactive bool
-	bus         *events.Bus
-	server      *server.Server
-	resources   *generation.Resources
-
-	commands chan events.Command
-	reloads  chan struct{}
+	// env           Env
+	interactive   bool
+	bus           *events.Bus
+	server        *server.Server
+	resources     *generation.Resources
+	configManager *config.Loader
+	commands      chan events.Command
+	reloads       chan struct{}
+	fs            afero.Fs
+	stdout        io.Writer
 }
 
 func Supervise(
 	ctx context.Context,
-	env Env,
-	uncorsConfig *config.UncorsConfig,
-	cfgPath string,
-	frontend frontend,
+	fs afero.Fs,
+	stdout io.Writer,
+	configManager *config.Loader,
+	frontend frontends.Frontend,
 	isInteractive bool,
 ) error {
+	uncorsConfig, err := configManager.Load()
+	if err != nil {
+		return err
+	}
+
 	bus := events.NewBus()
 	supervisor := &supervisor{
-		env:         env,
-		cfgPath:     cfgPath,
-		interactive: isInteractive,
-		bus:         bus,
-		server:      server.New(certs.NewManager(env.Fs, bus), bus),
-		resources:   generation.NewResources(),
-		commands:    make(chan events.Command, commandsBuffer),
+		fs:            fs,
+		stdout:        stdout,
+		configManager: configManager,
+		interactive:   isInteractive,
+		bus:           bus,
+		server:        server.New(certs.NewManager(fs, bus), bus),
+		resources:     generation.NewResources(),
+		commands:      make(chan events.Command, commandsBuffer),
 		// One pending reload is enough: it reads the file as it is then.
 		reloads: make(chan struct{}, 1),
 	}
@@ -70,9 +79,8 @@ func Supervise(
 	supervisor.watchConfig(ctx)
 
 	initial, err := generation.NewGeneration(
-		generation.WithFs(env.Fs),
+		generation.WithFs(fs),
 		generation.WithPublisher(bus),
-		generation.WithVersion(env.Version),
 		generation.WithResources(supervisor.resources),
 		generation.WithUncorsConfig(uncorsConfig),
 	)
@@ -182,19 +190,18 @@ func (r *reloader) finished(ctx context.Context) {
 func (s *supervisor) onSignal(sig os.Signal) {
 	if sig == syscall.SIGINT && !s.interactive {
 		// Move past the "^C" the terminal echoed.
-		_, _ = io.WriteString(s.env.Stdout, "\n")
+		_, _ = io.WriteString(s.stdout, "\n")
 	}
 }
 
 func (s *supervisor) reload(ctx context.Context) {
-	uncorsConfig, _, err := config.LoadConfiguration(s.env.Fs, s.env.Args)
+	uncorsConfig, err := s.configManager.Load()
 	if err == nil {
 		var next *generation.Generation
 
 		next, err = generation.NewGeneration(
-			generation.WithFs(s.env.Fs),
+			generation.WithFs(s.fs),
 			generation.WithPublisher(s.bus),
-			generation.WithVersion(s.env.Version),
 			generation.WithResources(s.resources),
 			generation.WithUncorsConfig(uncorsConfig),
 		)
@@ -220,13 +227,7 @@ func (s *supervisor) announceStopped() {
 }
 
 func (s *supervisor) watchConfig(ctx context.Context) {
-	if s.cfgPath == "" {
-		return
-	}
-
-	watcher := config.NewWatcher(s.cfgPath)
-
-	err := watcher.Watch(ctx, func() {
+	err := s.configManager.Watch(ctx, func() {
 		select {
 		case s.reloads <- struct{}{}:
 		default:
@@ -245,12 +246,6 @@ func (s *supervisor) watchConfig(ctx context.Context) {
 
 		return
 	}
-
-	go func() {
-		<-ctx.Done()
-
-		_ = watcher.Close()
-	}()
 }
 
 func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
@@ -269,7 +264,7 @@ func (s *supervisor) checkVersion(ctx context.Context, proxyURL string) {
 
 	checker := version.NewVersionChecker(
 		version.WithHTTPClient(client),
-		version.WithCurrentVersion(s.env.Version),
+		version.WithCurrentVersion(version.Version),
 	)
 
 	latest, available := checker.CheckNewVersion(ctx)

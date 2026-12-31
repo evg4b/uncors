@@ -24,54 +24,6 @@ type AppConfig struct {
 	Cache CacheConfig `yaml:"cache"`
 }
 
-func LoadConfiguration(fs afero.Fs, args []string) (*UncorsConfig, string, error) {
-	flags := &pflag.FlagSet{}
-
-	err := flags.Parse(args)
-	if err != nil {
-		return nil, "", fmt.Errorf("failed parsing flags: %w", err)
-	}
-
-	cfg := defaultConfig()
-
-	configPath, _ := flags.GetString("config")
-	if !flags.Changed("config") {
-		configPath = findDefaultConfig(fs)
-	}
-
-	if configPath != "" {
-		err = readYAMLFile(fs, cfg, configPath)
-		if err != nil {
-			return nil, "", err
-		}
-	}
-
-	err = applyFlagOverrides(cfg, flags)
-	if err != nil {
-		return nil, "", err
-	}
-
-	cfg.Mappings = NormalizeMappings(cfg.Mappings)
-
-	err = cfg.Validate(fs)
-	if err != nil {
-		return nil, "", err
-	}
-
-	return cfg, configPath, nil
-}
-
-func findDefaultConfig(fs afero.Fs) string {
-	for _, name := range defaultConfigFiles {
-		info, err := fs.Stat(name)
-		if err == nil && !info.IsDir() {
-			return name
-		}
-	}
-
-	return ""
-}
-
 func readYAMLFile(fs afero.Fs, cfg *UncorsConfig, path string) error {
 	file, err := fs.Open(path)
 	if err != nil {

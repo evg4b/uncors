@@ -4,10 +4,12 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"io"
 	"os"
 
 	"github.com/evg4b/uncors/internal/cli"
 	"github.com/evg4b/uncors/internal/config"
+	"github.com/evg4b/uncors/internal/frontends"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/spf13/afero"
 	"github.com/spf13/cobra"
@@ -33,31 +35,32 @@ to quickly create a Cobra application.`,
 			return err
 		}
 
-		env := cli.Env{
-			Fs:      afero.NewOsFs(),
-			Stdout:  os.Stdout,
-			Args:    args,
-			Version: cmd.Version,
-		}
+		fs := afero.NewOsFs()
 
-		uncorsConfig, cfgPath, err := config.LoadConfiguration(env.Fs, env.Args)
+		configPath, err := flags.GetString("config")
 		if err != nil {
 			return err
 		}
 
-		render := cli.Headless(env)
-		if interactive {
-			render = cli.Interactive(env)
-		}
+		loader := config.NewLoader(
+			config.WithConigPath(configPath, flags.Changed("config")),
+			config.WithFs(fs),
+			config.WithMappings(config.Mappings{}),
+			config.WithProxy(""),
+		)
 
-		return cli.Supervise(cmd.Context(), env, uncorsConfig, cfgPath, render, interactive)
+		defer loader.Close()
+
+		frontend := getFrontend(os.Stdout, interactive)
+
+		return cli.Supervise(cmd.Context(), fs, os.Stdout, loader, frontend, interactive)
 	},
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 // This is called by main.main(). It only needs to happen once to the rootCmd.
-func Execute(build version.Build) error {
-	updateCommandMetadata(build)
+func Execute() error {
+	updateCommandMetadata()
 
 	return uncorsCmd.Execute()
 }
@@ -67,11 +70,18 @@ func init() {
 	flags.StringSliceP("to", "t", []string{}, "Target host with protocol for the resource to be proxied")
 	flags.StringSliceP("from", "f", []string{}, "Local host with protocol for the resource from which proxying will take place")
 	flags.String("proxy", "", "HTTP/HTTPS proxy for requests to the real server (uses system proxy by default)")
-	flags.StringP("config", "c", "", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
+	flags.StringP("config", "c", ".uncors.yaml", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
 	flags.Bool("interactive", true, "Run application in interactive TUI mode")
-	flags.BoolP("version", "v", false, "Print the version and exit")
 }
 
-func updateCommandMetadata(build version.Build) {
-	uncorsCmd.Version = build.Version()
+func updateCommandMetadata() {
+	uncorsCmd.Version = version.Version
+}
+
+func getFrontend(stdout io.Writer, interactive bool) frontends.Frontend {
+	if interactive {
+		return frontends.Interactive()
+	}
+
+	return frontends.Headless(stdout)
 }

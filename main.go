@@ -11,24 +11,21 @@ import (
 
 var Version string
 
-func main() {
-	defer helpers.PanicInterceptor(func(value any) {
-		handleError(value)
-	})
+var osExit = os.Exit
 
-	handleError(cmd.Execute(version.ReadBuild(Version)))
+func init() {
+	version.InitializeVersion(Version)
 }
 
-var osExit = os.Exit
+func main() {
+	defer helpers.PanicInterceptor(handleError)
+	handleError(cmd.Execute())
+}
 
 func handleError(err any) {
 	if err != nil {
-		report(err)
+		render.NewCliOutput(os.Stdout).
+			Error(err)
 		osExit(1)
 	}
-}
-
-func report(value any) {
-	render.NewCliOutput(os.Stdout).
-		Error(value)
 }

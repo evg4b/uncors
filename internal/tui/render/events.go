@@ -2,17 +2,16 @@ package render
 
 import (
 	"github.com/evg4b/uncors/internal/events"
+	"github.com/evg4b/uncors/internal/version"
 )
 
 type EventRenderer struct {
-	output  *CliOutput
-	version string
+	output *CliOutput
 }
 
-func NewEventRenderer(output *CliOutput, version string) *EventRenderer {
+func NewEventRenderer(output *CliOutput) *EventRenderer {
 	return &EventRenderer{
-		output:  output,
-		version: version,
+		output: output,
 	}
 }
 
@@ -21,7 +20,7 @@ func (r *EventRenderer) Render(event events.Event) {
 	case events.RequestCompleted:
 		r.output.Request(typed)
 	case events.ServerStarted:
-		PrintLogo(r.output, r.output.theme, r.version)
+		PrintLogo(r.output, r.output.theme, version.Version)
 		r.output.Print("")
 		r.output.WarnBox(DisclaimerMessage)
 		r.output.Print("")

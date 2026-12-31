@@ -33,7 +33,6 @@ import (
 type Generation struct {
 	fs          afero.Fs
 	publisher   events.Publisher
-	version     string
 	resources   *Resources
 	cacheConfig *config.CacheConfig
 	cacheStore  contracts.Cache
@@ -98,10 +97,7 @@ func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middlewa
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {
 	writer, _ := acquire(g, g.resources.harFiles, filepath.Clean(harConfig.File), func() (*harlib.Writer, error) {
-		return har.NewWriter(harConfig.File, g.fs,
-			har.WithPublisher(g.publisher),
-			har.WithVersion(g.version),
-		), nil
+		return har.NewWriter(harConfig.File, g.fs, har.WithPublisher(g.publisher)), nil
 	})
 
 	return har.NewMiddleware(writer, har.WithCaptureSecureHeaders(harConfig.CaptureSecureHeaders))

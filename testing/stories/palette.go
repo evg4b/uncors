@@ -103,7 +103,7 @@ var paletteRequests = []request{
 func paletteSample(theme *styles.Theme) string {
 	var buf bytes.Buffer
 
-	renderer := render.NewEventRenderer(render.NewCliOutput(&buf, render.WithTheme(theme)), version)
+	renderer := render.NewEventRenderer(render.NewCliOutput(&buf, render.WithTheme(theme)))
 	for _, event := range paletteEvents() {
 		renderer.Render(event)
 	}
