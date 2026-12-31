@@ -221,7 +221,11 @@ func (e *Env) load(t *testing.T, cfg *config.UncorsConfig) *config.UncorsConfig 
 
 	require.NoError(t, afero.WriteFile(e.FS, configPath, marshalConfig(t, cfg), configFilePerm))
 
-	loaded, err := config.NewManager(config.WithFs(e.FS), config.WithConigPath(configPath, true)).Load()
+	loaded, err := new(config.NewManager(
+		config.WithFs(e.FS),
+		config.WithConfigPath(configPath),
+		config.WithRequiredConfig(true),
+	)).Load()
 	require.NoError(t, err)
 
 	return loaded

@@ -19,7 +19,11 @@ func loadConfigFile(t *testing.T, fs afero.Fs, content string) (*config.UncorsCo
 
 	require.NoError(t, afero.WriteFile(fs, configFile, []byte(content), os.ModePerm))
 
-	return config.NewManager(config.WithFs(fs), config.WithConigPath(configFile, true)).Load()
+	return new(config.NewManager(
+		config.WithFs(fs),
+		config.WithConfigPath(configFile),
+		config.WithRequiredConfig(true),
+	)).Load()
 }
 
 func TestLoadConfigurationUnknownFields(t *testing.T) {

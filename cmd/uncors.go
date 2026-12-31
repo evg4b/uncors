@@ -65,12 +65,13 @@ var uncorsCmd = &cobra.Command{
 			return err
 		}
 
-		configManager := config.NewManager(
-			config.WithConigPath(configPath, flags.Changed(configFlag)),
+		configManager := new(config.NewManager(
+			config.WithConfigPath(configPath),
+			config.WithRequiredConfig(flags.Changed(configFlag)),
 			config.WithMappings(mappings),
 			config.WithFs(fs),
 			config.WithProxy(proxy),
-		)
+		))
 
 		defer configManager.Close()
 

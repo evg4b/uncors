@@ -148,12 +148,12 @@ func TestManagerLoad(t *testing.T) {
 		}{
 			{
 				name:     "minimal config is set",
-				options:  []config.ManagerOption{config.WithConigPath(minimalConfigPath, true)},
+				options:  []config.ManagerOption{config.WithConfigPath(minimalConfigPath), config.WithRequiredConfig(true)},
 				expected: minimalExpected,
 			},
 			{
 				name:     "read all fields from config file config is set",
-				options:  []config.ManagerOption{config.WithConigPath(fullConfigPath, true)},
+				options:  []config.ManagerOption{config.WithConfigPath(fullConfigPath), config.WithRequiredConfig(true)},
 				expected: fullConfigExpected("http://localhost:8080"),
 			},
 			{
@@ -185,7 +185,8 @@ func TestManagerLoad(t *testing.T) {
 			{
 				name: "proxy overrides config file value",
 				options: []config.ManagerOption{
-					config.WithConigPath(fullConfigPath, true),
+					config.WithConfigPath(fullConfigPath),
+					config.WithRequiredConfig(true),
 					config.WithProxy("http://newproxy:9999"),
 				},
 				expected: fullConfigExpected("http://newproxy:9999"),
@@ -193,7 +194,8 @@ func TestManagerLoad(t *testing.T) {
 			{
 				name: "mapping without scheme updates existing mapping from config file",
 				options: []config.ManagerOption{
-					config.WithConigPath(minimalConfigPath, true),
+					config.WithConfigPath(minimalConfigPath),
+					config.WithRequiredConfig(true),
 					config.WithMappings(config.Mappings{{
 						From: hosts.Parse("LOCALHOST:8080"),
 						To:   hosts.Stackoverflow.HTTPS(),
@@ -210,7 +212,8 @@ func TestManagerLoad(t *testing.T) {
 			{
 				name: "mapping updates existing mapping from config file",
 				options: []config.ManagerOption{
-					config.WithConigPath(minimalConfigPath, true),
+					config.WithConfigPath(minimalConfigPath),
+					config.WithRequiredConfig(true),
 					config.WithMappings(config.Mappings{{
 						From: hosts.Localhost.HTTPPort(8080),
 						To:   hosts.Stackoverflow.HTTPS(),
@@ -228,7 +231,7 @@ func TestManagerLoad(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				actual, err := config.NewManager(append(testCase.options, config.WithFs(fs))...).Load()
+				actual, err := new(config.NewManager(append(testCase.options, config.WithFs(fs))...)).Load()
 				require.NoError(t, err)
 
 				assert.Equal(t, testCase.expected, actual)
@@ -241,10 +244,11 @@ func TestManagerLoad(t *testing.T) {
 			t.Run("loads "+name+" when no config is required", func(t *testing.T) {
 				memFs := testutils.FsFromMap(t, map[string]string{name: minimalConfig})
 
-				actual, err := config.NewManager(
+				actual, err := new(config.NewManager(
 					config.WithFs(memFs),
-					config.WithConigPath(".uncors.yaml", false),
-				).Load()
+					config.WithConfigPath(".uncors.yaml"),
+					config.WithRequiredConfig(false),
+				)).Load()
 				require.NoError(t, err)
 
 				assert.Equal(t, minimalExpected, actual)
@@ -257,7 +261,7 @@ func TestManagerLoad(t *testing.T) {
 				".uncors.yml":  incorrectConfig,
 			})
 
-			actual, err := config.NewManager(config.WithFs(memFs)).Load()
+			actual, err := new(config.NewManager(config.WithFs(memFs))).Load()
 			require.NoError(t, err)
 
 			assert.Equal(t, minimalExpected, actual)
@@ -267,7 +271,7 @@ func TestManagerLoad(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yml": minimalConfig})
 			require.NoError(t, memFs.Mkdir(".uncors.yaml", os.ModePerm))
 
-			actual, err := config.NewManager(config.WithFs(memFs)).Load()
+			actual, err := new(config.NewManager(config.WithFs(memFs))).Load()
 			require.NoError(t, err)
 
 			assert.Equal(t, minimalExpected, actual)
@@ -279,10 +283,11 @@ func TestManagerLoad(t *testing.T) {
 				minimalConfigPath: minimalConfig,
 			})
 
-			actual, err := config.NewManager(
+			actual, err := new(config.NewManager(
 				config.WithFs(memFs),
-				config.WithConigPath(minimalConfigPath, true),
-			).Load()
+				config.WithConfigPath(minimalConfigPath),
+				config.WithRequiredConfig(true),
+			)).Load()
 			require.NoError(t, err)
 
 			assert.Equal(t, minimalExpected, actual)
@@ -295,10 +300,10 @@ func TestManagerLoad(t *testing.T) {
 				To:   hosts.Github.Host(),
 			}
 
-			actual, err := config.NewManager(
+			actual, err := new(config.NewManager(
 				config.WithFs(memFs),
 				config.WithMappings(config.Mappings{added}),
-			).Load()
+			)).Load()
 			require.NoError(t, err)
 
 			assert.Equal(t, config.Mappings{minimalMapping, added}, actual.Mappings)
@@ -307,7 +312,7 @@ func TestManagerLoad(t *testing.T) {
 		t.Run("reports errors from the default config", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yaml": corruptedConfig})
 
-			_, err := config.NewManager(config.WithFs(memFs)).Load()
+			_, err := new(config.NewManager(config.WithFs(memFs))).Load()
 			require.ErrorContains(t, err, "failed to parse config file '.uncors.yaml'")
 		})
 	})
@@ -324,19 +329,19 @@ func TestManagerLoad(t *testing.T) {
 			},
 			{
 				name:    "config file doesn't exist",
-				options: []config.ManagerOption{config.WithConigPath("/not-exist-config.yaml", true)},
+				options: []config.ManagerOption{config.WithConfigPath("/not-exist-config.yaml"), config.WithRequiredConfig(true)},
 				expectedErr: "failed to read config file '/not-exist-config.yaml': " +
 					"open /not-exist-config.yaml: file does not exist",
 			},
 			{
 				name:    "config file is corrupted",
-				options: []config.ManagerOption{config.WithConigPath(corruptedConfigPath, true)},
+				options: []config.ManagerOption{config.WithConfigPath(corruptedConfigPath), config.WithRequiredConfig(true)},
 				expectedErr: "failed to parse config file '/corrupted-config.yaml': " +
 					"yaml: line 2: mapping values are not allowed in this context",
 			},
 			{
 				name:    "incorrect type in config file",
-				options: []config.ManagerOption{config.WithConigPath(incorrectConfigPath, true)},
+				options: []config.ManagerOption{config.WithConfigPath(incorrectConfigPath), config.WithRequiredConfig(true)},
 				expectedErr: "failed to parse config file '/incorrect-config.yaml': " +
 					"mapping shorthand value must be a string URL",
 			},
@@ -344,7 +349,7 @@ func TestManagerLoad(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				_, err := config.NewManager(append(testCase.options, config.WithFs(fs))...).Load()
+				_, err := new(config.NewManager(append(testCase.options, config.WithFs(fs))...)).Load()
 				assert.EqualError(t, err, testCase.expectedErr)
 			})
 		}
@@ -352,7 +357,7 @@ func TestManagerLoad(t *testing.T) {
 }
 
 func TestManagerWatchWithoutConfigFile(t *testing.T) {
-	manager := config.NewManager(config.WithFs(afero.NewMemMapFs()))
+	manager := new(config.NewManager(config.WithFs(afero.NewMemMapFs())))
 
 	require.NoError(t, manager.Watch(t.Context(), func() {}, func(error) {}))
 	require.NoError(t, manager.Close())

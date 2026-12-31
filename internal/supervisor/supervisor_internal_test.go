@@ -73,7 +73,11 @@ func newEnvironment(t *testing.T) environment {
 }
 
 func (e environment) supervise(ctx context.Context, frontend frontends.Frontend) error {
-	manager := config.NewManager(config.WithFs(e.fs), config.WithConigPath(e.configPath, true))
+	manager := new(config.NewManager(
+		config.WithFs(e.fs),
+		config.WithConfigPath(e.configPath),
+		config.WithRequiredConfig(true),
+	))
 	defer manager.Close()
 
 	bus := events.NewBus()
