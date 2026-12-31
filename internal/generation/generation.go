@@ -123,7 +123,7 @@ func (g *Generation) OptionsMiddleware(cfg config.OptionsHandling) contracts.Mid
 }
 
 func (g *Generation) MockHandler(response *config.Response) contracts.Handler {
-	return mock.NewHandler(response, g.fs)
+	return new(mock.NewHandler(response, g.fs))
 }
 
 func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handler {
