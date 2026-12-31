@@ -104,10 +104,12 @@ cmd.Execute   ─► supervisor ──Apply(generation)/Shutdown──► server
   their own goroutine; requests that arrive during one are merged into a single
   follow-up reload.
 - A frontend runs on its own goroutine and only renders events
-  (`render.EventRenderer`) and sends commands. It subscribes before the server
-  starts. `ServerStopped` is the last event; the bus closes after it. If the
-  server fails to start, the bus closes without it. If the frontend exits on
-  its own, the supervisor shuts down.
+  (`render.EventRenderer`) and sends commands. The supervisor subscribes
+  it before the server starts. `ServerStopped` is the last event; the
+  supervisor then finishes the subscription, which closes once the queued events
+  are read. If the server fails to start, that happens without `ServerStopped`.
+  If the frontend exits on its own, the supervisor shuts down. `cmd` creates and
+  closes the bus.
 - Failures the user must act on (HAR writes, the config watcher, TLS
   certificates, cut-off requests) are published as `events.Notice`; the core
   never writes to the terminal.

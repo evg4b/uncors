@@ -106,6 +106,12 @@ func (s *Subscription) Close() {
 	})
 }
 
+// Finish stops new events; Events closes once the queued ones are read.
+func (s *Subscription) Finish() {
+	s.bus.unsubscribe(s)
+	s.finish()
+}
+
 func (s *Subscription) deliver(event Event) {
 	s.mu.Lock()
 

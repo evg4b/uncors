@@ -68,7 +68,7 @@ func (s *Supervisor) Supervise(ctx context.Context) error {
 	}
 
 	if err != nil {
-		s.bus.Close()
+		subscription.Finish()
 
 		return errors.Join(err, <-frontendDone, s.server.Close())
 	}
@@ -78,7 +78,8 @@ func (s *Supervisor) Supervise(ctx context.Context) error {
 	frontendExited, frontendErr := s.run(ctx, frontendDone)
 
 	s.shutdown(ctx)
-	s.announceStopped()
+	s.bus.Publish(events.ServerStopped{})
+	subscription.Finish()
 
 	if !frontendExited {
 		frontendErr = <-frontendDone
@@ -186,11 +187,6 @@ func (s *Supervisor) reload(ctx context.Context) {
 func (s *Supervisor) shutdown(ctx context.Context) {
 	_ = s.server.Shutdown(context.WithoutCancel(ctx))
 	s.server.Wait()
-}
-
-func (s *Supervisor) announceStopped() {
-	s.bus.Publish(events.ServerStopped{})
-	s.bus.Close()
 }
 
 func (s *Supervisor) watchConfig(ctx context.Context) {

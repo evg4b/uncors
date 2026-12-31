@@ -77,6 +77,8 @@ func (e environment) supervise(ctx context.Context, frontend frontends.Frontend)
 	defer manager.Close()
 
 	bus := events.NewBus()
+	defer bus.Close()
+
 	supervisor := NewSupervisor(
 		WithFs(e.fs),
 		WithConfigManager(manager),

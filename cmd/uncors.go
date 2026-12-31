@@ -75,7 +75,9 @@ var uncorsCmd = &cobra.Command{
 		defer configManager.Close()
 
 		bus := events.NewBus()
-		supervisorInst := supervisor.NewSupervisor(
+		defer bus.Close()
+
+		supercsr := supervisor.NewSupervisor(
 			supervisor.WithFs(fs),
 			supervisor.WithConfigManager(configManager),
 			supervisor.WithInteractive(interactive),
@@ -84,7 +86,7 @@ var uncorsCmd = &cobra.Command{
 			supervisor.WithFrontend(getFrontend(os.Stdout, interactive)),
 		)
 
-		return supervisorInst.Supervise(cmd.Context())
+		return supercsr.Supervise(cmd.Context())
 	},
 }
 

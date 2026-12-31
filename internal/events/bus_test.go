@@ -313,3 +313,24 @@ func BenchmarkPublish(b *testing.B) {
 	b.StopTimer()
 	bus.Close()
 }
+
+func TestSubscriptionFinishDeliversQueuedEvents(t *testing.T) {
+	bus := events.NewBus()
+	defer bus.Close()
+
+	finished := bus.Subscribe(1)
+	other := bus.Subscribe(1)
+
+	bus.Publish(events.ServerStopped{})
+	finished.Finish()
+	bus.Publish(events.ServerStarted{})
+
+	var received []events.Event
+	for event := range finished.Events() {
+		received = append(received, event)
+	}
+
+	assert.Equal(t, []events.Event{events.ServerStopped{}}, received)
+	assert.Equal(t, events.ServerStopped{}, <-other.Events())
+	assert.Equal(t, events.ServerStarted{}, <-other.Events())
+}
