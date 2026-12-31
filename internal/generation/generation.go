@@ -104,11 +104,11 @@ func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middle
 }
 
 func (g *Generation) StaticMiddleware(path string, dir config.Static) contracts.Middleware {
-	return static.NewMiddleware(
+	return new(static.NewMiddleware(
 		afero.NewBasePathFs(g.fs, dir.Dir),
 		static.WithIndex(dir.Index),
 		static.WithPrefix(path),
-	)
+	))
 }
 
 func (g *Generation) RewriteMiddleware(rewriting *config.Rewrite) contracts.Middleware {
