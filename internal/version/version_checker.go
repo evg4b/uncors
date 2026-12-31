@@ -1,54 +1,21 @@
 package version
 
 import (
-	"strings"
-
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/hashicorp/go-version"
 )
 
+//go:generate go tool options-gen -from-struct=Checker -out-setter-name=Option
 type Checker struct {
-	http           contracts.HTTPClient
-	currentVersion *version.Version
-	skip           bool
-}
-
-type Option = func(*Checker)
-
-func WithHTTPClient(client contracts.HTTPClient) Option {
-	return func(checker *Checker) {
-		checker.http = client
-	}
-}
-
-func WithCurrentVersion(rawVersion string) Option {
-	return func(checker *Checker) {
-		if strings.EqualFold(rawVersion, "x.x.x") {
-			checker.skip = true
-
-			return
-		}
-
-		currentVersion, err := version.NewVersion(rawVersion)
-		if err != nil {
-			checker.skip = true
-
-			return
-		}
-
-		checker.currentVersion = currentVersion
-	}
-}
-
-func NewVersionChecker(options ...Option) *Checker {
-	return helpers.ApplyOptions(&Checker{}, options)
+	http           contracts.HTTPClient `option:"name=HTTPClient"`
+	currentVersion string
 }
 
 func (checker *Checker) Current() string {
-	if checker.currentVersion == nil {
+	current, err := version.NewVersion(checker.currentVersion)
+	if err != nil {
 		return ""
 	}
 
-	return checker.currentVersion.String()
+	return current.String()
 }
