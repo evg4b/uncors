@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 
+	"github.com/evg4b/uncors/cmd"
 	"github.com/evg4b/uncors/internal/cli"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/tui/render"
@@ -14,6 +15,9 @@ import (
 var Version string
 
 func main() {
+	cmd.Execute()
+	os.Exit(0)
+
 	defer helpers.PanicInterceptor(func(value any) {
 		report(value)
 		osExit(1)
