@@ -60,7 +60,7 @@ func NewReplacer(source, target string) (*Replacer, error) {
 
 	return &Replacer{
 		regexp:   compiled,
-		template: wildCardToReplacePattern(target, sourceKeys),
+		template: buildTargetTemplate(target, sourceKeys),
 		scheme:   extractScheme(target),
 	}, nil
 }

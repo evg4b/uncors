@@ -112,9 +112,9 @@ func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	return compiled, nil
 }
 
-func wildCardToReplacePattern(rawTarget string, sourceKeys []string) string {
+func buildTargetTemplate(rawTarget string, sourceKeys []string) string {
 	hostPort := strings.ReplaceAll(rawHostPort(rawTarget), "$", "$$")
-	pattern := placeholderRegexp.ReplaceAllStringFunc(hostPort, func(placeholder string) string {
+	template := placeholderRegexp.ReplaceAllStringFunc(hostPort, func(placeholder string) string {
 		if slices.Contains(sourceKeys, strings.Trim(placeholder, "{}")) {
 			return "$" + placeholder
 		}
@@ -122,7 +122,7 @@ func wildCardToReplacePattern(rawTarget string, sourceKeys []string) string {
 		return "$$" + placeholder
 	})
 
-	return "${_dot}" + pattern + "${path}"
+	return "${_dot}" + template + "${path}"
 }
 
 func validateRawURL(rawURL string) error {
