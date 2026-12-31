@@ -202,4 +202,12 @@ func TestToMappings(t *testing.T) {
 		_, err := config.ToMappings([]string{first}, []string{github, stackoverflow})
 		require.ErrorIs(t, err, config.ErrNoFromPair)
 	})
+
+	t.Run("rejects invalid hosts", func(t *testing.T) {
+		_, err := config.ToMappings([]string{first}, []string{"http://loca^host"})
+		require.ErrorContains(t, err, "invalid `to` value")
+
+		_, err = config.ToMappings([]string{"http://loca^host"}, []string{github})
+		require.ErrorContains(t, err, "invalid `from` value")
+	})
 }

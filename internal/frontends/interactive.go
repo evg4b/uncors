@@ -22,4 +22,6 @@ func (f *InteractiveForntend) Run(subscription *events.Subscription, commands ch
 	return err
 }
 
-func (f *InteractiveForntend) OnSignal(os.Signal) {}
+func (f *InteractiveForntend) OnSignal(os.Signal) {
+	// Bubble Tea restores the terminal itself.
+}
