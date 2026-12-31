@@ -8,7 +8,6 @@ import (
 	"reflect"
 
 	"github.com/spf13/afero"
-	"github.com/spf13/pflag"
 	"gopkg.in/yaml.v3"
 )
 
@@ -52,17 +51,6 @@ func readYAMLFile(fs afero.Fs, cfg *UncorsConfig, path string) error {
 	}
 
 	return nil
-}
-
-func applyFlagOverrides(cfg *UncorsConfig, flags *pflag.FlagSet) error {
-	if flags.Changed("proxy") {
-		cfg.Proxy, _ = flags.GetString("proxy")
-	}
-
-	from, _ := flags.GetStringSlice("from")
-	to, _ := flags.GetStringSlice("to")
-
-	return mergeURLMappings(cfg, from, to)
 }
 
 func (cfg *UncorsConfig) Validate(fs afero.Fs) error {

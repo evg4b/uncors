@@ -32,7 +32,7 @@ type supervisor struct {
 	bus           *events.Bus
 	server        *server.Server
 	resources     *generation.Resources
-	configManager *config.Loader
+	configManager *config.Manager
 	commands      chan events.Command
 	reloads       chan struct{}
 	fs            afero.Fs
@@ -43,7 +43,7 @@ func Supervise(
 	ctx context.Context,
 	fs afero.Fs,
 	stdout io.Writer,
-	configManager *config.Loader,
+	configManager *config.Manager,
 	frontend frontends.Frontend,
 	isInteractive bool,
 ) error {

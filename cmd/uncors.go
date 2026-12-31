@@ -15,6 +15,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	fromFlag        = "from"
+	toFlag          = "to"
+	interactiveFlag = "interactive"
+	proxyFlag       = "proxy"
+	configFlag      = "config"
+)
+
 // uncorsCmd represents the base command when called without any subcommands.
 var uncorsCmd = &cobra.Command{
 	Use:   "uncors",
@@ -25,28 +33,46 @@ examples and usage of using your application. For example:
 Cobra is a CLI library for Go that empowers applications.
 This application is a tool to generate the needed files
 to quickly create a Cobra application.`,
-
-	// Uncomment the following line if your bare application
-	// has an action associated with it:
-	RunE: func(cmd *cobra.Command, args []string) error {
+	RunE: func(cmd *cobra.Command, _ []string) error {
 		flags := cmd.Flags()
-		interactive, err := flags.GetBool("interactive")
+
+		interactive, err := flags.GetBool(interactiveFlag)
+		if err != nil {
+			return err
+		}
+
+		from, err := flags.GetStringSlice(fromFlag)
+		if err != nil {
+			return err
+		}
+
+		to, err := flags.GetStringSlice(toFlag)
+		if err != nil {
+			return err
+		}
+
+		mappings, err := config.ToMappings(from, to)
+		if err != nil {
+			return err
+		}
+
+		proxy, err := flags.GetString(proxyFlag)
 		if err != nil {
 			return err
 		}
 
 		fs := afero.NewOsFs()
 
-		configPath, err := flags.GetString("config")
+		configPath, err := flags.GetString(configFlag)
 		if err != nil {
 			return err
 		}
 
-		loader := config.NewLoader(
-			config.WithConigPath(configPath, flags.Changed("config")),
+		loader := config.NewManager(
+			config.WithConigPath(configPath, flags.Changed(configFlag)),
+			config.WithMappings(mappings),
 			config.WithFs(fs),
-			config.WithMappings(config.Mappings{}),
-			config.WithProxy(""),
+			config.WithProxy(proxy),
 		)
 
 		defer loader.Close()
@@ -57,8 +83,6 @@ to quickly create a Cobra application.`,
 	},
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() error {
 	updateCommandMetadata()
 
@@ -67,11 +91,11 @@ func Execute() error {
 
 func init() {
 	flags := uncorsCmd.Flags()
-	flags.StringSliceP("to", "t", []string{}, "Target host with protocol for the resource to be proxied")
-	flags.StringSliceP("from", "f", []string{}, "Local host with protocol for the resource from which proxying will take place")
-	flags.String("proxy", "", "HTTP/HTTPS proxy for requests to the real server (uses system proxy by default)")
-	flags.StringP("config", "c", ".uncors.yaml", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
-	flags.Bool("interactive", true, "Run application in interactive TUI mode")
+	flags.StringSliceP(toFlag, "t", []string{}, "Target host with protocol for the resource to be proxied")
+	flags.StringSliceP(fromFlag, "f", []string{}, "Local host with protocol for the resource from which proxying will take place")
+	flags.String(proxyFlag, "", "HTTP/HTTPS proxy for requests to the real server (uses system proxy by default)")
+	flags.StringP(configFlag, "c", ".uncors.yaml", "Path to the configuration file (defaults to .uncors.yaml or .uncors.yml)")
+	flags.Bool(interactiveFlag, true, "Run application in interactive TUI mode")
 }
 
 func updateCommandMetadata() {

@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/afero"
 )
 
-type Loader struct {
+type Manager struct {
 	fs             afero.Fs
 	proxy          string
 	mappings       Mappings
@@ -17,13 +17,13 @@ type Loader struct {
 	requaredConfig bool
 }
 
-func NewLoader(options ...LoaderOption) *Loader {
-	loader := &Loader{}
-	helpers.ApplyOptions(loader, options)
-	return loader
+func NewManager(options ...ManagerOption) *Manager {
+	manager := &Manager{}
+	helpers.ApplyOptions(manager, options)
+	return manager
 }
 
-func (l *Loader) Load() (*UncorsConfig, error) {
+func (l *Manager) Load() (*UncorsConfig, error) {
 	cfg := defaultConfig()
 
 	if len(l.configPath) > 0 {
@@ -48,7 +48,7 @@ func (l *Loader) Load() (*UncorsConfig, error) {
 
 var ErrNoConfigSpecified = errors.New("No config specified")
 
-func (l *Loader) Watch(ctx context.Context, onChange func(), onError func(error)) error {
+func (l *Manager) Watch(ctx context.Context, onChange func(), onError func(error)) error {
 	if len(l.configPath) < 1 {
 		return ErrNoConfigSpecified
 	}
@@ -59,22 +59,17 @@ func (l *Loader) Watch(ctx context.Context, onChange func(), onError func(error)
 
 }
 
-func (l *Loader) applyOverrides(cfg *UncorsConfig) (err error) {
+func (l *Manager) applyOverrides(cfg *UncorsConfig) (err error) {
 	if len(l.proxy) > 0 {
 		cfg.Proxy = l.proxy
 	}
 
-	if len(l.mappings) > 0 {
-		cfg.Mappings, err = owwerideMappings(cfg.Mappings, l.mappings)
-		if err != nil {
-			return err
-		}
-	}
+	owwerideMappings(cfg.Mappings, l.mappings)
 
 	return nil
 }
 
-func (l *Loader) Close() error {
+func (l *Manager) Close() error {
 	if l.watcher != nil {
 		return l.watcher.Close()
 	}
@@ -82,7 +77,15 @@ func (l *Loader) Close() error {
 	return nil
 }
 
-func owwerideMappings(source, target Mappings) (Mappings, error) {
-	// TODO: Implament owvveride
-	return source, nil
+func owwerideMappings(sources, targets Mappings) {
+	for _, t := range targets {
+		for _, s := range sources {
+			if sameSource(s.From, t.From) {
+				s.To = t.To
+				break
+			}
+		}
+
+		sources = append(sources, t)
+	}
 }
