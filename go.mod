@@ -20,7 +20,6 @@ require (
 	github.com/samber/lo v1.53.0
 	github.com/spf13/afero v1.16.1
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
 	github.com/xeipuuv/gojsonschema v1.2.0
 	github.com/yuin/gopher-lua v1.1.2
@@ -62,6 +61,7 @@ require (
 	github.com/rivo/uniseg v0.4.8-0.20261110175422-3a370411ca06 // indirect
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/sergi/go-diff v1.4.5 // indirect
+	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/tidwall/gjson v1.22.4 // indirect
 	github.com/tidwall/match v1.2.3 // indirect
 	github.com/tidwall/pretty v1.4.0 // indirect

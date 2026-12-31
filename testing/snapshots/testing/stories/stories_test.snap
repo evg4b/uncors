@@ -348,12 +348,12 @@ line 10
 ---
 
 [TestStories/app/started/40 - 1]
-██    ██ ███    ██  ██████  ██████  ████
-██    ██ ████   ██ ██      ██    ██ ██  
-██    ██ ██ ██  ██ ██      ██    ██ ████
-██    ██ ██  ██ ██ ██      ██    ██ ██  
- ██████  ██   ████  ██████  ██████  ██  
-                               version:
+ ██    ██ ███    ██  ██████  ██████  ███
+ ██    ██ ████   ██ ██      ██    ██ ██ 
+ ██    ██ ██ ██  ██ ██      ██    ██ ███
+ ██    ██ ██  ██ ██ ██      ██    ██ ██ 
+  ██████  ██   ████  ██████  ██████  ██ 
+                                version:
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use
@@ -372,12 +372,12 @@ line 10
  PROXY  404 GET    https://api.example.c
  SCRPT  500 DEL    https://api.example.c
 ? toggle help • r reload • q quit
-[38;2;220;1;0m██    ██ ███    ██ [38;2;255;212;0m ██████  ██████  ████[m
-[38;2;220;1;0m██    ██ ████   ██ [38;2;255;212;0m██      ██    ██ ██  [m
-[38;2;220;1;0m██    ██ ██ ██  ██ [38;2;255;212;0m██      ██    ██ ████[m
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██  [m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██  [m
-                               version:
+ [38;2;220;1;0m██    ██ ███    ██[m [38;2;255;212;0m ██████  ██████  ███[m
+ [38;2;220;1;0m██    ██ ████   ██[m [38;2;255;212;0m██      ██    ██ ██ [m
+ [38;2;220;1;0m██    ██ ██ ██  ██[m [38;2;255;212;0m██      ██    ██ ███[m
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██ [m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██ [m
+                                version:
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use
@@ -399,12 +399,12 @@ line 10
 ---
 
 [TestStories/app/started/80 - 1]
-██    ██ ███    ██  ██████  ██████  ██████  ███████
-██    ██ ████   ██ ██      ██    ██ ██   ██ ██     
-██    ██ ██ ██  ██ ██      ██    ██ ██████  ███████
-██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+ ██    ██ ███    ██  ██████  ██████  ██████  ███████
+ ██    ██ ████   ██ ██      ██    ██ ██   ██ ██
+ ██    ██ ██ ██  ██ ██      ██    ██ ██████  ███████
+ ██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications
@@ -423,12 +423,12 @@ line 10
  PROXY  404 GET    https://api.example.com/v1/missing
  SCRPT  500 DEL    https://api.example.com/v1/users/42
 ? toggle help • r reload • q quit                                    [ 42.5 MB ]
-[38;2;220;1;0m██    ██ ███    ██ [38;2;255;212;0m ██████  ██████  ██████  ███████[m
-[38;2;220;1;0m██    ██ ████   ██ [38;2;255;212;0m██      ██    ██ ██   ██ ██     [m
-[38;2;220;1;0m██    ██ ██ ██  ██ [38;2;255;212;0m██      ██    ██ ██████  ███████[m
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m██    ██ ███    ██[m [38;2;255;212;0m ██████  ██████  ██████  ███████[m
+ [38;2;220;1;0m██    ██ ████   ██[m [38;2;255;212;0m██      ██    ██ ██   ██ ██[m
+ [38;2;220;1;0m██    ██ ██ ██  ██[m [38;2;255;212;0m██      ██    ██ ██████  ███████[m
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications
@@ -450,12 +450,12 @@ line 10
 ---
 
 [TestStories/app/started/120 - 1]
-██    ██ ███    ██  ██████  ██████  ██████  ███████
-██    ██ ████   ██ ██      ██    ██ ██   ██ ██     
-██    ██ ██ ██  ██ ██      ██    ██ ██████  ███████
-██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+ ██    ██ ███    ██  ██████  ██████  ██████  ███████
+ ██    ██ ████   ██ ██      ██    ██ ██   ██ ██
+ ██    ██ ██ ██  ██ ██      ██    ██ ██████  ███████
+ ██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications locally.
@@ -474,12 +474,12 @@ line 10
  PROXY  404 GET    https://api.example.com/v1/missing
  SCRPT  500 DEL    https://api.example.com/v1/users/42
 ? toggle help • r reload • q quit                                                                            [ 42.5 MB ]
-[38;2;220;1;0m██    ██ ███    ██ [38;2;255;212;0m ██████  ██████  ██████  ███████[m
-[38;2;220;1;0m██    ██ ████   ██ [38;2;255;212;0m██      ██    ██ ██   ██ ██     [m
-[38;2;220;1;0m██    ██ ██ ██  ██ [38;2;255;212;0m██      ██    ██ ██████  ███████[m
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m██    ██ ███    ██[m [38;2;255;212;0m ██████  ██████  ██████  ███████[m
+ [38;2;220;1;0m██    ██ ████   ██[m [38;2;255;212;0m██      ██    ██ ██   ██ ██[m
+ [38;2;220;1;0m██    ██ ██ ██  ██[m [38;2;255;212;0m██      ██    ██ ██████  ███████[m
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications locally.
@@ -501,8 +501,8 @@ line 10
 ---
 
 [TestStories/app/busy/40 - 1]
- ██████  ██   ████  ██████  ██████  ██  
-                               version:
+  ██████  ██   ████  ██████  ██████  ██ 
+                                version:
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use
@@ -525,8 +525,8 @@ line 10
  SCRPT  ▱▱▱ PUT    http://localhost:3000
  CACHE  ▱▱▱ GET    https://api.example.c
 ? toggle help • r reload • q quit
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██  [m
-                               version:
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██ [m
+                                version:
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use
@@ -552,8 +552,8 @@ line 10
 ---
 
 [TestStories/app/busy/80 - 1]
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications
@@ -576,8 +576,8 @@ line 10
  SCRPT  ▱▱▱ PUT    http://localhost:3000/v1/users/42 → /v2/users/42
  CACHE  ▱▱▱ GET    https://api.example.com/v1/catalog?page=2
 ? toggle help • r reload • q quit                                    [ 42.5 MB ]
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications
@@ -603,8 +603,8 @@ line 10
 ---
 
 [TestStories/app/busy/120 - 1]
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications locally.
@@ -627,8 +627,8 @@ line 10
  SCRPT  ▱▱▱ PUT    http://localhost:3000/v1/users/42 → /v2/users/42
  CACHE  ▱▱▱ GET    https://api.example.com/v1/catalog?page=2
 ? toggle help • r reload • q quit                                                                            [ 42.5 MB ]
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications locally.
@@ -654,9 +654,9 @@ line 10
 ---
 
 [TestStories/app/full-help/40 - 1]
-██    ██ ██  ██ ██ ██      ██    ██ ██  
- ██████  ██   ████  ██████  ██████  ██  
-                               version:
+ ██    ██ ██  ██ ██ ██      ██    ██ ██ 
+  ██████  ██   ████  ██████  ██████  ██ 
+                                version:
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use
@@ -678,9 +678,9 @@ line 10
 ↓/j    scroll down    end/G  bottom
 pgup/b page up
 pgdn/f page down
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██  [m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██  [m
-                               version:
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██ [m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██ [m
+                                version:
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use
@@ -705,9 +705,9 @@ pgdn/f page down
 ---
 
 [TestStories/app/full-help/80 - 1]
-██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+ ██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications
@@ -729,9 +729,9 @@ pgdn/f page down
 ↓/j    scroll down    end/G  bottom    r reload
 pgup/b page up                         q quit
 pgdn/f page down                                                     [ 42.5 MB ]
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications
@@ -756,9 +756,9 @@ pgdn/f page down                                                     [ 42.5 MB ]
 ---
 
 [TestStories/app/full-help/120 - 1]
-██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
- ██████  ██   ████  ██████  ██████  ██   ██ ███████
-                               version: 0.0.0-story
+ ██    ██ ██  ██ ██ ██      ██    ██ ██   ██      ██
+  ██████  ██   ████  ██████  ██████  ██   ██ ███████
+                                version: 0.0.0-story
 
  WARN   DON'T USE IT FOR PRODUCTION!
         This is a reverse proxy for use in testing or debugging web applications locally.
@@ -780,9 +780,9 @@ pgdn/f page down                                                     [ 42.5 MB ]
 ↓/j    scroll down    end/G  bottom    r reload
 pgup/b page up                         q quit
 pgdn/f page down                                                                                             [ 42.5 MB ]
-[38;2;220;1;0m██    ██ ██  ██ ██ [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
-[38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
-                               version: 0.0.0-story
+ [38;2;220;1;0m██    ██ ██  ██ ██[m [38;2;255;212;0m██      ██    ██ ██   ██      ██[m
+ [38;2;220;1;0m ██████  ██   ████ [38;2;255;212;0m ██████  ██████  ██   ██ ███████[m
+                                version: 0.0.0-story
 
 [48;2;255;212;0m [38;2;0;0;0mWARN[39m  [m DON'T USE IT FOR PRODUCTION!
 [48;2;255;212;0m       [m This is a reverse proxy for use in testing or debugging web applications locally.

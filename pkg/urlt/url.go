@@ -31,7 +31,6 @@ var (
 	errEmptyPlaceholder    = errors.New("invalid placeholder in host: empty placeholder")
 	errUnclosedPlaceholder = errors.New("invalid placeholder in host: unclosed '{'")
 	errUnmatchedCloseBrace = errors.New("invalid placeholder in host: unmatched '}'")
-	errBraceInPath         = errors.New("invalid character in URL path: '{' and '}' are only allowed in host")
 	errBraceInQuery        = errors.New("net/url: invalid character in URL query: placeholders are only allowed in host")
 )
 

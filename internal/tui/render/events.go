@@ -15,7 +15,7 @@ func (r *EventRenderer) Render(event events.Event) {
 	case events.RequestCompleted:
 		r.output.Request(typed)
 	case events.ServerStarted:
-		PrintLogo(r.output, r.output.theme, version.Version)
+		r.output.Print(Logo(r.output.theme, version.Version))
 		r.output.Print("")
 		r.output.WarnBox(DisclaimerMessage)
 		r.output.Print("")
