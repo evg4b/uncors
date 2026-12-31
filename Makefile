@@ -104,7 +104,7 @@ build-release: generate
 	@$(GOBUILD) -tags release $(LDFLAGS) .
 
 ## install: Install the binary to GOPATH/bin
-install:
+install: generate
 	@printf "$$(gum style --foreground 11 'Installing binary')\n"
 	@$(GOINSTALL) -tags release $(LDFLAGS) .
 
