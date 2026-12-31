@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/evg4b/uncors/pkg/urlt"
@@ -111,21 +112,17 @@ func wildCardToRegexp(rawSource string) (*regexp.Regexp, error) {
 	return compiled, nil
 }
 
-func wildCardToReplacePattern(rawTarget string) string {
-	result := &strings.Builder{}
-	result.WriteString("${scheme}${_dot}")
+func wildCardToReplacePattern(rawTarget string, sourceKeys []string) string {
+	hostPort := strings.ReplaceAll(rawHostPort(rawTarget), "$", "$$")
+	pattern := placeholderRegexp.ReplaceAllStringFunc(hostPort, func(placeholder string) string {
+		if slices.Contains(sourceKeys, strings.Trim(placeholder, "{}")) {
+			return "$" + placeholder
+		}
 
-	hp := rawHostPort(rawTarget)
-	replaced := placeholderRegexp.ReplaceAllStringFunc(hp, func(match string) string {
-		key := match[1 : len(match)-1]
-
-		return "${" + key + "}"
+		return "$$" + placeholder
 	})
 
-	result.WriteString(replaced)
-	result.WriteString("${path}")
-
-	return result.String()
+	return "${_dot}" + pattern + "${path}"
 }
 
 func validateRawURL(rawURL string) error {

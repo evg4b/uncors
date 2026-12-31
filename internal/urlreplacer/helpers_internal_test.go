@@ -24,61 +24,61 @@ var testCases = []struct {
 		name:            hosts.Localhost.Host().String(),
 		url:             hosts.Localhost.Host().String(),
 		expectedRegexp:  rePrefix + `localhost` + reSuffix,
-		expectedPattern: "${scheme}${_dot}localhost${path}",
+		expectedPattern: "${_dot}localhost${path}",
 	},
 	{
 		name:            "localhost with port",
 		url:             "localhost:3000",
 		expectedRegexp:  rePrefix + `localhost` + reSuffix,
-		expectedPattern: "${scheme}${_dot}localhost:3000${path}",
+		expectedPattern: "${_dot}localhost:3000${path}",
 	},
 	{
 		name:            "single placeholder",
 		url:             "{tenant}",
 		expectedRegexp:  rePrefix + `(?P<tenant>` + reLabel + `)` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${tenant}${path}",
+		expectedPattern: "${_dot}${tenant}${path}",
 	},
 	{
 		name:            "single placeholder with port",
 		url:             "{tenant}:3001",
 		expectedRegexp:  rePrefix + `(?P<tenant>` + reLabel + `)` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${tenant}:3001${path}",
+		expectedPattern: "${_dot}${tenant}:3001${path}",
 	},
 	{
 		name:            "single placeholder with url part",
 		url:             "demo.{tenant}.com",
 		expectedRegexp:  rePrefix + `demo\.(?P<tenant>` + reLabel + `)\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}demo.${tenant}.com${path}",
+		expectedPattern: "${_dot}demo.${tenant}.com${path}",
 	},
 	{
 		name:            "single placeholder with url part and port",
 		url:             "api.{tenant}.com:3001",
 		expectedRegexp:  rePrefix + `api\.(?P<tenant>` + reLabel + `)\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}api.${tenant}.com:3001${path}",
+		expectedPattern: "${_dot}api.${tenant}.com:3001${path}",
 	},
 	{
 		name:            "multiple placeholders with url part",
 		url:             "{region}.host.{tenant}.com",
 		expectedRegexp:  rePrefix + `(?P<region>` + reLabel + `)\.host\.(?P<tenant>` + reLabel + `)\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${region}.host.${tenant}.com${path}",
+		expectedPattern: "${_dot}${region}.host.${tenant}.com${path}",
 	},
 	{
 		name:            "multiple placeholders with url part and port",
 		url:             "{region}.host.{tenant}.com:3001",
 		expectedRegexp:  rePrefix + `(?P<region>` + reLabel + `)\.host\.(?P<tenant>` + reLabel + `)\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${region}.host.${tenant}.com:3001${path}",
+		expectedPattern: "${_dot}${region}.host.${tenant}.com:3001${path}",
 	},
 	{
 		name:            "host with default http port",
 		url:             "{tenant}.api.com:80",
 		expectedRegexp:  rePrefix + `(?P<tenant>` + reLabel + `)\.api\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${tenant}.api.com:80${path}",
+		expectedPattern: "${_dot}${tenant}.api.com:80${path}",
 	},
 	{
 		name:            "host with default https port",
 		url:             "{tenant}.api.com:443",
 		expectedRegexp:  rePrefix + `(?P<tenant>` + reLabel + `)\.api\.com` + reSuffix,
-		expectedPattern: "${scheme}${_dot}${tenant}.api.com:443${path}",
+		expectedPattern: "${_dot}${tenant}.api.com:443${path}",
 	},
 }
 
@@ -139,7 +139,7 @@ func TestWildCardToReplacePattern(t *testing.T) {
 	t.Run("pattern", func(t *testing.T) {
 		for _, testCase := range testCases {
 			t.Run(testCase.name, func(t *testing.T) {
-				assert.Equal(t, testCase.expectedPattern, wildCardToReplacePattern(testCase.url))
+				assert.Equal(t, testCase.expectedPattern, wildCardToReplacePattern(testCase.url, extractKeys(testCase.url)))
 			})
 		}
 	})
