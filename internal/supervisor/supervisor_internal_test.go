@@ -269,6 +269,82 @@ func TestSuperviseReportsFailedStart(t *testing.T) {
 	assert.Empty(t, eventTypes(received))
 }
 
+func TestSuperviseReloadsOnFileChange(t *testing.T) {
+	env := newEnvironment(t)
+	data, err := afero.ReadFile(env.fs, env.configPath)
+	require.NoError(t, err)
+
+	env.fs = afero.NewOsFs()
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, data, 0o600))
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, commands chan<- events.Command) error {
+		if !waitFor[events.ServerStarted](t, subscription, &received) {
+			return nil
+		}
+
+		err := afero.WriteFile(env.fs, env.configPath, data, 0o600)
+		if err != nil {
+			t.Error(err)
+
+			return nil
+		}
+
+		waitFor[events.ServerRestarted](t, subscription, &received)
+
+		commands <- events.Shutdown{}
+
+		collect(subscription)
+
+		return nil
+	}
+
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
+}
+
+func TestSuperviseServesWhenTheConfigCannotBeWatched(t *testing.T) {
+	env := newEnvironment(t)
+	data, err := afero.ReadFile(env.fs, env.configPath)
+	require.NoError(t, err)
+
+	env.configPath = filepath.Join(t.TempDir(), "missing", "config.yaml")
+	require.NoError(t, afero.WriteFile(env.fs, env.configPath, data, 0o600))
+
+	var received []events.Event
+
+	frontend := func(subscription *events.Subscription, commands chan<- events.Command) error {
+		waitFor[events.ServerStarted](t, subscription, &received)
+
+		commands <- events.Shutdown{}
+
+		received = append(received, collect(subscription)...)
+
+		return nil
+	}
+
+	require.NoError(t, env.supervise(t.Context(), frontendFunc(frontend)))
+	assert.Equal(t, []string{"started", "stopped"}, eventTypes(received))
+
+	notice, ok := received[0].(events.Notice)
+	require.True(t, ok)
+	assert.Equal(t, events.NoticeError, notice.Level)
+	assert.Contains(t, notice.Text, "Failed to watch config file")
+}
+
+func TestSuperviseReturnsLoadErrorsBeforeTheFrontendStarts(t *testing.T) {
+	env := newEnvironment(t)
+	env.configPath = "/missing.yaml"
+
+	frontend := func(*events.Subscription, chan<- events.Command) error {
+		t.Error("the frontend must not start")
+
+		return nil
+	}
+
+	require.ErrorContains(t, env.supervise(t.Context(), frontendFunc(frontend)), "failed to read config file")
+}
+
 func TestSuperviseReportsAConfigurationItCannotBuild(t *testing.T) {
 	env := newEnvironment(t)
 	content := "mappings:\n  - from: http://{x}.{x}.localhost:" + env.port + "\n    to: http://localhost\n"

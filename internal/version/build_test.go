@@ -100,3 +100,9 @@ func TestBuildString(t *testing.T) {
 
 	assert.Equal(t, "version: v1.2.3\ngo:      go1.99.0\ncommit:  "+revision+"-dirty\n", build.String())
 }
+
+func TestInitializeVersion(t *testing.T) {
+	version.InitializeVersion("v1.2.3")
+
+	assert.Equal(t, "v1.2.3", version.Version)
+}
