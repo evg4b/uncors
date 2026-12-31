@@ -25,14 +25,11 @@ import (
 
 const ageHeader = "Age"
 
+//go:generate go tool options-gen -from-struct=Middleware -out-setter-name=MiddlewareOption
 type Middleware struct {
-	cache     contracts.Cache
+	cache     contracts.Cache `option:"mandatory"`
 	methods   []string
-	pathGlobs config.CacheGlobs
-}
-
-func NewMiddleware(store contracts.Cache, options ...MiddlewareOption) *Middleware {
-	return helpers.ApplyOptions(&Middleware{cache: store}, options)
+	pathGlobs config.CacheGlobs `option:"name=Globs"`
 }
 
 func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request, next contracts.Next) error {
@@ -211,18 +208,4 @@ func (m *Middleware) getCachedResponse(request *contracts.Request, baseKey strin
 	}
 
 	return &variant
-}
-
-type MiddlewareOption = func(*Middleware)
-
-func WithMethods(methods []string) MiddlewareOption {
-	return func(m *Middleware) {
-		m.methods = methods
-	}
-}
-
-func WithGlobs(globs config.CacheGlobs) MiddlewareOption {
-	return func(m *Middleware) {
-		m.pathGlobs = globs
-	}
 }

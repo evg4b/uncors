@@ -88,11 +88,11 @@ func (g *Generation) Replacers(mapping config.Mapping) (*urlreplacer.Replacers, 
 }
 
 func (g *Generation) CacheMiddleware(globs config.CacheGlobs) contracts.Middleware {
-	return cache.NewMiddleware(
+	return new(cache.NewMiddleware(
 		g.cacheStore,
 		cache.WithMethods(g.cacheConfig.Methods),
 		cache.WithGlobs(globs),
-	)
+	))
 }
 
 func (g *Generation) HARMiddleware(harConfig *config.HARConfig) contracts.Middleware {

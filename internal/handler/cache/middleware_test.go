@@ -40,14 +40,14 @@ func TestCacheMiddleware(t *testing.T) {
 	expectedHeader := withCORS(responseHeader, "")
 
 	store := lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute))
-	middleware := cache.NewMiddleware(
+	middleware := new(cache.NewMiddleware(
 		store,
 		cache.WithMethods([]string{http.MethodGet}),
 		cache.WithGlobs(config.CacheGlobs{
 			"/translations",
 			cacheGlob,
 		}),
-	)
+	))
 
 	testHandler := testutils.NewCounter(proxyLike(http.StatusOK, responseHeader, expectedBody))
 
@@ -186,11 +186,11 @@ func TestCacheMiddleware(t *testing.T) {
 
 		testHandler.Reset()
 
-		middleware := cache.NewMiddleware(
+		middleware := new(cache.NewMiddleware(
 			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods([]string{http.MethodGet}),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
-		)
+		))
 
 		wrappedHandler := infra.Wrap(middleware, testHandler)
 
@@ -208,11 +208,11 @@ func TestCacheMiddleware(t *testing.T) {
 	})
 
 	t.Run("should not share cached responses between ports of one host", func(t *testing.T) {
-		middleware := cache.NewMiddleware(
+		middleware := new(cache.NewMiddleware(
 			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods([]string{http.MethodGet}),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
-		)
+		))
 
 		handler := infra.Wrap(middleware, infra.HandlerFunc(
 			func(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -266,11 +266,11 @@ func TestCacheMiddleware(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				middleware := cache.NewMiddleware(
+				middleware := new(cache.NewMiddleware(
 					lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 					cache.WithMethods([]string{http.MethodGet}),
 					cache.WithGlobs(config.CacheGlobs{cacheGlob}),
-				)
+				))
 
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
@@ -307,11 +307,11 @@ func TestCacheMiddleware(t *testing.T) {
 
 		testHandler.Reset()
 
-		middleware := cache.NewMiddleware(
+		middleware := new(cache.NewMiddleware(
 			lo.Must(cache.NewRistrettoCache(1024*1024, time.Minute)),
 			cache.WithMethods(methods),
 			cache.WithGlobs(config.CacheGlobs{cacheGlob}),
-		)
+		))
 
 		testHandler := testutils.NewCounter(func(writer contracts.ResponseWriter, request *contracts.Request) error {
 			testutils.CopyHeaders(responseHeader, writer.Header())
@@ -369,11 +369,11 @@ func TestCacheMiddlewareTruncatedCapture(t *testing.T) {
 				})
 			}
 
-			middleware := cache.NewMiddleware(
+			middleware := new(cache.NewMiddleware(
 				storage,
 				cache.WithMethods([]string{http.MethodGet}),
 				cache.WithGlobs(config.CacheGlobs{"/**"}),
-			)
+			))
 
 			handler := infra.Wrap(middleware, infra.HandlerFunc(
 				func(writer contracts.ResponseWriter, _ *contracts.Request) error {
@@ -447,11 +447,11 @@ func TestCacheMiddlewareAge(t *testing.T) {
 				Stored:  time.Now().Add(-testCase.stored),
 			}, true)
 
-			middleware := cache.NewMiddleware(
+			middleware := new(cache.NewMiddleware(
 				storage,
 				cache.WithMethods([]string{http.MethodGet}),
 				cache.WithGlobs(config.CacheGlobs{"/**"}),
-			)
+			))
 
 			recorder := httptest.NewRecorder()
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost/data", nil)

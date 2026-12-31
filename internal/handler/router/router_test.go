@@ -90,10 +90,10 @@ func withCache(middleware func(globs config.CacheGlobs) contracts.Middleware) ro
 
 func cacheFactory() func(globs config.CacheGlobs) contracts.Middleware {
 	return func(globs config.CacheGlobs) contracts.Middleware {
-		return cache.NewMiddleware(
+		return new(cache.NewMiddleware(
 			lo.Must(cache.NewRistrettoCache(100, time.Minute)),
 			cache.WithGlobs(globs),
-		)
+		))
 	}
 }
 
