@@ -10,22 +10,13 @@ import (
 	"github.com/spf13/afero"
 )
 
+//go:generate go tool options-gen -from-struct=writerConfig -out-setter-name=WriterOption -constructor=no
 type writerConfig struct {
-	fs        afero.Fs
 	publisher events.Publisher
-}
-
-type WriterOption = func(*writerConfig)
-
-func WithPublisher(publisher events.Publisher) WriterOption {
-	return func(c *writerConfig) {
-		c.publisher = publisher
-	}
 }
 
 func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer {
 	config := helpers.ApplyOptions(&writerConfig{
-		fs:        fs,
 		publisher: events.NoopPublisher{},
 	}, options)
 
@@ -38,7 +29,7 @@ func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer
 	}
 
 	return harlib.NewWriter(path,
-		harlib.WithFileSystem(config.fs),
+		harlib.WithFileSystem(fs),
 		harlib.WithCreator(creator),
 		harlib.WithFlushHandler(reporter.flushed),
 	)

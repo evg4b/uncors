@@ -33,7 +33,7 @@ func TestApplyOptions(t *testing.T) {
 	t.Run("ApplyOptions handles empty options", func(t *testing.T) {
 		service := &myService{}
 
-		result := helpers.ApplyOptions(service, nil)
+		result := helpers.ApplyOptions(service, []func(*myService){})
 
 		assert.Equal(t, service, result, "The same service should be returned")
 		assert.Empty(t, result.service, "Service value should not be applied")
