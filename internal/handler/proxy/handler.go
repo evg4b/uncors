@@ -18,12 +18,9 @@ import (
 	"github.com/evg4b/uncors/pkg/urlt"
 )
 
+//go:generate go tool options-gen -from-struct=Handler -out-setter-name=HandlerOption
 type Handler struct {
-	http contracts.HTTPClient
-}
-
-func NewHandler(client contracts.HTTPClient) *Handler {
-	return &Handler{http: client}
+	http contracts.HTTPClient `option:"mandatory"`
 }
 
 func (h *Handler) ServeHTTP(response contracts.ResponseWriter, request *contracts.Request) error {

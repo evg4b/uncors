@@ -131,7 +131,7 @@ func (g *Generation) ScriptHandler(scriptConfig *config.Script) contracts.Handle
 }
 
 func (g *Generation) ProxyHandler() contracts.Handler {
-	return proxy.NewHandler(g.client)
+	return new(proxy.NewHandler(g.client))
 }
 
 func (g *Generation) openCache() error {

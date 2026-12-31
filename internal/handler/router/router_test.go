@@ -104,7 +104,7 @@ func proxyFactory(t *testing.T, httpClient contracts.HTTPClient) contracts.Handl
 		httpClient = mocks.NewHTTPClientMock(t)
 	}
 
-	return proxy.NewHandler(httpClient)
+	return new(proxy.NewHandler(httpClient))
 }
 
 func serveHTTP(_ *testing.T, handler contracts.Handler, recorder *httptest.ResponseRecorder, request *http.Request) {
