@@ -10,9 +10,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/urlreplacer"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 var errUpstreamNotWritable = errors.New("upstream switched protocols without a writable connection")
@@ -58,9 +56,6 @@ func (h *Handler) switchProtocols(
 }
 
 func tunnel(ctx context.Context, client net.Conn, clientReader io.Reader, upstream io.ReadWriteCloser) {
-	ctx, span := telemetry.Start(ctx, "proxy.tunnel")
-	defer span.End()
-
 	closeBoth := func() {
 		_ = client.Close()
 		_ = upstream.Close()
@@ -69,36 +64,23 @@ func tunnel(ctx context.Context, client net.Conn, clientReader io.Reader, upstre
 	stop := context.AfterFunc(ctx, closeBoth)
 	defer stop()
 
-	sent := make(chan int64, 1)
+	sent := make(chan struct{})
 
 	go func() {
-		written := pipe(upstream, clientReader)
-
+		pipe(upstream, clientReader)
 		closeBoth()
-
-		sent <- written
+		close(sent)
 	}()
 
-	received := pipe(client, upstream)
-
+	pipe(client, upstream)
 	closeBoth()
 
-	toUpstream := <-sent
-
-	if span.IsRecording() {
-		span.SetAttributes(
-			attribute.Int64("uncors.proxy.tunnel.sent_bytes", toUpstream),
-			attribute.Int64("uncors.proxy.tunnel.received_bytes", received),
-			attribute.Bool("uncors.proxy.tunnel.cancelled", ctx.Err() != nil),
-		)
-	}
+	<-sent
 }
 
-func pipe(target io.Writer, source io.Reader) int64 {
+func pipe(target io.Writer, source io.Reader) {
 	buffer, _ := copyBuffers.Get().(*[]byte)
 	defer copyBuffers.Put(buffer)
 
-	written, _ := io.CopyBuffer(target, source, *buffer)
-
-	return written
+	_, _ = io.CopyBuffer(target, source, *buffer)
 }

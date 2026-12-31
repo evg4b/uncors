@@ -5,7 +5,7 @@ update your configuration.
 
 - [Upgrading from 0.6.x](#upgrading-from-06x)
   - [Placeholders replace the `*` wildcard](#placeholders-replace-the--wildcard)
-  - [`debug` is replaced by `UNCORS_TRACE`](#debug-is-replaced-by-uncors_trace)
+  - [`debug` is removed](#debug-is-removed)
   - [Cache settings](#cache-settings)
   - [`cache-config` moves to `config.cache`](#cache-config-moves-to-configcache)
   - [Durations without spaces](#durations-without-spaces)
@@ -55,22 +55,12 @@ mappings:
 With several placeholders, values are matched by name, not by position. See
 [Named placeholder mapping](Configuration#named-placeholder-mapping).
 
-### `debug` is replaced by `UNCORS_TRACE`
+### `debug` is removed
 
-The `--debug` flag and the `debug` key are gone. `--debug` fails with an
-unknown-flag error, and a `debug` key is an
-[unknown field](#unknown-keys-are-errors). To get diagnostics, set
-`UNCORS_TRACE=true` and run an OpenTelemetry collector such as Jaeger. UNCORS
-exports traces and logs to it over OTLP/HTTP (`localhost:4318` by default). See
-[Tracing and diagnostics](Configuration#tracing-and-diagnostics).
-
-```bash
-# 0.6.x
-uncors --debug --config .uncors.yaml
-
-# Now
-UNCORS_TRACE=true uncors --config .uncors.yaml
-```
+The `--debug` flag and the `debug` key are gone, with no replacement. `--debug`
+fails with an unknown-flag error, and a `debug` key is an
+[unknown field](#unknown-keys-are-errors). Failures you need to act on are
+[shown in the console](Configuration#diagnostics).
 
 ### Cache settings
 
@@ -395,6 +385,4 @@ If a migration doesn't work:
 1. Compare your file with the [Configuration](Configuration) reference.
 2. Validate it against the
    [JSON Schema](https://raw.githubusercontent.com/evg4b/uncors/main/schema.json).
-3. Run with [tracing](Configuration#tracing-and-diagnostics):
-   `UNCORS_TRACE=true uncors --config .uncors.yaml`.
-4. Report the problem on [GitHub Issues](https://github.com/evg4b/uncors/issues).
+3. Report the problem on [GitHub Issues](https://github.com/evg4b/uncors/issues).

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -17,15 +16,12 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/internal/version"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/spf13/afero"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/codes"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"gopkg.in/yaml.v3"
 )
 
@@ -136,7 +132,6 @@ func TestSuperviseRestartsAndStops(t *testing.T) {
 }
 
 func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
-	spans := testutils.Telemetry(t).Spans
 	env, uncorsConfig := supervisedConfig(t)
 	port := uncorsConfig.Mappings[0].From.Port
 
@@ -174,23 +169,6 @@ func TestSuperviseKeepsServingOnInvalidReload(t *testing.T) {
 
 	require.NoError(t, supervise(t.Context(), env, uncorsConfig, "", frontend))
 	assert.Equal(t, []string{"started", "reload-failed", "stopped"}, eventTypes(received))
-	assert.Contains(t, received, events.Notice{
-		Level: events.NoticeInfo,
-		Text:  "Tracing is enabled, exporting to " + telemetry.Endpoint(),
-	})
-
-	ended := spans.Ended()
-	reload := slices.IndexFunc(ended, func(span sdktrace.ReadOnlySpan) bool {
-		return span.Name() == "supervisor.reload"
-	})
-	require.GreaterOrEqual(t, reload, 0)
-	assert.Equal(t, codes.Error, ended[reload].Status().Code)
-
-	load := slices.IndexFunc(ended, func(span sdktrace.ReadOnlySpan) bool {
-		return span.Name() == "config.load" && span.Parent().SpanID() == ended[reload].SpanContext().SpanID()
-	})
-	require.GreaterOrEqual(t, load, 0, "config.load nests under supervisor.reload")
-	assert.Equal(t, codes.Error, ended[load].Status().Code)
 }
 
 func TestSuperviseStopsWhenFrontendExits(t *testing.T) {
@@ -320,7 +298,6 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 
 	for name, stop := range stops {
 		t.Run(name, func(t *testing.T) {
-			spans := testutils.Telemetry(t).Spans
 			env, uncorsConfig := supervisedConfig(t)
 			fs := &blockingFs{
 				Fs:      env.Fs,
@@ -373,12 +350,8 @@ func TestSuperviseDoesNotWaitForReload(t *testing.T) {
 
 			release()
 
-			require.Eventually(t, func() bool {
-				return slices.ContainsFunc(spans.Ended(), func(span sdktrace.ReadOnlySpan) bool {
-					return span.Name() == "supervisor.reload"
-				})
-			}, 5*time.Second, 10*time.Millisecond, "the interrupted reload did not finish")
-			assert.True(t, testutils.IsPortFree(port), "a reload finished after the shutdown must not listen again")
+			assert.Never(t, func() bool { return !testutils.IsPortFree(port) },
+				200*time.Millisecond, 10*time.Millisecond, "a reload finished after the shutdown must not listen again")
 		})
 	}
 }

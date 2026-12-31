@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime"
 	"net/http"
 	"os"
@@ -21,10 +20,7 @@ import (
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type Handler struct {
@@ -46,77 +42,13 @@ func NewHandler(response *config.Response, fs afero.Fs, options ...HandlerOption
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
-	request, span := telemetry.StartRequest(request, "mock.serve")
-	defer span.End()
-
 	tracking.Claim(request.Context(), events.HandlerMock)
 
-	if span.IsRecording() {
-		span.SetAttributes(h.attributes()...)
-	}
-
 	if h.waitDelay(writer, request) {
-		telemetry.MockServed(request.Context(), http.StatusServiceUnavailable, h.response.Delay, true)
-
-		if telemetry.Enabled() {
-			telemetry.Debug(request.Context(), "mock delay cancelled by the client",
-				slog.Duration("delay", h.response.Delay))
-		}
-
 		return nil
 	}
 
-	err := h.writeResponse(writer, request)
-	if err != nil {
-		telemetry.Fail(span, err)
-
-		return err
-	}
-
-	telemetry.MockServed(request.Context(), helpers.NormalizeStatusCode(h.response.Code), h.response.Delay, false)
-
-	if telemetry.Enabled() {
-		h.logServed(request)
-	}
-
-	return nil
-}
-
-func (h *Handler) logServed(request *contracts.Request) {
-	attrs := []slog.Attr{
-		slog.Int("status", helpers.NormalizeStatusCode(h.response.Code)),
-		slog.Duration("delay", h.response.Delay),
-	}
-
-	if h.response.IsFile() {
-		attrs = append(attrs, slog.String("file", h.response.File))
-	}
-
-	telemetry.Debug(request.Context(), "served mock response", attrs...)
-}
-
-func (h *Handler) attributes() []attribute.KeyValue {
-	response := h.response
-	attrs := []attribute.KeyValue{
-		attribute.Int("uncors.mock.status", helpers.NormalizeStatusCode(response.Code)),
-		attribute.String("uncors.mock.delay", response.Delay.String()),
-		attribute.Int("uncors.mock.headers", len(response.Headers)),
-	}
-
-	switch {
-	case response.IsFile():
-		attrs = append(attrs,
-			attribute.String("uncors.mock.source", "file"),
-			attribute.String("uncors.mock.file", response.File),
-		)
-	case response.IsRaw():
-		attrs = append(attrs,
-			attribute.String("uncors.mock.source", "raw"),
-			attribute.Int("uncors.mock.raw_bytes", len(response.Raw)),
-		)
-	}
-
-	return attrs
+	return h.writeResponse(writer, request)
 }
 
 func (h *Handler) writeResponse(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -180,10 +112,6 @@ func (h *Handler) serveFileContent(writer http.ResponseWriter, request *http.Req
 		return fmt.Errorf("failed to receive file information: %w", err)
 	}
 
-	if span := trace.SpanFromContext(request.Context()); span.IsRecording() {
-		span.SetAttributes(attribute.Int64("uncors.mock.file_bytes", stat.Size()))
-	}
-
 	code := helpers.NormalizeStatusCode(h.response.Code)
 	if code == http.StatusOK {
 		http.ServeContent(writer, request, stat.Name(), stat.ModTime(), file)
@@ -241,25 +169,12 @@ func (h *Handler) waitDelay(writer contracts.ResponseWriter, request *contracts.
 		return false
 	}
 
-	span := trace.SpanFromContext(request.Context())
-	if span.IsRecording() {
-		span.AddEvent("uncors.mock.delay_started")
-	}
-
 	select {
 	case <-request.Context().Done():
-		if span.IsRecording() {
-			span.AddEvent("uncors.mock.delay_cancelled")
-		}
-
 		writer.WriteHeader(http.StatusServiceUnavailable)
 
 		return true
 	case <-h.after(h.response.Delay):
-		if span.IsRecording() {
-			span.AddEvent("uncors.mock.delay_finished")
-		}
-
 		return false
 	}
 }

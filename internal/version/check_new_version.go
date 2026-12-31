@@ -6,10 +6,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/hashicorp/go-version"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 )
 
 const lastVersionURL = "https://api.github.com/repos/evg4b/uncors/releases/latest"
@@ -19,28 +16,14 @@ type versionInfo struct {
 }
 
 func (checker *Checker) CheckNewVersion(ctx context.Context) (string, bool) {
-	ctx, span := telemetry.StartKind(ctx, "version.check", trace.SpanKindClient)
-	defer span.End()
-
 	if checker.skip {
-		span.SetAttributes(attribute.Bool("uncors.version.skipped", true))
-		telemetry.Debug(ctx, "skipping version check for a development build")
-
 		return "", false
 	}
 
 	latest, err := checker.fetchLatest(ctx)
 	if err != nil {
-		telemetry.Fail(span, err)
-		telemetry.Debug(ctx, "version check failed", telemetry.Err(err))
-
 		return "", false
 	}
-
-	span.SetAttributes(
-		attribute.String("uncors.version.current", checker.currentVersion.String()),
-		attribute.String("uncors.version.latest", latest.String()),
-	)
 
 	if !latest.GreaterThan(checker.currentVersion) {
 		return "", false

@@ -221,7 +221,7 @@ func (e *Env) load(t *testing.T, cfg *config.UncorsConfig) *config.UncorsConfig 
 
 	require.NoError(t, afero.WriteFile(e.FS, configPath, marshalConfig(t, cfg), configFilePerm))
 
-	loaded, _, err := config.LoadConfiguration(t.Context(), e.FS, nil, []string{"-c", configPath})
+	loaded, _, err := config.LoadConfiguration(e.FS, nil, []string{"-c", configPath})
 	require.NoError(t, err)
 
 	return loaded

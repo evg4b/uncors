@@ -266,7 +266,7 @@ func TestLoadConfiguration(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				actual, _, err := config.LoadConfiguration(t.Context(), fs, nil, testCase.args)
+				actual, _, err := config.LoadConfiguration(fs, nil, testCase.args)
 				require.NoError(t, err)
 
 				assert.Equal(t, testCase.expected, actual)
@@ -277,13 +277,13 @@ func TestLoadConfiguration(t *testing.T) {
 	t.Run("returns config file path", func(t *testing.T) {
 		t.Run("empty when no config file flag", func(t *testing.T) {
 			args := []string{params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String()}
-			_, configPath, err := config.LoadConfiguration(t.Context(), afero.NewMemMapFs(), nil, args)
+			_, configPath, err := config.LoadConfiguration(afero.NewMemMapFs(), nil, args)
 			require.NoError(t, err)
 			assert.Empty(t, configPath)
 		})
 
 		t.Run("returns the given config path", func(t *testing.T) {
-			_, configPath, err := config.LoadConfiguration(t.Context(), fs, nil, []string{params.Config, minimalConfigPath})
+			_, configPath, err := config.LoadConfiguration(fs, nil, []string{params.Config, minimalConfigPath})
 			require.NoError(t, err)
 			assert.Equal(t, minimalConfigPath, configPath)
 		})
@@ -311,7 +311,7 @@ func TestLoadConfiguration(t *testing.T) {
 			t.Run("loads "+name+" when no config flag", func(t *testing.T) {
 				memFs := testutils.FsFromMap(t, map[string]string{name: minimalConfig})
 
-				actual, configPath, err := config.LoadConfiguration(t.Context(), memFs, nil, []string{})
+				actual, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
 				require.NoError(t, err)
 
 				assert.Equal(t, minimalExpected, actual)
@@ -325,7 +325,7 @@ func TestLoadConfiguration(t *testing.T) {
 				".uncors.yml":  incorrectConfig,
 			})
 
-			_, configPath, err := config.LoadConfiguration(t.Context(), memFs, nil, []string{})
+			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
 			require.NoError(t, err)
 
 			assert.Equal(t, ".uncors.yaml", configPath)
@@ -335,7 +335,7 @@ func TestLoadConfiguration(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yml": minimalConfig})
 			require.NoError(t, memFs.Mkdir(".uncors.yaml", os.ModePerm))
 
-			_, configPath, err := config.LoadConfiguration(t.Context(), memFs, nil, []string{})
+			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{})
 			require.NoError(t, err)
 
 			assert.Equal(t, ".uncors.yml", configPath)
@@ -347,7 +347,7 @@ func TestLoadConfiguration(t *testing.T) {
 				minimalConfigPath: minimalConfig,
 			})
 
-			_, configPath, err := config.LoadConfiguration(t.Context(), memFs, nil, []string{params.Config, minimalConfigPath})
+			_, configPath, err := config.LoadConfiguration(memFs, nil, []string{params.Config, minimalConfigPath})
 			require.NoError(t, err)
 
 			assert.Equal(t, minimalConfigPath, configPath)
@@ -357,7 +357,7 @@ func TestLoadConfiguration(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yaml": minimalConfig})
 			args := []string{params.From, hosts.Localhost1.HTTP().String(), params.To, hosts.Github.Host().String()}
 
-			actual, _, err := config.LoadConfiguration(t.Context(), memFs, nil, args)
+			actual, _, err := config.LoadConfiguration(memFs, nil, args)
 			require.NoError(t, err)
 
 			assert.Equal(t, config.Mappings{
@@ -375,7 +375,7 @@ func TestLoadConfiguration(t *testing.T) {
 		t.Run("reports errors from the default config", func(t *testing.T) {
 			memFs := testutils.FsFromMap(t, map[string]string{".uncors.yaml": corruptedConfig})
 
-			_, _, err := config.LoadConfiguration(t.Context(), memFs, nil, []string{})
+			_, _, err := config.LoadConfiguration(memFs, nil, []string{})
 			require.ErrorContains(t, err, "failed to parse config file '.uncors.yaml'")
 		})
 	})
@@ -439,7 +439,7 @@ func TestLoadConfiguration(t *testing.T) {
 
 		for _, testCase := range tests {
 			t.Run(testCase.name, func(t *testing.T) {
-				_, _, err := config.LoadConfiguration(t.Context(), fs, nil, testCase.args)
+				_, _, err := config.LoadConfiguration(fs, nil, testCase.args)
 				assert.EqualError(t, err, testCase.expectedErr)
 			})
 		}
@@ -447,7 +447,7 @@ func TestLoadConfiguration(t *testing.T) {
 }
 
 func TestLoadConfiguration_VersionFlag(t *testing.T) {
-	_, _, err := config.LoadConfiguration(t.Context(), afero.NewMemMapFs(), nil, []string{"--version"})
+	_, _, err := config.LoadConfiguration(afero.NewMemMapFs(), nil, []string{"--version"})
 	require.ErrorIs(t, err, config.ErrVersionRequested)
 }
 

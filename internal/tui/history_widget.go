@@ -1,14 +1,11 @@
 package tui
 
 import (
-	"context"
-	"log/slog"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/evg4b/uncors/internal/telemetry"
 )
 
 type outputLineMsg string
@@ -25,8 +22,6 @@ type HistoryWidget struct {
 }
 
 func NewHistoryWidget(keys KeyMap) *HistoryWidget {
-	telemetry.Debug(context.Background(), "Creating HistoryWidget")
-
 	hist := newHistory()
 
 	return &HistoryWidget{
@@ -81,16 +76,10 @@ func (m *HistoryWidget) SetTail(lines []string) {
 }
 
 func (m *HistoryWidget) SetHeight(height int) {
-	if telemetry.Enabled() {
-		telemetry.Debug(context.Background(), "HistoryWidget: setting height", slog.Int("height", height))
-	}
-
 	m.height = height
 }
 
 func (m *HistoryWidget) Close() error {
-	telemetry.Debug(context.Background(), "HistoryWidget: closing")
-
 	return m.hist.Close()
 }
 

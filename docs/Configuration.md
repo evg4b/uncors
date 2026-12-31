@@ -22,7 +22,7 @@ apply only to the mapping they are defined in.
 - [What UNCORS changes in proxied traffic](#what-uncors-changes-in-proxied-traffic)
 - [HTTPS configuration](#https-configuration)
 - [Proxy configuration](#proxy-configuration)
-- [Tracing and diagnostics](#tracing-and-diagnostics)
+- [Diagnostics](#diagnostics)
 
 ## Quick reference
 
@@ -627,131 +627,9 @@ uncors --proxy http://proxy.example.com:8080 --from http://localhost --to https:
 For a proxy with authentication, put the credentials in the URL:
 `http://username:password@proxy.example.com:8080`.
 
-## Tracing and diagnostics
+## Diagnostics
 
-The console shows handled requests and problems you need to act on, such as a
-HAR file that cannot be written. Internal diagnostics are off by default.
-
-Set `UNCORS_TRACE=true` to export [OpenTelemetry](https://opentelemetry.io/)
-traces, logs, and metrics over OTLP/HTTP. The endpoint defaults to
-`http://localhost:4318`; set `OTEL_EXPORTER_OTLP_ENDPOINT` to send elsewhere,
-or its `_TRACES_`, `_LOGS_`, and `_METRICS_` variants to split the signals.
-Headers, timeouts, and TLS use the other standard `OTEL_EXPORTER_OTLP_*`
-variables. Metrics are exported every 10 seconds unless
-`OTEL_METRIC_EXPORT_INTERVAL` (in milliseconds) says otherwise.
-`OTEL_LOGS_EXPORTER=none` and `OTEL_METRICS_EXPORTER=none` turn a signal off.
-
-To see everything locally, run [otelop](https://github.com/mashiro/otelop) and
-open <http://localhost:4319>:
-
-```bash
-docker run --rm -p 4318:4318 -p 4319:4319 ghcr.io/mashiro/otelop
-UNCORS_TRACE=true uncors
-```
-
-[Jaeger](https://www.jaegertracing.io/) works too, with the same command, and
-shows traces at <http://localhost:16686>:
-
-```bash
-docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger
-UNCORS_TRACE=true uncors
-```
-
-> [!NOTE]
-> Jaeger accepts traces only, so UNCORS warns once that logs and metrics
-> cannot be exported. Traces still work. To hide the warnings, also set
-> `OTEL_LOGS_EXPORTER=none` and `OTEL_METRICS_EXPORTER=none`.
-
-Each request is one trace, with child spans for the handlers it passed through.
-While tracing is on, every response carries an `X-Uncors-Trace-Id` header, so a
-request from the browser's developer tools can be found in the trace viewer,
-and the terminal UI shows a `TRACING` badge. UNCORS shows one warning for each
-signal it cannot export, for example when no collector is listening, and waits
-up to 5 seconds for the last data when it exits.
-
-Failures you need to act on are shown in the console whether tracing is on or
-not: a HAR file that cannot be written, a config watcher error, a TLS
-certificate that cannot be loaded or generated, a TLS request for a host no
-`https://` mapping covers, and requests cut off by a restart.
-
-> [!NOTE]
-> Credentials and cookies are never recorded, and no trace context is added to
-> proxied requests. `UNCORS_TRACE_CONNECTIONS=true` also records the DNS,
-> connect, and TLS phases of upstream requests; it is off by default because
-> it nearly doubles the cost of tracing.
-
-<details>
-<summary>Spans, logs, and metrics</summary>
-
-#### Traces
-
-Each request is one trace. Its root span, `HTTP <method>`, records:
-
-- the request: `uncors.request.id` (the number shown in the request log), URL,
-  scheme, path, host and port, client address, protocol version, user agent,
-  body size, and the `Origin`, `Referer`, `Content-Type`,
-  `Access-Control-Request-*`, `X-Request-Id`, and `X-Correlation-Id` headers;
-- the route that matched: the mapping (`uncors.mapping.from` and `.to`), the
-  route kind (`static`, `mock`, `script`, `rewrite`, or `default`), the route
-  pattern (`http.route`) and its position in the configuration, and the method,
-  query, and header filters;
-- the result: the handler that answered (`uncors.handler`), the rewrite, the
-  status, the response body size, the `Content-Type`, `Location`,
-  `Cache-Control`, and `Access-Control-Allow-*` response headers, and the
-  error, if any.
-
-Child spans show the work done for the request:
-
-| Span                                                       | What it records                                                                          |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `static.serve`                                             | The file asked for and the file served, its size, the index fallback, or a fall-through. |
-| `mock.serve`                                               | The configured status, delay, and source; events when the delay starts and ends.         |
-| `script.serve`, `script.lua.compile`, `script.lua.execute` | The script source and size, the status it wrote, and the Lua stack trace of an error.    |
-| `rewrite.apply`                                            | The pattern, template, path variables, original and new path, and target host.           |
-| `har.record`                                               | The HAR file, body sizes, and whether the entry was dropped because the queue was full.  |
-| `cache.lookup`, `cache.store`                              | The cache key, hit or miss, the cached status and size, and whether the store declined.  |
-| `options.preflight`                                        | An answered `OPTIONS` request and its configured status.                                 |
-| `proxy.forward`, `proxy.copy_body`                         | The upstream URL, its content type, length, and protocol, and the bytes copied.          |
-| `HTTP <method>` (client)                                   | The real upstream request; its connection phases with `UNCORS_TRACE_CONNECTIONS`.        |
-
-Requests that skip the cache add a `uncors.cache.not_cacheable` event, and
-responses that are not stored add `uncors.cache.not_stored`, or
-`uncors.cache.rejected` when the cache storage declined them. Lifecycle work has
-its own traces: `server.apply` (a start or a reload), `server.listen`,
-`server.shutdown`, `generation.close`, `supervisor.reload`, `config.load`,
-`tls.get_certificate` (with the SNI name and ALPN protocols), `tls.ensure_ca`
-(with the CA expiry), `tls.generate_certificate`, `har.flush`, and
-`version.check`.
-
-#### Logs
-
-Logs are exported with the trace and span they belong to, so a trace viewer
-shows them next to the request that produced them.
-
-| Level   | Logged                                                                                                                                                                                            |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ERROR` | A request a handler failed (method, URL, error); a HAR file that cannot be written.                                                                                                               |
-| `WARN`  | An upstream `5xx` response; a Lua script error, with its stack trace; a HAR entry dropped because the write queue is full.                                                                        |
-| `DEBUG` | Each routing decision: the upstream URL and status, cache hits, misses, and stores, answered preflights, rewrites, static files served or passed on, mock responses, script runs, and HAR writes. |
-
-A request the client cancels is logged at `DEBUG`, not as a failure.
-
-#### Metrics
-
-| Metric                                                                     | What it counts                                                       |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `uncors.requests`                                                          | Requests received, by method, status, and the handler that answered. |
-| `http.server.request.duration`, `http.server.response.body.size`           | Time to serve a request and the size of the response.                |
-| `http.server.active_requests`                                              | Requests being served.                                               |
-| `http.client.request.duration` and the other `http.client.*` metrics       | Upstream requests by host and status or error type, timed and sized. |
-| `uncors.cache.lookups`, `uncors.cache.stores`, `uncors.cache.stored_bytes` | Cache hits and misses, and responses stored.                         |
-| `uncors.cache.rejections`                                                  | Responses the cache storage declined to store.                       |
-| `uncors.mock.responses`, `uncors.mock.delay`                               | Mock responses, served or cancelled during their delay.              |
-| `uncors.script.executions`, `uncors.script.duration`                       | Lua script runs, by success or error, and their duration.            |
-| `uncors.static.requests`                                                   | Static requests served, passed on to the proxy, or failed.           |
-| `uncors.rewrites`                                                          | Requests rewritten.                                                  |
-| `uncors.har.entries`, `uncors.har.flushes`                                 | HAR entries recorded or dropped, and HAR file writes.                |
-| `uncors.config.reloads`, `uncors.tls.certificates`                         | Configuration reloads and host certificates generated.               |
-| `go.memory.*`, `go.goroutine.count`, and the other Go runtime metrics      | The UNCORS process itself.                                           |
-
-</details>
+The console shows handled requests and the failures you need to act on: a HAR
+file that cannot be written, a config watcher error, a TLS certificate that
+cannot be loaded or generated, a TLS request for a host no `https://` mapping
+covers, and requests cut off by a restart.

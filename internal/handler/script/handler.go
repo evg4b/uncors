@@ -2,9 +2,7 @@ package script
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -18,12 +16,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/telemetry"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
-	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -50,54 +43,9 @@ func NewHandler(script *config.Script, fs afero.Fs) *Handler {
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
-	request, span := telemetry.StartRequest(request, "script.serve")
-	defer span.End()
-
 	tracking.Claim(request.Context(), events.HandlerScript)
 
-	var startedAt time.Time
-
-	if telemetry.Enabled() {
-		startedAt = time.Now()
-	}
-
-	if span.IsRecording() {
-		span.SetAttributes(h.attributes()...)
-	}
-
-	err := h.executeScript(writer, request)
-
-	if telemetry.Enabled() {
-		duration := time.Since(startedAt)
-		status := helpers.NormalizeStatusCode(writer.StatusCode())
-
-		if span.IsRecording() {
-			span.SetAttributes(semconv.HTTPResponseStatusCode(status))
-		}
-
-		telemetry.ScriptExecuted(request.Context(), duration, err)
-
-		if err == nil {
-			telemetry.Debug(request.Context(), "script executed",
-				h.source(), slog.Int("status", status), slog.Duration("duration", duration))
-		}
-	}
-
-	if err != nil {
-		telemetry.Fail(span, err)
-
-		return err
-	}
-
-	return nil
-}
-
-func (h *Handler) source() slog.Attr {
-	return slog.String("script", h.script.Script.String())
-}
-
-func (h *Handler) attributes() []attribute.KeyValue {
-	return []attribute.KeyValue{attribute.String("uncors.script.source", h.script.Script.String())}
+	return h.executeScript(writer, request)
 }
 
 func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contracts.Request) error {
@@ -123,7 +71,7 @@ func (h *Handler) executeScript(writer contracts.ResponseWriter, request *contra
 
 	luaState.SetContext(ctx)
 
-	err = h.runScript(ctx, luaState)
+	err = h.runScript(luaState)
 	if err != nil {
 		cause := context.Cause(ctx)
 		if cause != nil {
@@ -154,63 +102,25 @@ func (h *Handler) maxBodySize() int64 {
 	return DefaultMaxBodySize
 }
 
-func (h *Handler) runScript(ctx context.Context, luaState *lua.LState) error {
-	function, err := h.compile(ctx, luaState)
+func (h *Handler) runScript(luaState *lua.LState) error {
+	function, err := h.compile(luaState)
 	if err != nil {
 		return err
 	}
 
-	_, span := telemetry.Start(ctx, "script.lua.execute")
-	defer span.End()
-
 	luaState.Push(function)
 
-	err = luaState.PCall(0, lua.MultRet, nil)
-	if err != nil && telemetry.Enabled() {
-		h.recordStackTrace(ctx, span, err)
-	}
-
-	telemetry.Fail(span, err)
-
-	return err
+	return luaState.PCall(0, lua.MultRet, nil)
 }
 
-// recordStackTrace keeps the Lua stack trace, which the error returned to the
-// server does not carry.
-func (h *Handler) recordStackTrace(ctx context.Context, span trace.Span, err error) {
-	var apiErr *lua.ApiError
-	if !errors.As(err, &apiErr) || apiErr.StackTrace == "" {
-		return
-	}
-
-	if span.IsRecording() {
-		span.SetAttributes(attribute.String("uncors.script.stack_trace", apiErr.StackTrace))
-	}
-
-	telemetry.Warn(ctx, "lua script failed",
-		h.source(), telemetry.Err(err), slog.String("stack_trace", apiErr.StackTrace))
-}
-
-func (h *Handler) compile(ctx context.Context, luaState *lua.LState) (*lua.LFunction, error) {
-	_, span := telemetry.Start(ctx, "script.lua.compile")
-	defer span.End()
-
+func (h *Handler) compile(luaState *lua.LState) (*lua.LFunction, error) {
 	source, err := h.script.Script.Load(h.fs)
 	if err != nil {
-		err = fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
-		telemetry.Fail(span, err)
-
-		return nil, err
-	}
-
-	if span.IsRecording() {
-		span.SetAttributes(attribute.Int("uncors.script.bytes", len(source)))
+		return nil, fmt.Errorf("%w: %s", ErrScriptFileNotFound, err.Error())
 	}
 
 	proto, err := h.proto(source)
 	if err != nil {
-		telemetry.Fail(span, err)
-
 		return nil, err
 	}
 

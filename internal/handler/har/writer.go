@@ -1,17 +1,12 @@
 package har
 
 import (
-	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/telemetry"
 	harlib "github.com/evg4b/uncors/pkg/har"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 )
 
 type writerConfig struct {
@@ -54,7 +49,6 @@ func NewWriter(path string, fs afero.Fs, options ...WriterOption) *harlib.Writer
 		harlib.WithFileSystem(config.fs),
 		harlib.WithCreator(creator),
 		harlib.WithFlushHandler(reporter.flushed),
-		harlib.WithErrorHandler(reporter.failed),
 	)
 }
 
@@ -68,33 +62,13 @@ type flushReporter struct {
 
 // Runs on the writer goroutine only, like every flush.
 func (r *flushReporter) flushed(flush harlib.Flush) {
-	ctx, span := telemetry.StartAt(context.Background(), "har.flush", flush.Start)
-	defer span.End(trace.WithTimestamp(flush.Start.Add(flush.Duration)))
-
-	span.SetAttributes(
-		attribute.String("uncors.har.path", flush.Path),
-		attribute.Int("uncors.har.entries", flush.Entries),
-		attribute.Int("uncors.har.bytes", flush.Bytes),
-	)
-
-	telemetry.HARFlushed(ctx, flush.Err)
-
 	if flush.Err != nil {
-		telemetry.Fail(span, flush.Err)
-		telemetry.Error(ctx, "cannot write HAR file", slog.String("file", flush.Path), telemetry.Err(flush.Err))
 		r.reportFailure(flush.Err)
 
 		return
 	}
 
-	telemetry.Debug(ctx, "HAR file written",
-		slog.String("file", flush.Path), slog.Int("entries", flush.Entries), slog.Int("bytes", flush.Bytes))
-
 	r.failing = false
-}
-
-func (r *flushReporter) failed(err error) {
-	telemetry.Error(context.Background(), "cannot encode HAR entry", slog.String("file", r.path), telemetry.Err(err))
 }
 
 func (r *flushReporter) reportFailure(err error) {

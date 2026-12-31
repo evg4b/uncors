@@ -8,9 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/fsnotify/fsnotify"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 const debounceDelay = 100 * time.Millisecond
@@ -58,7 +56,7 @@ func (w *Watcher) Watch(ctx context.Context, onChange func(), onError func(error
 	w.fsWatcher = fsWatcher
 	w.isWatching.Store(true)
 
-	go w.run(ctx, w.traced(ctx, onChange), onError)
+	go w.run(ctx, onChange, onError)
 
 	return nil
 }
@@ -69,17 +67,6 @@ func (w *Watcher) Close() error {
 	}
 
 	return nil
-}
-
-func (w *Watcher) traced(ctx context.Context, onChange func()) func() {
-	return func() {
-		_, span := telemetry.Start(context.WithoutCancel(ctx), "config.watcher.event")
-		defer span.End()
-
-		span.SetAttributes(attribute.String("uncors.config.path", w.filePath))
-
-		onChange()
-	}
 }
 
 func (w *Watcher) run(ctx context.Context, onChange func(), onError func(error)) {

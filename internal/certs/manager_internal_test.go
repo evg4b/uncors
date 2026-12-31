@@ -332,7 +332,7 @@ func TestManager_Notices(t *testing.T) {
 		publisher := &testutils.EventRecorder{}
 		manager.publisher = publisher
 
-		require.NoError(t, manager.ensureCA(t.Context()))
+		require.NoError(t, manager.ensureCA())
 
 		// A key that does not match the CA makes every signature fail.
 		otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -479,7 +479,6 @@ func TestManager_Hosts(t *testing.T) {
 }
 
 func TestManager_SingleIssuance(t *testing.T) {
-	recorded := testutils.Telemetry(t)
 	manager := newManagerWithCA(t, "burst.local")
 
 	const handshakes = 50
@@ -513,6 +512,4 @@ func TestManager_SingleIssuance(t *testing.T) {
 	}
 
 	assert.Len(t, unique, 1)
-
-	assert.Equal(t, int64(1), recorded.Sum(t, "uncors.tls.certificates"))
 }

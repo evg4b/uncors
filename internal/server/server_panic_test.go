@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -20,8 +19,6 @@ import (
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.opentelemetry.io/otel/codes"
-	"go.opentelemetry.io/otel/log"
 )
 
 func TestServerRecoversHandlerPanics(t *testing.T) {
@@ -142,30 +139,4 @@ func TestServerRecoversHandlerPanics(t *testing.T) {
 		assert.Equal(t, http.StatusNoContent, response.StatusCode)
 		assert.Equal(t, http.StatusNoContent, completed(t).Data.Code)
 	})
-}
-
-func TestHandleRequestPanicTelemetry(t *testing.T) {
-	recorded := testutils.Telemetry(t)
-
-	exploding := infra.HandlerFunc(func(contracts.ResponseWriter, *contracts.Request) error {
-		panic("mock exploded")
-	})
-
-	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://localhost:8080/api", nil)
-	recorder := httptest.NewRecorder()
-	instance := server.New(mocks.NewCertsManagerMock(t), events.NoopPublisher{})
-	server.HandleRequest(instance, exploding, recorder, request)
-
-	assert.Equal(t, http.StatusInternalServerError, recorder.Code)
-
-	ended := recorded.Spans.Ended()
-	require.Len(t, ended, 1)
-	assert.Equal(t, codes.Error, ended[0].Status().Code)
-	assert.Contains(t, ended[0].Status().Description, "handler panicked: mock exploded")
-
-	records := recorded.Records()
-	require.Len(t, records, 1)
-	assert.Equal(t, log.SeverityError, records[0].Severity)
-	assert.Equal(t, "handler panicked", records[0].Message)
-	assert.Contains(t, records[0].Attrs["stack"], "server_panic_test.go")
 }

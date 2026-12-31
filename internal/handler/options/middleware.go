@@ -1,7 +1,6 @@
 package options
 
 import (
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -11,9 +10,6 @@ import (
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/telemetry"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
 
 type Middleware struct {
@@ -30,37 +26,19 @@ func (m *Middleware) ServeHTTP(resp contracts.ResponseWriter, req *contracts.Req
 		return next(resp, req)
 	}
 
-	req, span := telemetry.StartRequest(req, "options.preflight")
-	defer span.End()
-
 	tracking.Claim(req.Context(), events.HandlerOptions)
 
-	status := m.handle(resp, req)
-
-	if span.IsRecording() {
-		span.SetAttributes(
-			semconv.HTTPResponseStatusCode(status),
-			attribute.Int("uncors.options.custom_headers", len(m.headers)),
-		)
-	}
-
-	if telemetry.Enabled() {
-		telemetry.Debug(req.Context(), "answered preflight request",
-			slog.String("origin", req.Header.Get("Origin")),
-			slog.String("requested_method", req.Header.Get("Access-Control-Request-Method")),
-			slog.Int("status", status),
-		)
-	}
+	m.handle(resp, req)
 
 	return nil
 }
 
-func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) int {
+func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) {
 	if tracking.OriginRejected(req.Context()) {
 		infra.WithholdCORSHeaders(resp.Header())
 		resp.WriteHeader(http.StatusForbidden)
 
-		return http.StatusForbidden
+		return
 	}
 
 	infra.WriteCORSHeadersForOptions(resp.Header(), req.Header)
@@ -69,10 +47,7 @@ func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) int {
 		resp.Header().Set(key, value)
 	}
 
-	status := helpers.NormalizeStatusCode(m.code)
-	resp.WriteHeader(status)
-
-	return status
+	resp.WriteHeader(helpers.NormalizeStatusCode(m.code))
 }
 
 type MiddlewareOption = func(*Middleware)

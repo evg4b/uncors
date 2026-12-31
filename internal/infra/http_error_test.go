@@ -2,6 +2,7 @@ package infra_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -17,6 +18,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+var errHandler = errors.New("handler failed")
 
 const expectedPage = `
 ███████  ██████   ██████      ███████ ██████  ██████   ██████  ██████  

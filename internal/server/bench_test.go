@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,15 +14,10 @@ import (
 	"github.com/evg4b/uncors/internal/handler/proxy"
 	"github.com/evg4b/uncors/internal/handler/router"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/samber/lo"
 	"github.com/spf13/afero"
-	sdklog "go.opentelemetry.io/otel/sdk/log"
-	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
-	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
 type stubTransport struct{}
@@ -38,19 +32,13 @@ func (stubTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-type discardLogs struct{}
-
-func (discardLogs) Export(context.Context, []sdklog.Record) error { return nil }
-func (discardLogs) Shutdown(context.Context) error                { return nil }
-func (discardLogs) ForceFlush(context.Context) error              { return nil }
-
 type stubProxyFactory struct {
 	*generation.Generation
 }
 
 func (stubProxyFactory) ProxyHandler() contracts.Handler {
 	return proxy.NewHandler(
-		&http.Client{Transport: telemetry.WrapTransport(stubTransport{})},
+		&http.Client{Transport: stubTransport{}},
 	)
 }
 
@@ -86,7 +74,7 @@ func benchmarkMapping(b *testing.B, mapping config.Mapping) {
 	}
 }
 
-func BenchmarkRequestDisabled(b *testing.B) {
+func BenchmarkRequest(b *testing.B) {
 	benchmarkRequest(b)
 }
 
@@ -100,47 +88,4 @@ func BenchmarkRequestRewriteHost(b *testing.B) {
 			Host: hosts.Parse("https://api.github.com"),
 		}},
 	})
-}
-
-func BenchmarkRequestEnabled(b *testing.B) {
-	signals := map[string]struct{ logs, metrics bool }{
-		"traces":         {},
-		"traces+metrics": {metrics: true},
-		"traces+logs":    {logs: true},
-		"traces+logs+metrics": {
-			logs:    true,
-			metrics: true,
-		},
-	}
-
-	for name, signal := range signals {
-		b.Run(name, func(b *testing.B) {
-			tracerProvider := sdktrace.NewTracerProvider(
-				sdktrace.WithBatcher(tracetest.NewNoopExporter()),
-			)
-			providers := telemetry.Providers{Tracer: tracerProvider}
-
-			b.Cleanup(func() { _ = tracerProvider.Shutdown(context.Background()) })
-
-			if signal.logs {
-				loggerProvider := sdklog.NewLoggerProvider(
-					sdklog.WithProcessor(sdklog.NewBatchProcessor(discardLogs{})),
-				)
-				providers.Logger = loggerProvider
-
-				b.Cleanup(func() { _ = loggerProvider.Shutdown(context.Background()) })
-			}
-
-			if signal.metrics {
-				meterProvider := sdkmetric.NewMeterProvider(sdkmetric.WithReader(sdkmetric.NewManualReader()))
-				providers.Meter = meterProvider
-
-				b.Cleanup(func() { _ = meterProvider.Shutdown(context.Background()) })
-			}
-
-			b.Cleanup(telemetry.Use(providers))
-
-			benchmarkRequest(b)
-		})
-	}
 }

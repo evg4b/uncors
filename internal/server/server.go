@@ -12,9 +12,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/telemetry"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/trace"
 )
 
 const shutdownTimeout = 15 * time.Second
@@ -82,15 +79,9 @@ func (s *Server) Apply(ctx context.Context, next Generation, applied events.Even
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	ctx, span := telemetry.Start(ctx, "server.apply")
-	defer span.End()
-
 	err := s.replace(ctx, next)
 	if err != nil {
-		err = errors.Join(err, next.Discard())
-		telemetry.Fail(span, err)
-
-		return err
+		return errors.Join(err, next.Discard())
 	}
 
 	s.publisher.Publish(applied)
@@ -101,9 +92,6 @@ func (s *Server) Apply(ctx context.Context, next Generation, applied events.Even
 func (s *Server) Shutdown(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	ctx, span := telemetry.Start(ctx, "server.shutdown")
-	defer span.End()
 
 	ctx, cancel := context.WithTimeout(ctx, s.shutdownTimeout)
 	defer cancel()
@@ -127,18 +115,12 @@ func (s *Server) Shutdown(ctx context.Context) error {
 		err = errors.Join(err, ctx.Err())
 	}
 
-	err = errors.Join(err, errors.Join(errs...), s.release(ctx))
-	telemetry.Fail(span, err)
-
-	return err
+	return errors.Join(err, errors.Join(errs...), s.release())
 }
 
 func (s *Server) Close() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-
-	ctx, span := telemetry.Start(context.Background(), "server.close")
-	defer span.End()
 
 	listeners, current := s.reset()
 
@@ -149,10 +131,7 @@ func (s *Server) Close() error {
 
 	_, err := current.stop()
 
-	err = errors.Join(errors.Join(errs...), err, s.release(ctx))
-	telemetry.Fail(span, err)
-
-	return err
+	return errors.Join(errors.Join(errs...), err, s.release())
 }
 
 func (s *Server) Wait() {
@@ -188,7 +167,7 @@ func (s *Server) replace(ctx context.Context, next Generation) error {
 	s.tlsHosts = tlsHosts
 	s.certs.SetHosts(tlsHosts)
 
-	s.retire(ctx, previous, interrupted)
+	s.retire(previous, interrupted)
 
 	return nil
 }
@@ -196,8 +175,6 @@ func (s *Server) replace(ctx context.Context, next Generation) error {
 // Every target is bound before any is served, so a start that fails leaves
 // nothing listening.
 func (s *Server) listen(ctx context.Context, targets []Target) (map[listenerKey]*portListener, error) {
-	trace.SpanFromContext(ctx).SetAttributes(attribute.Int("uncors.listeners", len(targets)))
-
 	held := make(map[string]*portListener, len(s.listeners))
 	for _, portListener := range s.listeners {
 		held[portListener.target.Address] = portListener
@@ -317,16 +294,10 @@ func (s *Server) drop(portListener *portListener) {
 	_ = portListener.Close()
 }
 
-func (s *Server) retire(ctx context.Context, previous Generation, interrupted *requests) {
-	ctx = context.WithoutCancel(ctx)
-
+func (s *Server) retire(previous Generation, interrupted *requests) {
 	interrupted.interrupted.Store(true)
 
-	idle, err := interrupted.stop()
-	if err != nil {
-		telemetry.Error(ctx, "failed to close connections on restart", telemetry.Err(err))
-	}
-
+	idle, _ := interrupted.stop()
 	stopped := s.stopped
 
 	s.wg.Go(func() {
@@ -334,12 +305,10 @@ func (s *Server) retire(ctx context.Context, previous Generation, interrupted *r
 		case <-idle:
 		case <-stopped:
 		case <-time.After(s.shutdownTimeout):
-			telemetry.Warn(ctx, "interrupted requests did not stop before the shutdown timeout")
 		}
 
-		err := closeGeneration(ctx, previous)
+		err := closeGeneration(previous)
 		if err != nil {
-			telemetry.Error(ctx, "failed to release the previous configuration", telemetry.Err(err))
 			s.publisher.Publish(events.Notice{
 				Level: events.NoticeError,
 				Text:  "Failed to release the previous configuration: " + err.Error(),
@@ -348,14 +317,14 @@ func (s *Server) retire(ctx context.Context, previous Generation, interrupted *r
 	})
 }
 
-func (s *Server) release(ctx context.Context) error {
+func (s *Server) release() error {
 	s.wg.Wait()
 
 	current := s.generation
 	s.generation = nil
 	s.tlsHosts = nil
 
-	return closeGeneration(ctx, current)
+	return closeGeneration(current)
 }
 
 func (s *Server) reset() ([]*portListener, *requests) {
@@ -371,18 +340,12 @@ func (s *Server) reset() ([]*portListener, *requests) {
 	return listeners, current
 }
 
-func closeGeneration(ctx context.Context, generation Generation) error {
+func closeGeneration(generation Generation) error {
 	if generation == nil {
 		return nil
 	}
 
-	_, span := telemetry.Start(ctx, "generation.close")
-	defer span.End()
-
-	err := generation.Close()
-	telemetry.Fail(span, err)
-
-	return err
+	return generation.Close()
 }
 
 func closeListeners(listeners map[listenerKey]*portListener) {

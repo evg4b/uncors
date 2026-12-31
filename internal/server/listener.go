@@ -13,9 +13,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/telemetry"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 )
 
 const readHeaderTimeout = 30 * time.Second
@@ -61,21 +58,11 @@ type portListener struct {
 }
 
 func listen(ctx context.Context, target Target, tlsConfig *tls.Config, handle handleFunc) (*portListener, error) {
-	_, span := telemetry.Start(ctx, "server.listen")
-	defer span.End()
-
-	span.SetAttributes(
-		semconv.ServerAddress(target.Address),
-		attribute.Bool("uncors.tls", target.EnableTLS),
-	)
-
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", target.Address)
 	if err != nil {
 		_, port, _ := net.SplitHostPort(target.Address)
-		err = fmt.Errorf("cannot listen on port %s: %w", port, err)
-		telemetry.Fail(span, err)
 
-		return nil, err
+		return nil, fmt.Errorf("cannot listen on port %s: %w", port, err)
 	}
 
 	if target.EnableTLS {
@@ -121,10 +108,7 @@ func (l *portListener) Close() error {
 
 func (l *portListener) serve(waitGroup *sync.WaitGroup) {
 	waitGroup.Go(func() {
-		err := l.Serve(l.listener)
-		if err != nil && !errors.Is(err, http.ErrServerClosed) && !errors.Is(err, net.ErrClosed) {
-			telemetry.Error(l.BaseContext(l.listener), "listener stopped", telemetry.Err(err))
-		}
+		_ = l.Serve(l.listener)
 	})
 }
 

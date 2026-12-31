@@ -30,7 +30,7 @@ linters:
         main:
           deny:
             - pkg: log$
-              desc: write diagnostics through internal/telemetry
+              desc: only the UI and the printer write to the terminal
             - pkg: math/rand$
               desc: use math/rand/v2
             - pkg: io/ioutil
@@ -72,13 +72,6 @@ linters:
       require-specific: true
     perfsprint:
       strconcat: false
-    spancheck:
-      extra-start-span-signatures:
-        - github.com/evg4b/uncors/internal/telemetry.Start:opentelemetry
-        - github.com/evg4b/uncors/internal/telemetry.StartAt:opentelemetry
-        - github.com/evg4b/uncors/internal/telemetry.StartKind:opentelemetry
-        - github.com/evg4b/uncors/internal/telemetry.StartServer:opentelemetry
-        - github.com/evg4b/uncors/internal/telemetry.StartRequest:opentelemetry
     tagliatelle:
       case:
         rules:
@@ -121,9 +114,6 @@ linters:
         text: G710
         linters:
           - gosec
-      - path: ^internal/telemetry/telemetry\.go$
-        linters:
-          - spancheck
       - path: ^internal/config/watcher\.go$
         text: os\.Stat
         linters:

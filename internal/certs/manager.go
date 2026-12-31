@@ -1,7 +1,6 @@
 package certs
 
 import (
-	"context"
 	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
@@ -10,14 +9,9 @@ import (
 	"net"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/telemetry"
 	"github.com/spf13/afero"
-	"go.opentelemetry.io/otel/attribute"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
-	"go.opentelemetry.io/otel/trace"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -71,57 +65,32 @@ func (m *Manager) SetHosts(hosts []string) {
 }
 
 func (m *Manager) GetCertificate(clientHello *tls.ClientHelloInfo) (*tls.Certificate, error) {
-	ctx := clientHello.Context()
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	ctx, span := telemetry.Start(ctx, "tls.get_certificate")
-	defer span.End()
-
-	if span.IsRecording() {
-		annotateClientHello(span, clientHello)
-	}
-
 	host, ok := extractServerHost(clientHello)
 	if !ok {
-		telemetry.Fail(span, ErrNoSNIProvided)
-
 		return nil, ErrNoSNIProvided
-	}
-
-	if span.IsRecording() {
-		span.SetAttributes(attribute.String("uncors.tls.host", host))
 	}
 
 	if !m.hosts.Load().match(host) {
 		err := fmt.Errorf("%w: %s", ErrHostNotMapped, host)
-		telemetry.Fail(span, err)
 		m.reportOnce(host, err)
 
 		return nil, err
 	}
 
-	err := m.ensureCA(ctx)
+	err := m.ensureCA()
 	if err != nil {
-		err = fmt.Errorf("failed to load CA certificate: %w", err)
-		telemetry.Fail(span, err)
-
-		return nil, err
+		return nil, fmt.Errorf("failed to load CA certificate: %w", err)
 	}
 
-	cert, err := m.certificateForHost(ctx, host)
+	cert, err := m.certificateForHost(host)
 	if err != nil {
-		err = fmt.Errorf("failed to get certificate for %s: %w", host, err)
-		telemetry.Fail(span, err)
-
-		return nil, err
+		return nil, fmt.Errorf("failed to get certificate for %s: %w", host, err)
 	}
 
 	return cert, nil
 }
 
-func (m *Manager) ensureCA(ctx context.Context) error {
+func (m *Manager) ensureCA() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -129,13 +98,8 @@ func (m *Manager) ensureCA(ctx context.Context) error {
 		return nil
 	}
 
-	ctx, span := telemetry.Start(ctx, "tls.ensure_ca")
-	defer span.End()
-
-	err := m.loadCA(ctx)
+	err := m.loadCA()
 	if err != nil {
-		telemetry.Fail(span, err)
-
 		if !m.caReported {
 			m.caReported = true
 			m.publisher.Publish(events.Notice{
@@ -147,17 +111,10 @@ func (m *Manager) ensureCA(ctx context.Context) error {
 		return err
 	}
 
-	if span.IsRecording() {
-		span.SetAttributes(
-			attribute.String("uncors.tls.ca.subject", m.caCert.Subject.String()),
-			attribute.String("uncors.tls.ca.not_after", m.caCert.NotAfter.UTC().Format(time.RFC3339)),
-		)
-	}
-
 	return nil
 }
 
-func (m *Manager) loadCA(ctx context.Context) error {
+func (m *Manager) loadCA() error {
 	caCert, caKey, err := LoadDefault(m.fs)
 	if err != nil {
 		return fmt.Errorf("failed to load CA certificate for auto-generation: %w", err)
@@ -165,7 +122,6 @@ func (m *Manager) loadCA(ctx context.Context) error {
 
 	err = CheckExpiration(caCert)
 	if errors.Is(err, ErrCACertExpiringSoon) {
-		telemetry.Warn(ctx, "CA certificate expires soon", telemetry.Err(err))
 		m.publisher.Publish(events.Notice{
 			Level: events.NoticeWarning,
 			Text:  "TLS: " + err.Error(),
@@ -179,7 +135,7 @@ func (m *Manager) loadCA(ctx context.Context) error {
 	return nil
 }
 
-func (m *Manager) certificateForHost(ctx context.Context, host string) (*tls.Certificate, error) {
+func (m *Manager) certificateForHost(host string) (*tls.Certificate, error) {
 	if cert, ok := m.cached(host); ok {
 		return cert, nil
 	}
@@ -189,7 +145,7 @@ func (m *Manager) certificateForHost(ctx context.Context, host string) (*tls.Cer
 			return cert, nil
 		}
 
-		return m.generate(ctx, host)
+		return m.generate(host)
 	})
 	if err != nil {
 		return nil, err
@@ -209,22 +165,14 @@ func (m *Manager) cached(host string) (*tls.Certificate, bool) {
 	return cert, ok
 }
 
-func (m *Manager) generate(ctx context.Context, host string) (*tls.Certificate, error) {
-	_, span := telemetry.Start(ctx, "tls.generate_certificate")
-	defer span.End()
-
-	span.SetAttributes(attribute.String("uncors.tls.host", host))
-
+func (m *Manager) generate(host string) (*tls.Certificate, error) {
 	m.mu.Lock()
 	caCert, caKey := m.caCert, m.caKey
 	m.mu.Unlock()
 
 	cert, err := issueHostCertificate(caCert, caKey, host)
-	telemetry.TLSCertificate(ctx, err)
-
 	if err != nil {
 		err = fmt.Errorf("failed to generate certificate for %s: %w", host, err)
-		telemetry.Fail(span, err)
 		m.reportOnce(host, err)
 
 		return nil, err
@@ -259,22 +207,6 @@ func (m *Manager) reportOnce(host string, err error) {
 		Level: events.NoticeError,
 		Text:  "TLS: " + err.Error(),
 	})
-}
-
-func annotateClientHello(span trace.Span, clientHello *tls.ClientHelloInfo) {
-	attrs := []attribute.KeyValue{
-		attribute.String("tls.client.server_name", clientHello.ServerName),
-	}
-
-	if len(clientHello.SupportedProtos) > 0 {
-		attrs = append(attrs, attribute.StringSlice("tls.client.supported_protocols", clientHello.SupportedProtos))
-	}
-
-	if clientHello.Conn != nil && clientHello.Conn.RemoteAddr() != nil {
-		attrs = append(attrs, semconv.ClientAddress(clientHello.Conn.RemoteAddr().String()))
-	}
-
-	span.SetAttributes(attrs...)
 }
 
 // Without SNI the local address the client connected to is used.
