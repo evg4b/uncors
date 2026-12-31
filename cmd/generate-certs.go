@@ -24,12 +24,12 @@ var generateCertsCmd = &cobra.Command{
 			return err
 		}
 
-		gen := commands.NewGenerateCertsCommand(
+		gen := new(commands.NewGenerateCertsCommand(
 			commands.WithOutput(render.NewCliOutput(os.Stdout)),
 			commands.WithFs(afero.NewOsFs()),
 			commands.WithForce(force),
 			commands.WithValidity(validity),
-		)
+		))
 
 		return gen.Execute()
 	},
