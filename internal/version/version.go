@@ -1,6 +1,7 @@
 package version
 
 import (
+	"fmt"
 	"runtime"
 	"runtime/debug"
 )
@@ -31,15 +32,14 @@ func describe(release string, info *debug.BuildInfo) (string, string) {
 		}
 	}
 
-	short, commit := "dev", "unknown"
+	short := "dev"
 	if revision != "" {
 		short = revision[:min(len(revision), shortRevisionLength)] + suffix
-		commit = revision + suffix
 	}
 
 	if release != "" {
 		short = release
 	}
 
-	return short, "version: " + short + "\ngo:      " + runtime.Version() + "\ncommit:  " + commit + "\n"
+	return short, fmt.Sprintf("version: %s (%s)\n", short, runtime.Version())
 }
