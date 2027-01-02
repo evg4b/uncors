@@ -69,8 +69,10 @@ func (h *Host) UnmarshalText(text []byte) error {
 }
 
 func ParseHost(rawURL string) (*Host, error) {
-	var rest string
-	var err error
+	var (
+		rest string
+		err  error
+	)
 
 	if rawURL == "" {
 		return nil, errors.New("empty host")

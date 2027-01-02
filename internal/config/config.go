@@ -92,7 +92,7 @@ func ValidateProxy(field, value string) error {
 
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return &ValidationError{fmt.Sprintf("%s is not a valid URL", field)}
+		return &ValidationError{field + " is not a valid URL"}
 	}
 
 	return nil

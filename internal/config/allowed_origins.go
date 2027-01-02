@@ -2,7 +2,6 @@ package config
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/bmatcuk/doublestar/v4"
@@ -37,11 +36,11 @@ func (o AllowedOrigins) Validate(field string) error {
 func validateOriginPattern(field, pattern string) error {
 	switch {
 	case pattern == "":
-		return &ValidationError{fmt.Sprintf("%s must not be empty", field)}
+		return &ValidationError{field + " must not be empty"}
 	case !doublestar.ValidatePattern(pattern):
-		return &ValidationError{fmt.Sprintf("%s is not a valid glob pattern", field)}
+		return &ValidationError{field + " is not a valid glob pattern"}
 	case strings.HasSuffix(pattern, "/"):
-		return &ValidationError{fmt.Sprintf("%s must not end with a slash: an origin has no path", field)}
+		return &ValidationError{field + " must not end with a slash: an origin has no path"}
 	}
 
 	return nil

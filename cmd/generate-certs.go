@@ -68,8 +68,8 @@ var generateCertsCmd = &cobra.Command{
 
 		output.InfoBox(
 			"CA certificate generated successfully!",
-			fmt.Sprintf("  Certificate: %s", certPath),
-			fmt.Sprintf("  Private key: %s", keyPath),
+			"  Certificate: "+certPath,
+			"  Private key: "+keyPath,
 			fmt.Sprintf("  Validity: %d days", validityDays),
 			"",
 			"To use auto-generated certificates:",
