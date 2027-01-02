@@ -16,7 +16,6 @@ import (
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
@@ -82,7 +81,7 @@ func (m *Middleware) serveCached(writer contracts.ResponseWriter, request *contr
 }
 
 func isStorable(capture contracts.ResponseCapture) bool {
-	return helpers.Is2xxCode(capture.StatusCode) &&
+	return is2xxCode(capture.StatusCode) &&
 		capture.StatusCode != http.StatusPartialContent &&
 		!capture.Truncated &&
 		len(capture.Header[headers.SetCookie]) == 0 &&
@@ -207,4 +206,8 @@ func (m *Middleware) getCachedResponse(request *contracts.Request, baseKey strin
 	}
 
 	return &variant
+}
+
+func is2xxCode(code int) bool {
+	return 200 <= code && code < 300
 }

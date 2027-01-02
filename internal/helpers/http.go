@@ -12,10 +12,6 @@ func NormalizeRequest(request *http.Request) {
 	}
 }
 
-func Is2xxCode(code int) bool {
-	return 200 <= code && code < 300
-}
-
 func BodyAllowed(code int) bool {
 	return code >= http.StatusOK && code != http.StatusNoContent && code != http.StatusNotModified
 }

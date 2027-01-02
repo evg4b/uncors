@@ -55,17 +55,6 @@ func TestNormalizeRequest(t *testing.T) {
 	})
 }
 
-func TestIs2xxCode(t *testing.T) {
-	for _, code := range []int{http.StatusOK, http.StatusCreated, http.StatusIMUsed} {
-		assert.True(t, helpers.Is2xxCode(code), code)
-	}
-
-	notOK := []int{http.StatusContinue, http.StatusMultipleChoices, http.StatusBadRequest, http.StatusInternalServerError}
-	for _, code := range notOK {
-		assert.False(t, helpers.Is2xxCode(code), code)
-	}
-}
-
 func TestNormalizeStatusCode(t *testing.T) {
 	t.Run("return 200 for 0", func(t *testing.T) {
 		actual := helpers.NormalizeStatusCode(0)
