@@ -8,5 +8,8 @@ func CloseSafe(resource io.Closer) {
 		return
 	}
 
-	_ = resource.Close()
+	err := resource.Close()
+	if err != nil {
+		panic(err)
+	}
 }
