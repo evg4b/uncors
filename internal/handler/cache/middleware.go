@@ -161,7 +161,7 @@ func (m *Middleware) isCacheableRequest(request *contracts.Request) (bool, error
 	for _, pattern := range m.pathGlobs {
 		ok, err := doublestar.PathMatch(pattern, request.URL.Path)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("invalid cache glob %q: %w", pattern, err)
 		}
 
 		if ok {

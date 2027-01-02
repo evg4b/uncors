@@ -404,7 +404,12 @@ func (w *Writer) writeArchive(file io.Writer) error {
 	_ = buffered.WriteByte(']')
 	_, _ = buffered.Write(w.tail)
 
-	return buffered.Flush()
+	err := buffered.Flush()
+	if err != nil {
+		return fmt.Errorf("cannot flush archive: %w", err)
+	}
+
+	return nil
 }
 
 func archiveFrame(creator Creator) ([]byte, []byte) {

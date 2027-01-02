@@ -24,7 +24,11 @@ import (
 	"strings"
 )
 
-const upperhex = "0123456789ABCDEF"
+const (
+	upperhex  = "0123456789ABCDEF"
+	escapeLen = len("%XX")
+	opParse   = "parse"
+)
 
 var (
 	errNestedPlaceholder   = errors.New("invalid placeholder in host: nested '{'")
@@ -32,7 +36,24 @@ var (
 	errUnclosedPlaceholder = errors.New("invalid placeholder in host: unclosed '{'")
 	errUnmatchedCloseBrace = errors.New("invalid placeholder in host: unmatched '}'")
 	errBraceInQuery        = errors.New("net/url: invalid character in URL query: placeholders are only allowed in host")
+	errControlCharacter    = errors.New("net/url: invalid control character in URL")
+	errEmptyHost           = errors.New("empty host")
+	errHostWithPath        = errors.New("host must not contain a path")
+	errMissingScheme       = errors.New("missing protocol scheme")
+	errEmptyURL            = errors.New("empty url")
+	errInvalidRequestURI   = errors.New("invalid URI for request")
+	errColonInFirstSegment = errors.New("first path segment in URL cannot contain colon")
+	errInvalidUserinfo     = errors.New("net/url: invalid userinfo")
+	errInvalidIPLiteral    = errors.New("invalid IP-literal")
+	errMissingCloseBracket = errors.New("missing ']' in host")
+	errInvalidSemicolon    = errors.New("invalid semicolon separator in query")
 )
+
+type invalidPortError string
+
+func (e invalidPortError) Error() string {
+	return fmt.Sprintf("invalid port %q after host", string(e))
+}
 
 func ishex(c byte) bool {
 	return table[c]&hexChar != 0
@@ -70,101 +91,19 @@ func PathUnescape(s string) (string, error) {
 
 // unescape unescapes a string; the mode specifies
 // which section of the URL string is being unescaped.
-func unescape(s string, mode encoding) (string, error) { // NOSONAR
-	// Count %, check that they're well-formed.
-	n := 0
-	hasPlus := false
-	inPlaceholder := false
-
-	for i := 0; i < len(s); {
-		switch s[i] {
-		case '%':
-			n++
-
-			if i+2 >= len(s) || !ishex(s[i+1]) || !ishex(s[i+2]) {
-				s = s[i:]
-				if len(s) > 3 {
-					s = s[:3]
-				}
-
-				return "", base_url.EscapeError(s)
-			}
-			// Per https://tools.ietf.org/html/rfc3986#page-21
-			// in the host component %-encoding can only be used
-			// for non-ASCII bytes.
-			// But https://tools.ietf.org/html/rfc6874#section-2
-			// introduces %25 being allowed to escape a percent sign
-			// in IPv6 scoped-address literals. Yay.
-			if mode == encodeHost && unhex(s[i+1]) < 8 && s[i:i+3] != "%25" {
-				return "", base_url.EscapeError(s[i : i+3])
-			}
-
-			if mode == encodeZone {
-				// RFC 6874 says basically "anything goes" for zone identifiers
-				// and that even non-ASCII can be redundantly escaped,
-				// but it seems prudent to restrict %-escaped bytes here to those
-				// that are valid host name bytes in their unescaped form.
-				// That is, you can use escaping in the zone identifier but not
-				// to introduce bytes you couldn't just write directly.
-				// But Windows puts spaces here! Yay.
-				v := unhex(s[i+1])<<4 | unhex(s[i+2])
-				if s[i:i+3] != "%25" && v != ' ' && shouldEscape(v, encodeHost) {
-					return "", base_url.EscapeError(s[i : i+3])
-				}
-			}
-
-			i += 3
-		case '+':
-			hasPlus = mode == encodeQueryComponent
-			i++
-		case '{':
-			if mode == encodeHost || mode == encodePath {
-				if inPlaceholder {
-					return "", errNestedPlaceholder
-				}
-
-				inPlaceholder = true
-
-				if i+1 < len(s) && s[i+1] == '}' {
-					return "", errEmptyPlaceholder
-				}
-			}
-
-			i++
-		case '}':
-			if mode == encodeHost || mode == encodePath {
-				if !inPlaceholder {
-					return "", errUnmatchedCloseBrace
-				}
-
-				inPlaceholder = false
-			}
-
-			i++
-		default:
-			if (mode == encodeHost || mode == encodeZone) && s[i] < 0x80 && shouldEscape(s[i], mode) {
-				return "", base_url.InvalidHostError(s[i : i+1])
-			}
-
-			i++
-		}
-	}
-
-	if mode == encodeHost && inPlaceholder {
-		return "", errUnclosedPlaceholder
+func unescape(s string, mode encoding) (string, error) {
+	n, hasPlus, err := scanEscapes(s, mode)
+	if err != nil {
+		return "", err
 	}
 
 	if n == 0 && !hasPlus {
 		return s, nil
 	}
 
-	var unescapedPlusSign byte
-
-	switch mode {
-	case encodeQueryComponent:
+	unescapedPlusSign := byte('+')
+	if mode == encodeQueryComponent {
 		unescapedPlusSign = ' '
-	default:
-		unescapedPlusSign = '+'
 	}
 
 	var t strings.Builder
@@ -173,7 +112,7 @@ func unescape(s string, mode encoding) (string, error) { // NOSONAR
 	for i := 0; i < len(s); i++ {
 		switch s[i] {
 		case '%':
-			// In the loop above, we established that unhex's precondition is
+			// scanEscapes established that unhex's precondition is
 			// fulfilled for both s[i+1] and s[i+2].
 			t.WriteByte(unhex(s[i+1])<<4 | unhex(s[i+2]))
 			i += 2
@@ -185,6 +124,116 @@ func unescape(s string, mode encoding) (string, error) { // NOSONAR
 	}
 
 	return t.String(), nil
+}
+
+// scanEscapes checks that s is well-formed for the mode. It returns the number
+// of %-escapes and whether s has a '+' that stands for a space.
+func scanEscapes(s string, mode encoding) (int, bool, error) {
+	var (
+		n             int
+		hasPlus       bool
+		inPlaceholder bool
+		err           error
+	)
+
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '%':
+			err = checkEscape(s[i:], mode)
+			n++
+			i += escapeLen - 1
+		case '+':
+			hasPlus = mode == encodeQueryComponent
+		case '{', '}':
+			inPlaceholder, err = checkBrace(s[i:], mode, inPlaceholder)
+		default:
+			err = checkByte(s[i], mode)
+		}
+
+		if err != nil {
+			return 0, false, err
+		}
+	}
+
+	if mode == encodeHost && inPlaceholder {
+		return 0, false, errUnclosedPlaceholder
+	}
+
+	return n, hasPlus, nil
+}
+
+// checkEscape checks the %-escape at the start of s.
+func checkEscape(s string, mode encoding) error {
+	if len(s) < escapeLen || !ishex(s[1]) || !ishex(s[2]) {
+		return base_url.EscapeError(s[:min(len(s), escapeLen)])
+	}
+
+	s = s[:escapeLen]
+
+	// https://tools.ietf.org/html/rfc6874#section-2
+	// introduces %25 being allowed to escape a percent sign
+	// in IPv6 scoped-address literals. Yay.
+	if s == "%25" {
+		return nil
+	}
+
+	// Per https://tools.ietf.org/html/rfc3986#page-21
+	// in the host component %-encoding can only be used
+	// for non-ASCII bytes.
+	if mode == encodeHost && unhex(s[1]) < 8 {
+		return base_url.EscapeError(s)
+	}
+
+	if mode == encodeZone {
+		// RFC 6874 says basically "anything goes" for zone identifiers
+		// and that even non-ASCII can be redundantly escaped,
+		// but it seems prudent to restrict %-escaped bytes here to those
+		// that are valid host name bytes in their unescaped form.
+		// That is, you can use escaping in the zone identifier but not
+		// to introduce bytes you couldn't just write directly.
+		// But Windows puts spaces here! Yay.
+		v := unhex(s[1])<<4 | unhex(s[2])
+		if v != ' ' && shouldEscape(v, encodeHost) {
+			return base_url.EscapeError(s)
+		}
+	}
+
+	return nil
+}
+
+// checkBrace checks the brace at the start of s and reports whether
+// a placeholder is open after it.
+func checkBrace(s string, mode encoding, inPlaceholder bool) (bool, error) {
+	if mode != encodeHost && mode != encodePath {
+		return false, nil
+	}
+
+	if s[0] == '}' {
+		if !inPlaceholder {
+			return false, errUnmatchedCloseBrace
+		}
+
+		return false, nil
+	}
+
+	if inPlaceholder {
+		return false, errNestedPlaceholder
+	}
+
+	if strings.HasPrefix(s, "{}") {
+		return false, errEmptyPlaceholder
+	}
+
+	return true, nil
+}
+
+// checkByte checks that the unescaped byte c is allowed in the mode.
+func checkByte(c byte, mode encoding) error {
+	if (mode == encodeHost || mode == encodeZone) && c < 0x80 && shouldEscape(c, mode) {
+		return base_url.InvalidHostError([]byte{c})
+	}
+
+	return nil
 }
 
 // QueryEscape escapes the string so it can be safely placed
@@ -200,6 +249,34 @@ func PathEscape(s string) string {
 }
 
 func escape(s string, mode encoding) string {
+	spaceCount, hexCount := countEscapes(s, mode)
+	if spaceCount == 0 && hexCount == 0 {
+		return s
+	}
+
+	var buf [64]byte
+
+	t := buf[:0]
+	if required := len(s) + 2*hexCount; required > len(buf) {
+		t = make([]byte, 0, required)
+	}
+
+	for _, c := range []byte(s) {
+		switch {
+		case c == ' ' && mode == encodeQueryComponent:
+			t = append(t, '+')
+		case shouldEscape(c, mode):
+			t = append(t, '%', upperhex[c>>4], upperhex[c&15])
+		default:
+			t = append(t, c)
+		}
+	}
+
+	return string(t)
+}
+
+// countEscapes returns how many bytes of s are escaped as '+' and as %XX.
+func countEscapes(s string, mode encoding) (int, int) {
 	spaceCount, hexCount := 0, 0
 
 	for _, c := range []byte(s) {
@@ -212,71 +289,32 @@ func escape(s string, mode encoding) string {
 		}
 	}
 
-	if spaceCount == 0 && hexCount == 0 {
-		return s
-	}
+	return spaceCount, hexCount
+}
 
-	var (
-		buf [64]byte
-		t   []byte
-	)
+func isAlpha(c byte) bool {
+	return 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+}
 
-	required := len(s) + 2*hexCount
-	if required <= len(buf) {
-		t = buf[:required]
-	} else {
-		t = make([]byte, required)
-	}
-
-	if hexCount == 0 {
-		copy(t, s)
-
-		for i := range len(s) {
-			if s[i] == ' ' {
-				t[i] = '+'
-			}
-		}
-
-		return string(t)
-	}
-
-	j := 0
-
-	for _, c := range []byte(s) {
-		switch {
-		case c == ' ' && mode == encodeQueryComponent:
-			t[j] = '+'
-			j++
-		case shouldEscape(c, mode):
-			t[j] = '%'
-			t[j+1] = upperhex[c>>4]
-			t[j+2] = upperhex[c&15]
-			j += 3
-		default:
-			t[j] = c
-			j++
-		}
-	}
-
-	return string(t)
+func isDigit(c byte) bool {
+	return '0' <= c && c <= '9'
 }
 
 // Maybe rawURL is of the form scheme:path.
 // (Scheme must be [a-zA-Z][a-zA-Z0-9+.-]*)
 // If so, return scheme, path; else return "", rawURL.
-func getScheme(rawURL string) (scheme, path string, err error) {
+func getScheme(rawURL string) (string, string, error) {
 	for i := range len(rawURL) {
 		c := rawURL[i]
+
 		switch {
-		case 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z':
-		// do nothing
-		case '0' <= c && c <= '9' || c == '+' || c == '-' || c == '.':
-			if i == 0 {
-				return "", rawURL, nil
-			}
+		case isAlpha(c):
+			continue
+		case i > 0 && (isDigit(c) || strings.IndexByte("+-.", c) >= 0):
+			continue
 		case c == ':':
 			if i == 0 {
-				return "", "", errors.New("missing protocol scheme")
+				return "", "", errMissingScheme
 			}
 
 			return rawURL[:i], rawURL[i+1:], nil
@@ -302,7 +340,7 @@ func Parse(rawURL string) (*base_url.URL, error) {
 
 	url, err := parse(u, false)
 	if err != nil {
-		return nil, &base_url.Error{Op: "parse", URL: u, Err: err}
+		return nil, &base_url.Error{Op: opParse, URL: u, Err: err}
 	}
 
 	if frag == "" {
@@ -311,7 +349,7 @@ func Parse(rawURL string) (*base_url.URL, error) {
 
 	err = setFragment(url, frag)
 	if err != nil {
-		return nil, &base_url.Error{Op: "parse", URL: rawURL, Err: err}
+		return nil, &base_url.Error{Op: opParse, URL: rawURL, Err: err}
 	}
 
 	return url, nil
@@ -325,7 +363,7 @@ func Parse(rawURL string) (*base_url.URL, error) {
 func ParseRequestURI(rawURL string) (*base_url.URL, error) {
 	url, err := parse(rawURL, true)
 	if err != nil {
-		return nil, &base_url.Error{Op: "parse", URL: rawURL, Err: err}
+		return nil, &base_url.Error{Op: opParse, URL: rawURL, Err: err}
 	}
 
 	return url, nil
@@ -335,18 +373,13 @@ func ParseRequestURI(rawURL string) (*base_url.URL, error) {
 // viaRequest is true, the URL is assumed to have arrived via an HTTP request,
 // in which case only absolute URLs or path-absolute relative URLs are allowed.
 // If viaRequest is false, all forms of relative URLs are allowed.
-func parse(rawURL string, viaRequest bool) (*base_url.URL, error) { // NOSONAR
-	var (
-		rest string
-		err  error
-	)
-
+func parse(rawURL string, viaRequest bool) (*base_url.URL, error) {
 	if stringContainsCTLByte(rawURL) {
-		return nil, errors.New("net/url: invalid control character in URL")
+		return nil, errControlCharacter
 	}
 
 	if rawURL == "" && viaRequest {
-		return nil, errors.New("empty url")
+		return nil, errEmptyURL
 	}
 
 	url := new(base_url.URL)
@@ -359,66 +392,23 @@ func parse(rawURL string, viaRequest bool) (*base_url.URL, error) { // NOSONAR
 
 	// Split off possible leading "http:", "mailto:", etc.
 	// Cannot contain escaped characters.
-	if url.Scheme, rest, err = getScheme(rawURL); err != nil {
+	scheme, rest, err := getScheme(rawURL)
+	if err != nil {
 		return nil, err
 	}
 
-	url.Scheme = strings.ToLower(url.Scheme)
+	url.Scheme = strings.ToLower(scheme)
+	rest = cutQuery(url, rest)
 
-	if strings.HasSuffix(rest, "?") && strings.Count(rest, "?") == 1 {
-		url.ForceQuery = true
-		rest = rest[:len(rest)-1]
-	} else {
-		rest, url.RawQuery, _ = strings.Cut(rest, "?")
+	if url.Scheme != "" && !strings.HasPrefix(rest, "/") {
+		// We consider rootless paths per RFC 3986 as opaque.
+		url.Opaque = rest
+
+		return url, nil
 	}
 
-	if !strings.HasPrefix(rest, "/") {
-		if url.Scheme != "" {
-			// We consider rootless paths per RFC 3986 as opaque.
-			url.Opaque = rest
-
-			return url, nil
-		}
-
-		if viaRequest {
-			return nil, errors.New("invalid URI for request")
-		}
-
-		// Avoid confusion with malformed schemes, like cache_object:foo/bar.
-		// See golang.org/issue/16822.
-		//
-		// RFC 3986, §3.3:
-		// In addition, a URI reference (Section 4.1) may be a relative-path reference,
-		// in which case the first path segment cannot contain a colon (":") character.
-		if segment, _, _ := strings.Cut(rest, "/"); strings.Contains(segment, ":") {
-			// First path segment has colon. Not allowed in relative URL.
-			return nil, errors.New("first path segment in URL cannot contain colon")
-		}
-	}
-
-	if (url.Scheme != "" || !viaRequest && !strings.HasPrefix(rest, "///")) && strings.HasPrefix(rest, "//") {
-		var authority string
-
-		authority, rest = rest[2:], ""
-		if i := strings.Index(authority, "/"); i >= 0 {
-			authority, rest = authority[:i], authority[i:]
-		}
-
-		url.User, url.Host, err = parseAuthority(url.Scheme, authority)
-		if err != nil {
-			return nil, err
-		}
-	} else if url.Scheme != "" && strings.HasPrefix(rest, "/") {
-		// OmitHost is set to true when rawURL has an empty host (authority).
-		// See golang.org/issue/46059.
-		url.OmitHost = true
-	}
-
-	// Set Path and, optionally, RawPath.
-	// RawPath is a hint of the encoding of Path. We don't want to set it if
-	// the default escaping of Path is equivalent, to help make sure that people
-	// don't rely on it in general.
-	if err := setPath(url, rest); err != nil {
+	err = parseHierarchy(url, rest, viaRequest)
+	if err != nil {
 		return nil, err
 	}
 
@@ -429,146 +419,216 @@ func parse(rawURL string, viaRequest bool) (*base_url.URL, error) { // NOSONAR
 	return url, nil
 }
 
-func parseAuthority(scheme, authority string) (user *base_url.Userinfo, host string, err error) {
-	before, after, ok := strings.CutLast(authority, "@")
-	if !ok {
-		host, err = parseHost(scheme, authority)
-	} else {
-		host, err = parseHost(scheme, after)
+// cutQuery moves the query of rest to url and returns what precedes it.
+func cutQuery(url *base_url.URL, rest string) string {
+	if strings.HasSuffix(rest, "?") && strings.Count(rest, "?") == 1 {
+		url.ForceQuery = true
+
+		return rest[:len(rest)-1]
 	}
 
+	rest, url.RawQuery, _ = strings.Cut(rest, "?")
+
+	return rest
+}
+
+// parseHierarchy sets the authority and the path of url from rest,
+// which starts with a slash when url has a scheme.
+func parseHierarchy(url *base_url.URL, rest string, viaRequest bool) error {
+	err := checkRootless(rest, viaRequest)
+	if err != nil {
+		return err
+	}
+
+	if strings.HasPrefix(rest, "//") && (url.Scheme != "" || !viaRequest && !strings.HasPrefix(rest, "///")) {
+		var authority string
+
+		authority, rest = rest[2:], ""
+		if i := strings.Index(authority, "/"); i >= 0 {
+			authority, rest = authority[:i], authority[i:]
+		}
+
+		url.User, url.Host, err = parseAuthority(url.Scheme, authority)
+		if err != nil {
+			return err
+		}
+	} else if url.Scheme != "" {
+		// OmitHost is set to true when rawURL has an empty host (authority).
+		// See golang.org/issue/46059.
+		url.OmitHost = true
+	}
+
+	// Set Path and, optionally, RawPath.
+	// RawPath is a hint of the encoding of Path. We don't want to set it if
+	// the default escaping of Path is equivalent, to help make sure that people
+	// don't rely on it in general.
+	return setPath(url, rest)
+}
+
+// checkRootless checks that rest is allowed in a URL without a scheme
+// if it does not start with a slash.
+func checkRootless(rest string, viaRequest bool) error {
+	if strings.HasPrefix(rest, "/") {
+		return nil
+	}
+
+	if viaRequest {
+		return errInvalidRequestURI
+	}
+
+	// Avoid confusion with malformed schemes, like cache_object:foo/bar.
+	// See golang.org/issue/16822.
+	//
+	// RFC 3986, §3.3:
+	// In addition, a URI reference (Section 4.1) may be a relative-path reference,
+	// in which case the first path segment cannot contain a colon (":") character.
+	if segment, _, _ := strings.Cut(rest, "/"); strings.Contains(segment, ":") {
+		// First path segment has colon. Not allowed in relative URL.
+		return errColonInFirstSegment
+	}
+
+	return nil
+}
+
+func parseAuthority(scheme, authority string) (*base_url.Userinfo, string, error) {
+	userinfo, hostPort, ok := strings.CutLast(authority, "@")
+	if !ok {
+		host, err := parseHost(scheme, authority)
+
+		return nil, host, err
+	}
+
+	host, err := parseHost(scheme, hostPort)
 	if err != nil {
 		return nil, "", err
 	}
 
-	if !ok {
-		return nil, host, nil
-	}
-
-	userinfo := before
-	if !validUserinfo(userinfo) {
-		return nil, "", errors.New("net/url: invalid userinfo")
-	}
-
-	if !strings.Contains(userinfo, ":") {
-		if userinfo, err = unescape(userinfo, encodeUserPassword); err != nil {
-			return nil, "", err
-		}
-
-		user = base_url.User(userinfo)
-	} else {
-		username, password, _ := strings.Cut(userinfo, ":")
-		if username, err = unescape(username, encodeUserPassword); err != nil {
-			return nil, "", err
-		}
-
-		if password, err = unescape(password, encodeUserPassword); err != nil {
-			return nil, "", err
-		}
-
-		user = base_url.UserPassword(username, password)
+	user, err := parseUserinfo(userinfo)
+	if err != nil {
+		return nil, "", err
 	}
 
 	return user, host, nil
 }
 
+func parseUserinfo(userinfo string) (*base_url.Userinfo, error) {
+	if !validUserinfo(userinfo) {
+		return nil, errInvalidUserinfo
+	}
+
+	username, password, hasPassword := strings.Cut(userinfo, ":")
+
+	username, err := unescape(username, encodeUserPassword)
+	if err != nil {
+		return nil, err
+	}
+
+	if !hasPassword {
+		return base_url.User(username), nil
+	}
+
+	password, err = unescape(password, encodeUserPassword)
+	if err != nil {
+		return nil, err
+	}
+
+	return base_url.UserPassword(username, password), nil
+}
+
 // parseHost parses host as an authority without user
 // information. That is, as host[:port].
 func parseHost(scheme, host string) (string, error) {
-	if openBracketIdx := strings.LastIndex(host, "["); openBracketIdx > 0 {
-		return "", errors.New("invalid IP-literal")
-	} else if openBracketIdx == 0 {
-		// Parse an IP-Literal in RFC 3986 and RFC 6874.
-		// E.g., "[fe80::1]", "[fe80::1%25en0]", "[fe80::1]:80".
-		closeBracketIdx := strings.LastIndex(host, "]")
-		if closeBracketIdx < 0 {
-			return "", errors.New("missing ']' in host")
-		}
+	openBracketIdx := strings.LastIndex(host, "[")
+	if openBracketIdx > 0 {
+		return "", errInvalidIPLiteral
+	}
 
-		colonPort := host[closeBracketIdx+1:]
-		if !validOptionalPort(colonPort) {
-			return "", fmt.Errorf("invalid port %q after host", colonPort)
-		}
+	if openBracketIdx == 0 {
+		return parseIPLiteral(host)
+	}
 
-		unescapedColonPort, err := unescape(colonPort, encodeHost)
-		if err != nil {
-			return "", err
-		}
-
-		hostname := host[openBracketIdx+1 : closeBracketIdx]
-
-		var unescapedHostname string
-		// RFC 6874 defines that %25 (%-encoded percent) introduces
-		// the zone identifier, and the zone identifier can use basically
-		// any %-encoding it likes. That's different from the host, which
-		// can only %-encode non-ASCII bytes.
-		// We do impose some restrictions on the zone, to avoid stupidity
-		// like newlines.
-		zoneIdx := strings.Index(hostname, "%25")
-		if zoneIdx >= 0 {
-			hostPart, err := unescape(hostname[:zoneIdx], encodeHost)
-			if err != nil {
-				return "", err
-			}
-
-			zonePart, err := unescape(hostname[zoneIdx:], encodeZone)
-			if err != nil {
-				return "", err
-			}
-
-			unescapedHostname = hostPart + zonePart
-		} else {
-			var err error
-
-			unescapedHostname, err = unescape(hostname, encodeHost)
-			if err != nil {
-				return "", err
-			}
-		}
-
-		// Per RFC 3986, only a host identified by a valid
-		// IPv6 address can be enclosed by square brackets.
-		// This excludes any IPv4, but notably not IPv4-mapped addresses.
-		addr, err := netip.ParseAddr(unescapedHostname)
-		if err != nil {
-			return "", fmt.Errorf("invalid host: %w", err)
-		}
-
-		if addr.Is4() {
-			return "", errors.New("invalid IP-literal")
-		}
-
-		return "[" + unescapedHostname + "]" + unescapedColonPort, nil
-	} else if i := strings.Index(host, ":"); i != -1 {
-		lastColon := strings.LastIndex(host, ":")
-		if lastColon != i {
-			// RFC 3986 does not allow colons to appear in the host subcomponent.
-			//
-			// However, a number of databases including PostgreSQL and MongoDB
-			// permit a comma-separated list of hosts (with optional ports) in the
-			// host subcomponent.
-			//
-			// Since we historically permitted colons to appear in the host,
-			// enforce strict colons only for http and https URLs.
-			//
-			// See https://go.dev/issue/75223 and https://go.dev/issue/78077.
-			if scheme != "http" && scheme != "https" {
-				i = lastColon
-			}
+	if i := strings.Index(host, ":"); i != -1 {
+		// RFC 3986 does not allow colons to appear in the host subcomponent.
+		//
+		// However, a number of databases including PostgreSQL and MongoDB
+		// permit a comma-separated list of hosts (with optional ports) in the
+		// host subcomponent.
+		//
+		// Since we historically permitted colons to appear in the host,
+		// enforce strict colons only for http and https URLs.
+		//
+		// See https://go.dev/issue/75223 and https://go.dev/issue/78077.
+		if scheme != "http" && scheme != "https" {
+			i = strings.LastIndex(host, ":")
 		}
 
 		colonPort := host[i:]
 		if !validOptionalPort(colonPort) {
-			return "", fmt.Errorf("invalid port %q after host", colonPort)
+			return "", invalidPortError(colonPort)
 		}
 	}
 
-	var err error
-	if host, err = unescape(host, encodeHost); err != nil {
+	return unescape(host, encodeHost)
+}
+
+// parseIPLiteral parses an IP-Literal in RFC 3986 and RFC 6874.
+// E.g., "[fe80::1]", "[fe80::1%25en0]", "[fe80::1]:80".
+func parseIPLiteral(host string) (string, error) {
+	closeBracketIdx := strings.LastIndex(host, "]")
+	if closeBracketIdx < 0 {
+		return "", errMissingCloseBracket
+	}
+
+	colonPort := host[closeBracketIdx+1:]
+	if !validOptionalPort(colonPort) {
+		return "", invalidPortError(colonPort)
+	}
+
+	hostname, err := unescapeZonedHost(host[1:closeBracketIdx])
+	if err != nil {
 		return "", err
 	}
 
-	return host, nil
+	// Per RFC 3986, only a host identified by a valid
+	// IPv6 address can be enclosed by square brackets.
+	// This excludes any IPv4, but notably not IPv4-mapped addresses.
+	addr, err := netip.ParseAddr(hostname)
+	if err != nil {
+		return "", fmt.Errorf("invalid host: %w", err)
+	}
+
+	if addr.Is4() {
+		return "", errInvalidIPLiteral
+	}
+
+	return "[" + hostname + "]" + colonPort, nil
+}
+
+// unescapeZonedHost unescapes a host with an optional zone identifier.
+//
+// RFC 6874 defines that %25 (%-encoded percent) introduces
+// the zone identifier, and the zone identifier can use basically
+// any %-encoding it likes. That's different from the host, which
+// can only %-encode non-ASCII bytes.
+// We do impose some restrictions on the zone, to avoid stupidity
+// like newlines.
+func unescapeZonedHost(hostname string) (string, error) {
+	zoneIdx := strings.Index(hostname, "%25")
+	if zoneIdx < 0 {
+		return unescape(hostname, encodeHost)
+	}
+
+	hostPart, err := unescape(hostname[:zoneIdx], encodeHost)
+	if err != nil {
+		return "", err
+	}
+
+	zonePart, err := unescape(hostname[zoneIdx:], encodeZone)
+	if err != nil {
+		return "", err
+	}
+
+	return hostPart + zonePart, nil
 }
 
 // setPath sets the Path and RawPath fields of the URL based on the provided
@@ -665,13 +725,13 @@ func setFragment(u *base_url.URL, f string) error {
 	return nil
 }
 
-// EscapedFragment returns the escaped form of u.Fragment.
+// URL_EscapedFragment returns the escaped form of u.Fragment.
 // In general there are multiple possible escaped forms of any fragment.
-// EscapedFragment returns u.RawFragment when it is a valid escaping of u.Fragment.
-// Otherwise EscapedFragment ignores u.RawFragment and computes an escaped
+// URL_EscapedFragment returns u.RawFragment when it is a valid escaping of u.Fragment.
+// Otherwise URL_EscapedFragment ignores u.RawFragment and computes an escaped
 // form on its own.
-// The [URL_String] function uses EscapedFragment to construct its result.
-// In general, code should call EscapedFragment instead of
+// The [URL_String] function uses URL_EscapedFragment to construct its result.
+// In general, code should call URL_EscapedFragment instead of
 // reading u.RawFragment directly.
 func URL_EscapedFragment(u *base_url.URL) string { // NOSONAR
 	if u.RawFragment != "" && validEncoded(u.RawFragment, encodeFragment) {
@@ -728,22 +788,9 @@ func validOptionalPort(port string) bool {
 func URL_String(u *base_url.URL) string { // NOSONAR
 	var buf strings.Builder
 
-	n := len(u.Scheme)
-	if u.Opaque != "" {
-		n += len(u.Opaque)
-	} else {
-		if !u.OmitHost && (u.Scheme != "" || u.Host != "" || u.User != nil) {
-			username := u.User.Username()
-			password, _ := u.User.Password()
-			n += len(username) + len(password) + len(u.Host)
-		}
-
-		n += len(u.Path)
-	}
-
-	n += len(u.RawQuery) + len(u.RawFragment)
-	n += len(":" + "//" + "//" + ":" + "@" + "/" + "./" + "?" + "#")
-	buf.Grow(n)
+	password, _ := u.User.Password()
+	buf.Grow(len(u.Scheme) + len(u.Opaque) + len(u.User.Username()) + len(password) + len(u.Host) +
+		len(u.Path) + len(u.RawQuery) + len(u.RawFragment) + len("://"+":"+"@"+"/"+"./"+"?"+"#"))
 
 	if u.Scheme != "" {
 		buf.WriteString(u.Scheme)
@@ -753,43 +800,8 @@ func URL_String(u *base_url.URL) string { // NOSONAR
 	if u.Opaque != "" {
 		buf.WriteString(u.Opaque)
 	} else {
-		if u.Scheme != "" || u.Host != "" || u.User != nil {
-			if u.OmitHost && u.Host == "" && u.User == nil {
-				// omit empty host
-			} else {
-				if u.Host != "" || u.Path != "" || u.User != nil {
-					buf.WriteString("//")
-				}
-
-				if ui := u.User; ui != nil {
-					buf.WriteString(ui.String())
-					buf.WriteByte('@')
-				}
-
-				if h := u.Host; h != "" {
-					buf.WriteString(escape(h, encodeHost))
-				}
-			}
-		}
-
-		path := URL_EscapedPath(u)
-		if path != "" && path[0] != '/' && u.Host != "" {
-			buf.WriteByte('/')
-		}
-
-		if buf.Len() == 0 {
-			// RFC 3986 §4.2
-			// A path segment that contains a colon character (e.g., "this:that")
-			// cannot be used as the first segment of a relative-path reference, as
-			// it would be mistaken for a scheme name. Such a segment must be
-			// preceded by a dot-segment (e.g., "./this:that") to make a relative-
-			// path reference.
-			if segment, _, _ := strings.Cut(path, "/"); strings.Contains(segment, ":") {
-				buf.WriteString("./")
-			}
-		}
-
-		buf.WriteString(path)
+		writeAuthority(&buf, u)
+		writePath(&buf, u)
 	}
 
 	if u.ForceQuery || u.RawQuery != "" {
@@ -803,6 +815,45 @@ func URL_String(u *base_url.URL) string { // NOSONAR
 	}
 
 	return buf.String()
+}
+
+func writeAuthority(buf *strings.Builder, u *base_url.URL) {
+	hasAuthority := u.Host != "" || u.User != nil
+	if !hasAuthority && (u.Scheme == "" || u.OmitHost) {
+		return
+	}
+
+	if hasAuthority || u.Path != "" {
+		buf.WriteString("//")
+	}
+
+	if u.User != nil {
+		buf.WriteString(u.User.String())
+		buf.WriteByte('@')
+	}
+
+	buf.WriteString(escape(u.Host, encodeHost))
+}
+
+func writePath(buf *strings.Builder, u *base_url.URL) {
+	path := URL_EscapedPath(u)
+	if path != "" && path[0] != '/' && u.Host != "" {
+		buf.WriteByte('/')
+	}
+
+	if buf.Len() == 0 {
+		// RFC 3986 §4.2
+		// A path segment that contains a colon character (e.g., "this:that")
+		// cannot be used as the first segment of a relative-path reference, as
+		// it would be mistaken for a scheme name. Such a segment must be
+		// preceded by a dot-segment (e.g., "./this:that") to make a relative-
+		// path reference.
+		if segment, _, _ := strings.Cut(path, "/"); strings.Contains(segment, ":") {
+			buf.WriteString("./")
+		}
+	}
+
+	buf.WriteString(path)
 }
 
 // Redacted is like [URL.String] but replaces any password with "xxxxx".
@@ -837,13 +888,15 @@ func ParseQuery(query string) (base_url.Values, error) {
 	return m, err
 }
 
-func parseQuery(m base_url.Values, query string) (err error) {
+func parseQuery(m base_url.Values, query string) error {
+	var err error
+
 	for query != "" {
 		var key string
 
 		key, query, _ = strings.Cut(query, "&")
 		if strings.Contains(key, ";") {
-			err = errors.New("invalid semicolon separator in query")
+			err = errInvalidSemicolon
 
 			continue
 		}
@@ -916,19 +969,25 @@ func Encode(v base_url.Values) string {
 	return buf.String()
 }
 
+// mergePath returns the path of ref resolved against base,
+// before its dot segments are removed.
+func mergePath(base, ref string) string {
+	switch {
+	case ref == "":
+		return base
+	case ref[0] != '/':
+		i := strings.LastIndex(base, "/")
+
+		return base[:i+1] + ref
+	default:
+		return ref
+	}
+}
+
 // resolvePath applies special path segments from refs and applies
 // them to base, per RFC 3986.
 func resolvePath(base, ref string) string {
-	var full string
-	if ref == "" {
-		full = base
-	} else if ref[0] != '/' {
-		i := strings.LastIndex(base, "/")
-		full = base[:i+1] + ref
-	} else {
-		full = ref
-	}
-
+	full := mergePath(base, ref)
 	if full == "" {
 		return ""
 	}
@@ -982,7 +1041,7 @@ func resolvePath(base, ref string) string {
 
 	// We wrote an initial '/', but we don't want two.
 	r := dst.String()
-	if len(r) > 1 && r[1] == '/' {
+	if strings.HasPrefix(r, "//") {
 		r = r[1:]
 	}
 
@@ -1017,7 +1076,7 @@ func URL_ResolveReference(u *base_url.URL, ref *base_url.URL) *base_url.URL { //
 		// The "absoluteURI" or "net_path" cases.
 		// We can ignore the error from setPath since we know we provided a
 		// validly-escaped path.
-		setPath(&url, resolvePath(URL_EscapedPath(ref), ""))
+		_ = setPath(&url, resolvePath(URL_EscapedPath(ref), ""))
 
 		return &url
 	}
@@ -1030,13 +1089,7 @@ func URL_ResolveReference(u *base_url.URL, ref *base_url.URL) *base_url.URL { //
 		return &url
 	}
 
-	if ref.Path == "" && !ref.ForceQuery && ref.RawQuery == "" {
-		url.RawQuery = u.RawQuery
-		if ref.Fragment == "" {
-			url.Fragment = u.Fragment
-			url.RawFragment = u.RawFragment
-		}
-	}
+	inheritQuery(&url, u)
 
 	if ref.Path == "" && u.Opaque != "" {
 		url.Opaque = u.Opaque
@@ -1049,9 +1102,23 @@ func URL_ResolveReference(u *base_url.URL, ref *base_url.URL) *base_url.URL { //
 	// The "abs_path" or "rel_path" cases.
 	url.Host = u.Host
 	url.User = u.User
-	setPath(&url, resolvePath(URL_EscapedPath(u), URL_EscapedPath(ref)))
+	_ = setPath(&url, resolvePath(URL_EscapedPath(u), URL_EscapedPath(ref)))
 
 	return &url
+}
+
+// inheritQuery copies the query and the fragment of base to ref
+// when ref has no path and no query of its own.
+func inheritQuery(ref, base *base_url.URL) {
+	if ref.Path != "" || ref.ForceQuery || ref.RawQuery != "" {
+		return
+	}
+
+	ref.RawQuery = base.RawQuery
+	if ref.Fragment == "" {
+		ref.Fragment = base.Fragment
+		ref.RawFragment = base.RawFragment
+	}
 }
 
 // URL_Query parses RawQuery and returns the corresponding values.
@@ -1072,10 +1139,8 @@ func URL_RequestURI(u *base_url.URL) string { // NOSONAR
 		if result == "" {
 			result = "/"
 		}
-	} else {
-		if strings.HasPrefix(result, "//") {
-			result = u.Scheme + ":" + result
-		}
+	} else if strings.HasPrefix(result, "//") {
+		result = u.Scheme + ":" + result
 	}
 
 	if u.ForceQuery || u.RawQuery != "" {
@@ -1107,8 +1172,8 @@ func URL_Port(u *base_url.URL) string { // NOSONAR
 // splitHostPort separates host and port. If the port is not valid, it returns
 // the entire input as host, and it doesn't check the validity of the host.
 // Unlike net.SplitHostPort, but per RFC 3986, it requires ports to be numeric.
-func splitHostPort(hostPort string) (host, port string) {
-	host = hostPort
+func splitHostPort(hostPort string) (string, string) {
+	host, port := hostPort, ""
 
 	colon := strings.LastIndexByte(host, ':')
 	if colon != -1 && validOptionalPort(host[colon:]) {
@@ -1119,7 +1184,7 @@ func splitHostPort(hostPort string) (host, port string) {
 		host = host[1 : len(host)-1]
 	}
 
-	return
+	return host, port
 }
 
 // URL_JoinPath returns a new [URL] with the provided path elements joined to
@@ -1166,36 +1231,20 @@ func joinPath(u *base_url.URL, elem ...string) (*base_url.URL, error) {
 //	              / "*" / "+" / "," / ";" / "="
 //
 // It doesn't validate pct-encoded. The caller does that via func unescape.
+//
+// RFC 3986 section 3.2.1 does not allow '@' in userinfo.
+// It is a delimiter between userinfo and host.
+// However, URLs are diverse, and in some cases,
+// the userinfo may contain an '@' character,
+// for example, in "http://username:p@ssword@google.com",
+// the string "username:p@ssword" should be treated as valid userinfo.
+// Ref:
+//
+//	https://go.dev/issue/3439
+//	https://go.dev/issue/22655
 func validUserinfo(s string) bool {
-	for _, r := range s {
-		if 'A' <= r && r <= 'Z' {
-			continue
-		}
-
-		if 'a' <= r && r <= 'z' {
-			continue
-		}
-
-		if '0' <= r && r <= '9' {
-			continue
-		}
-
-		switch r {
-		case '-', '.', '_', ':', '~', '!', '$', '&', '\'',
-			'(', ')', '*', '+', ',', ';', '=', '%':
-			continue
-		case '@':
-			// `RFC 3986 section 3.2.1` does not allow '@' in userinfo.
-			// It is a delimiter between userinfo and host.
-			// However, URLs are diverse, and in some cases,
-			// the userinfo may contain an '@' character,
-			// for example, in "http://username:p@ssword@google.com",
-			// the string "username:p@ssword" should be treated as valid userinfo.
-			// Ref:
-			//   https://go.dev/issue/3439
-			//   https://go.dev/issue/22655
-			continue
-		default:
+	for _, c := range []byte(s) {
+		if !isAlpha(c) && !isDigit(c) && strings.IndexByte("-._:~!$&'()*+,;=%@", c) < 0 {
 			return false
 		}
 	}
@@ -1218,10 +1267,10 @@ func stringContainsCTLByte(s string) bool {
 // JoinPath returns a [URL] string with the provided path elements joined to
 // the existing path of base and the resulting path cleaned of any ./ or ../ elements.
 // Path elements must already be in escaped form, as produced by [PathEscape].
-func JoinPath(base string, elem ...string) (result string, err error) {
+func JoinPath(base string, elem ...string) (string, error) {
 	url, err := Parse(base)
 	if err != nil {
-		return
+		return "", err
 	}
 
 	res, err := joinPath(url, elem...)

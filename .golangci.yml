@@ -8,9 +8,86 @@ issues:
 linters:
   default: all
   disable:
+    - depguard
     - exhaustruct
+    - exhaustruct_v5
+    - funlen
+    - gochecknoglobals
     - gomodguard
+    - ireturn
+    - paralleltest
     - wsl
+  settings:
+    recvcheck:
+      exclusions:
+        - "*.MarshalYAML"
+    tagliatelle:
+      case:
+        rules:
+          json: goCamel
+          yaml: kebab
+        overrides:
+          - pkg: internal/version
+            rules:
+              json: snake
+    varnamelen:
+      ignore-names:
+        - fs
+        - ok
+        - to
+    wrapcheck:
+      # These errors must reach the caller unchanged.
+      extra-ignore-sigs:
+        - (*github.com/spf13/cobra.Command).Execute(
+        - (*github.com/yuin/gopher-lua.LState).PCall(
+        - github.com/yuin/gopher-lua.Compile(
+        - github.com/yuin/gopher-lua/parse.Parse(
+        - (*gopkg.in/yaml.v3.Node).Decode(
+        - (*net/http.ResponseController).
+        - (context.Context).Err(
+        - (io.Reader).Read(
+        - (io.Writer).Write(
+        - (net.Conn).Close(
+        - (net/http.ResponseWriter).Write(
+        - type net/url.
+      ignore-package-globs:
+        - github.com/evg4b/uncors/*
+      ignore-interface-regexps:
+        - github\.com/evg4b/uncors/
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - std-error-handling
+    rules:
+      - path: (_test\.go|^testing/|^tests/|^tools/)
+        linters:
+          - bodyclose
+          - goconst
+          - gosec
+          - gosmopolitan
+          - maintidx
+          - wrapcheck
+      - path: ^pkg/urlt/
+        text: "var-naming: don't use underscores"
+        linters:
+          - revive
+      - path: ^pkg/urlt/
+        linters:
+          - mnd
+          - testpackage
+          - varnamelen
+      - path: ^pkg/urlt/url_test\.go$
+        text: SA1019
+        linters:
+          - staticcheck
+      - path: ^cmd/
+        linters:
+          - gochecknoinits
+      - path: ^internal/handler/proxy/handler\.go$
+        text: G704
+        linters:
+          - gosec
 formatters:
   enable:
     - gofmt

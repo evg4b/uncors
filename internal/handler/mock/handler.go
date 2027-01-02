@@ -86,9 +86,13 @@ func (h *Handler) serveRawContent(writer http.ResponseWriter) error {
 	}
 
 	writer.WriteHeader(code)
-	_, err := fmt.Fprint(writer, response.Raw)
 
-	return err
+	_, err := fmt.Fprint(writer, response.Raw)
+	if err != nil {
+		return fmt.Errorf("failed to write mock response: %w", err)
+	}
+
+	return nil
 }
 
 func (h *Handler) serveFileContent(writer http.ResponseWriter, request *http.Request) error {

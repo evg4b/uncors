@@ -148,7 +148,7 @@ func (m *Manager) certificateForHost(host string) (*tls.Certificate, error) {
 		return m.generate(host)
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to issue certificate for %q: %w", host, err)
 	}
 
 	cert, _ := result.(*tls.Certificate)

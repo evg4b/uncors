@@ -5,6 +5,7 @@ import (
 
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParseHost(t *testing.T) {
@@ -239,9 +240,9 @@ func TestParseHost(t *testing.T) {
 			got, err := urlt.ParseHost(tt.host)
 
 			if tt.wantErr {
-				assert.Error(t, err)
+				require.Error(t, err)
 			} else {
-				assert.NoError(t, err)
+				require.NoError(t, err)
 			}
 
 			assert.Equal(t, tt.want, got)
@@ -367,7 +368,7 @@ func TestHost_MarshalText(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := tt.host.MarshalText()
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, tt.want, string(got))
 		})
 	}
@@ -401,7 +402,7 @@ func TestHost_UnmarshalText(t *testing.T) {
 				var h urlt.Host
 
 				err := h.UnmarshalText([]byte(tt.input))
-				assert.NoError(t, err)
+				require.NoError(t, err)
 				assert.Equal(t, tt.want, h)
 			})
 		}

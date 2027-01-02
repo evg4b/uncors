@@ -1,9 +1,6 @@
 package urlt
 
-import (
-	"errors"
-	"strings"
-)
+import "strings"
 
 type Host struct {
 	Scheme   string
@@ -43,14 +40,6 @@ func (h Host) HostPort() string {
 	return h.bracketedHostname() + ":" + h.Port
 }
 
-func (h Host) bracketedHostname() string {
-	if strings.Contains(h.Hostname, ":") {
-		return "[" + h.Hostname + "]"
-	}
-
-	return h.Hostname
-}
-
 // MarshalText encodes the Host as its String form.
 func (h Host) MarshalText() ([]byte, error) {
 	return []byte(h.String()), nil
@@ -68,36 +57,39 @@ func (h *Host) UnmarshalText(text []byte) error {
 	return nil
 }
 
-func ParseHost(rawURL string) (*Host, error) {
-	var (
-		rest string
-		err  error
-	)
+func (h Host) bracketedHostname() string {
+	if strings.Contains(h.Hostname, ":") {
+		return "[" + h.Hostname + "]"
+	}
 
+	return h.Hostname
+}
+
+func ParseHost(rawURL string) (*Host, error) {
 	if rawURL == "" {
-		return nil, errors.New("empty host")
+		return nil, errEmptyHost
 	}
 
 	if stringContainsCTLByte(rawURL) {
-		return nil, errors.New("net/url: invalid control character in URL")
+		return nil, errControlCharacter
 	}
 
 	if !strings.Contains(rawURL, "//") {
 		rawURL = "//" + rawURL
 	}
 
-	host := new(Host)
-
-	if host.Scheme, rest, err = getScheme(rawURL); err != nil {
+	scheme, rest, err := getScheme(rawURL)
+	if err != nil {
 		return nil, err
 	}
 
-	host.Scheme = strings.ToLower(host.Scheme)
+	host := new(Host)
+	host.Scheme = strings.ToLower(scheme)
 
 	rest = strings.TrimPrefix(rest, "//")
 
 	if strings.Contains(rest, "/") {
-		return nil, errors.New("host must not contain a path")
+		return nil, errHostWithPath
 	}
 
 	hostWithPort, err := parseHost(host.Scheme, rest)

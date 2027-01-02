@@ -98,7 +98,12 @@ func (m Mappings) HTTPSHosts() []string {
 
 func listenPort(host urlt.Host) (int, error) {
 	if host.Port != "" {
-		return strconv.Atoi(host.Port)
+		port, err := strconv.Atoi(host.Port)
+		if err != nil {
+			return 0, fmt.Errorf("invalid port %q: %w", host.Port, err)
+		}
+
+		return port, nil
 	}
 
 	if host.Scheme == httpsScheme {
