@@ -14,7 +14,6 @@ const (
 	validityDaysFlag = "validity-days"
 )
 
-// generateCertsCmd represents the generateCerts command.
 var generateCertsCmd = &cobra.Command{
 	Use:   "generate-certs",
 	Short: "Generate a local CA certificate for HTTPS mappings",

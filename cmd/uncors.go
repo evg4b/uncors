@@ -25,7 +25,6 @@ const (
 	configFlag      = "config"
 )
 
-// uncorsCmd represents the base command when called without any subcommands.
 var uncorsCmd = &cobra.Command{
 	Use:           "uncors",
 	SilenceErrors: true,

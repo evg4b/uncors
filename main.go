@@ -17,6 +17,7 @@ func main() {
 	defer helpers.PanicInterceptor(handleError)
 
 	version.InitializeVersion(Version)
+
 	handleError(cmd.Execute())
 }
 
