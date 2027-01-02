@@ -26,7 +26,6 @@ const (
 
 //go:generate go tool options-gen -from-struct=Supervisor -exclude=^(Commands|Reloads|Resources)
 type Supervisor struct {
-	interactive   bool
 	bus           *events.Bus
 	server        *server.Server
 	configManager *config.Manager
