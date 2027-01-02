@@ -9,26 +9,23 @@ import (
 	"github.com/spf13/cobra"
 )
 
+const (
+	forceFlag        = "force"
+	validityDaysFlag = "validity-days"
+)
+
 // generateCertsCmd represents the generateCerts command.
 var generateCertsCmd = &cobra.Command{
 	Use:   "generate-certs",
 	Short: "Generate a local CA certificate for HTTPS mappings",
 	RunE: func(cmd *cobra.Command, _ []string) error {
-		force, err := cmd.Flags().GetBool("force")
-		if err != nil {
-			return err
-		}
-
-		validity, err := cmd.Flags().GetInt("validity-days")
-		if err != nil {
-			return err
-		}
+		flags := cmd.Flags()
 
 		gen := new(commands.NewGenerateCertsCommand(
 			commands.WithOutput(render.NewCliOutput(os.Stdout)),
 			commands.WithFs(afero.NewOsFs()),
-			commands.WithForce(force),
-			commands.WithValidity(validity),
+			commands.WithForce(getBool(flags, forceFlag)),
+			commands.WithValidity(getInt(flags, validityDaysFlag)),
 		))
 
 		return gen.Execute()
@@ -41,6 +38,6 @@ func init() {
 	uncorsCmd.AddCommand(generateCertsCmd)
 
 	flags := generateCertsCmd.Flags()
-	flags.Int("validity-days", defaultValidityDays, "Certificate validity period in days")
-	flags.Bool("force", false, "Force overwrite existing CA certificates")
+	flags.Int(validityDaysFlag, defaultValidityDays, "Certificate validity period in days")
+	flags.Bool(forceFlag, false, "Force overwrite existing CA certificates")
 }
