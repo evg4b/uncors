@@ -18,7 +18,6 @@ browser accepts them.
 | `cmd`                  | Cobra commands: flags and wiring for the main command and `generate-certs`.                                                          |
 | `internal/supervisor`  | Builds generations and owns the server, reloads, signals, and the version check.                                                     |
 | `internal/frontends`   | The `Frontend` interface and its interactive and headless implementations.                                                           |
-| `internal/commands`    | The `generate-certs` command implementation.                                                                                         |
 | `internal/generation`  | `Generation`: everything built from one config; `Resources`: what a reload preserves (HTTP clients, caches, HAR writers, replacers). |
 | `internal/shared`      | The reference-counted pool behind `Resources`.                                                                                       |
 | `internal/config`      | YAML loading (`Manager`), normalization, validation, and the file watcher.                                                           |
