@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	charm.land/bubbles/v2 v2.2.2
-	charm.land/bubbletea/v2 v2.4.2
+	charm.land/bubbletea/v2 v2.5.0
 	charm.land/lipgloss/v2 v2.1.2
 	github.com/andybalholm/brotli v1.3.0
 	github.com/bmatcuk/doublestar/v4 v4.10.9
@@ -13,7 +13,6 @@ require (
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/gkampitakis/go-snaps v0.5.26
-	github.com/gojuno/minimock/v3 v3.5.0
 	github.com/gorilla/mux v1.8.1
 	github.com/hashicorp/go-version v1.9.0
 	github.com/klauspost/compress v1.21.0
@@ -46,6 +45,7 @@ require (
 	github.com/go-playground/universal-translator v0.18.1 // indirect
 	github.com/go-playground/validator/v10 v10.30.4 // indirect
 	github.com/goccy/go-yaml v1.19.2 // indirect
+	github.com/gojuno/minimock/v3 v3.5.0 // indirect
 	github.com/hexdigest/gowrap v1.5.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/kazhuravlev/options-gen v0.61.0 // indirect
