@@ -23,50 +23,42 @@ func TestDescribe(t *testing.T) {
 		release string
 		info    *debug.BuildInfo
 		version string
-		commit  string
 	}{
 		{
 			name:    "release build",
 			release: "v1.2.3",
 			info:    buildInfo(revision, "false"),
 			version: "v1.2.3",
-			commit:  revision,
 		},
 		{
 			name:    "dirty release build",
 			release: "v1.2.3",
 			info:    buildInfo(revision, "true"),
 			version: "v1.2.3",
-			commit:  revision + "-dirty",
 		},
 		{
 			name:    "clean build without a release version",
 			info:    buildInfo(revision, "false"),
 			version: "0123456",
-			commit:  revision,
 		},
 		{
 			name:    "dirty build without a release version",
 			info:    buildInfo(revision, "true"),
 			version: "0123456-dirty",
-			commit:  revision + "-dirty",
 		},
 		{
 			name:    "revision shorter than the short form",
 			info:    buildInfo("0123", "false"),
 			version: "0123",
-			commit:  "0123",
 		},
 		{
 			name:    "build without vcs information",
 			info:    &debug.BuildInfo{},
 			version: "dev",
-			commit:  "unknown",
 		},
 		{
 			name:    "build without build information",
 			version: "dev",
-			commit:  "unknown",
 		},
 	}
 
@@ -75,10 +67,7 @@ func TestDescribe(t *testing.T) {
 			short, detailed := describe(testCase.release, testCase.info)
 
 			assert.Equal(t, testCase.version, short)
-			assert.Equal(t,
-				"version: "+testCase.version+"\ngo:      "+runtime.Version()+"\ncommit:  "+testCase.commit+"\n",
-				detailed,
-			)
+			assert.Equal(t, "version: "+testCase.version+" ("+runtime.Version()+")\n", detailed)
 		})
 	}
 }
@@ -87,5 +76,5 @@ func TestInitializeVersion(t *testing.T) {
 	InitializeVersion("v1.2.3")
 
 	assert.Equal(t, "v1.2.3", Version)
-	assert.Contains(t, VersionDetailed, "version: v1.2.3\ngo:      "+runtime.Version()+"\n")
+	assert.Equal(t, "version: v1.2.3 ("+runtime.Version()+")\n", VersionDetailed)
 }

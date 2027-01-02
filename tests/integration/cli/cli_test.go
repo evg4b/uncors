@@ -2,7 +2,6 @@ package cli_test
 
 import (
 	"fmt"
-	"regexp"
 	"runtime"
 	"testing"
 
@@ -12,18 +11,14 @@ import (
 )
 
 func TestVersion(t *testing.T) {
-	expected := regexp.MustCompile(fmt.Sprintf(
-		`^version: %s\ngo:      %s\ncommit:  ([0-9a-f]{40}(-dirty)?|unknown)\n$`,
-		regexp.QuoteMeta(integration.UncorsTestVersion),
-		regexp.QuoteMeta(runtime.Version()),
-	))
+	expected := fmt.Sprintf("version: %s (%s)\n", integration.UncorsTestVersion, runtime.Version())
 
 	t.Run("short", func(t *testing.T) {
 		cmd := integration.UncorsCommand(t, []string{"-v"})
 		bytes, err := cmd.CombinedOutput()
 		require.NoError(t, err)
 
-		assert.Regexp(t, expected, string(bytes))
+		assert.Equal(t, expected, string(bytes))
 	})
 
 	t.Run("full", func(t *testing.T) {
@@ -31,6 +26,6 @@ func TestVersion(t *testing.T) {
 		bytes, err := cmd.CombinedOutput()
 		require.NoError(t, err)
 
-		assert.Regexp(t, expected, string(bytes))
+		assert.Equal(t, expected, string(bytes))
 	})
 }
