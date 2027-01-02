@@ -63,7 +63,10 @@ func (w *Watcher) Watch(ctx context.Context, onChange func(), onError func(error
 
 func (w *Watcher) Close() error {
 	if w.fsWatcher != nil {
-		return w.fsWatcher.Close()
+		err := w.fsWatcher.Close()
+		if err != nil {
+			return fmt.Errorf("failed to close config watcher: %w", err)
+		}
 	}
 
 	return nil

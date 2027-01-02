@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/spf13/afero"
 	lua "github.com/yuin/gopher-lua"
@@ -43,7 +42,7 @@ func NewHandler(script *config.Script, fs afero.Fs) *Handler {
 }
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
-	tracking.Claim(request.Context(), events.HandlerScript)
+	events.Claim(request.Context(), events.HandlerScript)
 
 	return h.executeScript(writer, request)
 }

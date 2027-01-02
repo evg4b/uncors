@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -367,7 +366,7 @@ func TestValidateGlobPatternForCache(t *testing.T) {
 		patterns := []string{"/api/**", "/constants", "/translations", "/**/*.js", "/**", "/[12]/demo", "**", "*"}
 		for _, pattern := range patterns {
 			p := pattern
-			t.Run(fmt.Sprintf("%s pattern", p), func(t *testing.T) {
+			t.Run(p+" pattern", func(t *testing.T) {
 				assert.NoError(t, config.ValidateGlobPattern(field, p))
 			})
 		}
@@ -385,7 +384,7 @@ func TestValidateGlobPatternForCache(t *testing.T) {
 			},
 		}
 		for _, test := range tests {
-			t.Run(fmt.Sprintf("%s test", test.pattern), func(t *testing.T) {
+			t.Run(test.pattern+" test", func(t *testing.T) {
 				require.EqualError(t, config.ValidateGlobPattern(field, test.pattern), test.error)
 			})
 		}

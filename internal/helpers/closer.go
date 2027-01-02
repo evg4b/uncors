@@ -3,10 +3,13 @@ package helpers
 import "io"
 
 //go:generate go tool minimock -g -i io.Closer -o ../../testing/mocks/closer_mock.go -n CloserMock -p mocks
-func CloseSafe(resource io.Closer) {
+func MustClose(resource io.Closer) {
 	if resource == nil {
 		return
 	}
 
-	_ = resource.Close()
+	err := resource.Close()
+	if err != nil {
+		panic(err)
+	}
 }

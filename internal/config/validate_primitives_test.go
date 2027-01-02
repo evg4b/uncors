@@ -1,7 +1,6 @@
 package config_test
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -150,7 +149,7 @@ func TestValidateMethod(t *testing.T) {
 		http.MethodPatch, http.MethodDelete, http.MethodConnect, http.MethodOptions, http.MethodTrace,
 	} {
 		m := method
-		runOK(t, fmt.Sprintf("http method %s", m), func() error {
+		runOK(t, "http method "+m, func() error {
 			return config.ValidateMethod(field, m, false)
 		})
 	}

@@ -7,7 +7,7 @@ import (
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/tracking"
+	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
 	"github.com/gorilla/mux"
@@ -37,7 +37,7 @@ func (m *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 		to = m.rewrite.Host.String() + to
 	}
 
-	tracking.Rewrote(request.Context(), from, to)
+	events.Rewrote(request.Context(), from, to)
 
 	request, err := m.rewriteRequest(request)
 	if err != nil {

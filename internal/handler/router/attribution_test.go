@@ -11,7 +11,6 @@ import (
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/handler/cache"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/testutils"
 	"github.com/samber/lo"
@@ -81,7 +80,7 @@ func serveTracked(
 	request := httptest.NewRequestWithContext(t.Context(), method, url, nil)
 	helpers.NormalizeRequest(request)
 
-	ctx, scope := tracking.Begin(request.Context(), bus, 1, request, time.Now())
+	ctx, scope := events.Begin(request.Context(), bus, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 
 	serveHTTP(t, handler, recorder, request.WithContext(ctx))

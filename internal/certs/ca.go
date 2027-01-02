@@ -106,7 +106,7 @@ func Generate(fs afero.Fs, dir string, validityDays int) (string, string, error)
 func writePEM(fs afero.Fs, path string, perm os.FileMode, blockType string, data []byte) (err error) {
 	file, err := fs.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create file: %w", err)
 	}
 
 	defer func() {
@@ -115,13 +115,18 @@ func writePEM(fs afero.Fs, path string, perm os.FileMode, blockType string, data
 
 	err = fs.Chmod(path, perm)
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to set file permissions: %w", err)
 	}
 
-	return pem.Encode(file, &pem.Block{
+	err = pem.Encode(file, &pem.Block{
 		Type:  blockType,
 		Bytes: data,
 	})
+	if err != nil {
+		return fmt.Errorf("failed to encode PEM: %w", err)
+	}
+
+	return nil
 }
 
 func Load(fs afero.Fs, certPath, keyPath string) (*x509.Certificate, *rsa.PrivateKey, error) {

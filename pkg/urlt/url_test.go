@@ -5,6 +5,7 @@
 package urlt
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -718,7 +719,7 @@ var urltests = []URLTest{
 	},
 }
 
-// more useful string for debugging than fmt's struct printer
+// more useful string for debugging than fmt's struct printer.
 func ufmt(u *URL) string {
 	var user, pass any
 	if u.User != nil {
@@ -727,28 +728,38 @@ func ufmt(u *URL) string {
 			pass = p
 		}
 	}
-	return fmt.Sprintf("opaque=%q, scheme=%q, user=%#v, pass=%#v, host=%q, path=%q, rawpath=%q, rawq=%q, frag=%q, rawfrag=%q, forcequery=%v, omithost=%t",
-		u.Opaque, u.Scheme, user, pass, u.Host, u.Path, u.RawPath, u.RawQuery, u.Fragment, u.RawFragment, u.ForceQuery, u.OmitHost)
+
+	return fmt.Sprintf("opaque=%q, scheme=%q, user=%#v, pass=%#v, host=%q, path=%q, rawpath=%q, "+
+		"rawq=%q, frag=%q, rawfrag=%q, forcequery=%v, omithost=%t",
+		u.Opaque, u.Scheme, user, pass, u.Host, u.Path, u.RawPath,
+		u.RawQuery, u.Fragment, u.RawFragment, u.ForceQuery, u.OmitHost)
 }
 
 func BenchmarkString(b *testing.B) {
 	b.StopTimer()
 	b.ReportAllocs()
+
 	for _, tt := range urltests {
 		u, err := Parse(tt.in)
 		if err != nil {
 			b.Errorf("Parse(%q) returned error %s", tt.in, err)
+
 			continue
 		}
+
 		if tt.roundtrip == "" {
 			continue
 		}
+
 		b.StartTimer()
+
 		var g string
-		for i := 0; i < b.N; i++ {
+		for range b.N {
 			g = URL_String(u)
 		}
+
 		b.StopTimer()
+
 		if w := tt.roundtrip; b.N > 0 && g != w {
 			b.Errorf("Parse(%q).String() == %q, want %q", tt.in, g, w)
 		}
@@ -912,10 +923,12 @@ func TestURLString(t *testing.T) {
 		t.Run(tt.in, func(t *testing.T) {
 			u, err := Parse(tt.in)
 			require.NoError(t, err, "Parse(%q) returned unexpected error", tt.in)
+
 			expected := tt.in
 			if tt.roundtrip != "" {
 				expected = tt.roundtrip
 			}
+
 			s := URL_String(u)
 			assert.Equal(t, expected, s, "URL string mismatch for %q", tt.in)
 		})
@@ -1072,28 +1085,29 @@ func TestUnescape(t *testing.T) {
 		t.Run(tt.in, func(t *testing.T) {
 			actual, err := QueryUnescape(tt.in)
 			assert.Equal(t, tt.out, actual, "QueryUnescape(%q) mismatch", tt.in)
+
+			requireErr := require.NoError
 			if tt.err != nil {
-				assert.Error(t, err)
-			} else {
-				assert.NoError(t, err)
+				requireErr = require.Error
 			}
 
+			requireErr(t, err)
+
 			in := tt.in
+
 			out := tt.out
 			if strings.Contains(tt.in, "+") {
 				in = strings.ReplaceAll(tt.in, "+", "%20")
 				actual, err := PathUnescape(in)
 				assert.Equal(t, tt.out, actual, "PathUnescape(%q) mismatch", in)
-				if tt.err != nil {
-					assert.Error(t, err)
-				} else {
-					assert.NoError(t, err)
-				}
+				requireErr(t, err)
+
 				if tt.err == nil {
 					s, err := QueryUnescape(strings.ReplaceAll(tt.in, "+", "XXX"))
 					if err != nil {
 						return
 					}
+
 					in = tt.in
 					out = strings.ReplaceAll(s, "XXX", "+")
 				}
@@ -1101,6 +1115,7 @@ func TestUnescape(t *testing.T) {
 
 			actual, err = PathUnescape(in)
 			assert.Equal(t, out, actual, "PathUnescape(%q) mismatch", in)
+
 			if tt.err != nil {
 				assert.Error(t, err)
 			} else {
@@ -1145,7 +1160,7 @@ func TestQueryEscape(t *testing.T) {
 			assert.Equal(t, tt.out, actual, "QueryEscape(%q) mismatch", tt.in)
 
 			roundtrip, err := QueryUnescape(actual)
-			assert.NoError(t, err, "QueryUnescape should not error")
+			require.NoError(t, err, "QueryUnescape should not error")
 			assert.Equal(t, tt.in, roundtrip, "escape:unescape should be identity")
 		})
 	}
@@ -1196,7 +1211,7 @@ func TestPathEscape(t *testing.T) {
 			assert.Equal(t, tt.out, actual, "PathEscape(%q) mismatch", tt.in)
 
 			roundtrip, err := PathUnescape(actual)
-			assert.NoError(t, err, "PathUnescape should not error")
+			require.NoError(t, err, "PathUnescape should not error")
 			assert.Equal(t, tt.in, roundtrip, "escape:unescape should be identity")
 		})
 	}
@@ -1243,6 +1258,7 @@ func BenchmarkEncodeQuery(b *testing.B) {
 	for _, tt := range encodeQueryTests {
 		b.Run(tt.expected, func(b *testing.B) {
 			b.ReportAllocs()
+
 			for b.Loop() {
 				tt.m.Encode()
 			}
@@ -1278,7 +1294,8 @@ func TestResolvePath(t *testing.T) {
 
 func BenchmarkResolvePath(b *testing.B) {
 	b.ReportAllocs()
-	for i := 0; i < b.N; i++ {
+
+	for range b.N {
 		resolvePath("a/b/c", ".././d")
 	}
 }
@@ -1422,9 +1439,11 @@ func TestResolveReference(t *testing.T) {
 	mustParse := func(url string) *URL {
 		u, err := Parse(url)
 		require.NoError(t, err, "Parse(%q) got err", url)
+
 		return u
 	}
 	opaque := &URL{Scheme: "scheme", Opaque: "opaque"}
+
 	for _, test := range resolveReferenceTests {
 		t.Run(test.base+" "+test.rel, func(t *testing.T) {
 			base := mustParse(test.base)
@@ -1436,6 +1455,7 @@ func TestResolveReference(t *testing.T) {
 
 			url, err := URL_Parse(base, test.rel)
 			require.NoError(t, err, "URL(%q).Parse(%q) failed", test.base, test.rel)
+
 			got = URL_String(url)
 			assert.Equal(t, test.expected, got, "URL(%q).Parse(%q)", test.base, test.rel)
 			assert.NotSame(t, base, url, "Expected URL_Parse to return new URL instance")
@@ -1456,15 +1476,15 @@ func TestQueryValues(t *testing.T) {
 	v := URL_Query(u)
 	assert.Len(t, v, 3, "Expected 3 keys in Query values")
 	assert.Equal(t, "bar", v.Get("foo"))
-	assert.Equal(t, "", v.Get("Foo"), "Query should be case sensitive")
+	assert.Empty(t, v.Get("Foo"), "Query should be case sensitive")
 	assert.Equal(t, "1", v.Get("bar"))
-	assert.Equal(t, "", v.Get("baz"))
+	assert.Empty(t, v.Get("baz"))
 	assert.True(t, v.Has("foo"))
 	assert.True(t, v.Has("bar"))
 	assert.True(t, v.Has("baz"))
 	assert.False(t, v.Has("noexist"))
 	v.Del("bar")
-	assert.Equal(t, "", v.Get("bar"), "bar should be deleted")
+	assert.Empty(t, v.Get("bar"), "bar should be deleted")
 }
 
 type parseTest struct {
@@ -1566,15 +1586,18 @@ func TestParseQuery(t *testing.T) {
 		t.Run(test.query, func(t *testing.T) {
 			form, err := ParseQuery(test.query)
 			if test.ok {
-				assert.NoError(t, err, "ParseQuery should not error for %q", test.query)
+				require.NoError(t, err, "ParseQuery should not error for %q", test.query)
 			} else {
-				assert.Error(t, err, "ParseQuery should error for %q", test.query)
+				require.Error(t, err, "ParseQuery should error for %q", test.query)
 			}
+
 			assert.Len(t, form, len(test.out), "form length mismatch for %q", test.query)
+
 			for k, evs := range test.out {
 				vs, ok := form[k]
 				assert.True(t, ok, "Missing key %q in form", k)
 				assert.Len(t, vs, len(evs), "len(form[%q]) mismatch", k)
+
 				for j, ev := range evs {
 					assert.Equal(t, ev, vs[j], "form[%q][%d] mismatch", k, j)
 				}
@@ -1716,6 +1739,7 @@ func TestRequestURI(t *testing.T) {
 
 func TestParseFailure(t *testing.T) {
 	const url = "%gh&%ij"
+
 	_, err := ParseQuery(url)
 	errStr := fmt.Sprint(err)
 	assert.Contains(t, errStr, "%gh", "ParseQuery error should contain %%gh")
@@ -1749,7 +1773,8 @@ func TestParseErrors(t *testing.T) {
 		{"ahttp://foo.com", false}, // valid schema characters
 		{"1http://foo.com", true},  // invalid character in schema
 
-		{"http://[]%20%48%54%54%50%2f%31%2e%31%0a%4d%79%48%65%61%64%65%72%3a%20%31%32%33%0a%0a/", true}, // golang.org/issue/11208
+		// golang.org/issue/11208
+		{"http://[]%20%48%54%54%50%2f%31%2e%31%0a%4d%79%48%65%61%64%65%72%3a%20%31%32%33%0a%0a/", true},
 		{"http://a b.com/", true},    // no space in host name please
 		{"cache_object://foo", true}, // scheme cannot have _, relative path cannot have : in first segment
 		{"cache_object:foo", true},
@@ -1803,17 +1828,18 @@ func TestParseErrors(t *testing.T) {
 			if tt.wantErr {
 				assert.Error(t, err, "Parse(%q) should error", tt.in)
 			} else {
-				assert.NoError(t, err, "Parse(%q) should not error", tt.in)
+				require.NoError(t, err, "Parse(%q) should not error", tt.in)
 				assert.NotNil(t, u)
 			}
 		})
 	}
 }
 
-// Issue 11202
+// Issue 11202.
 func TestStarRequest(t *testing.T) {
 	u, err := Parse("*")
 	require.NoError(t, err)
+
 	got := URL_RequestURI(u)
 	assert.Equal(t, "*", got)
 }
@@ -1930,19 +1956,35 @@ var netErrorTests = []struct {
 	timeout:   false,
 	temporary: false,
 }, {
-	err:       &base_url.Error{Op: "Get", URL: "http://google.com/", Err: &timeoutTemporaryError{timeoutError{timeout: true}, temporaryError{temporary: true}}},
+	err: &base_url.Error{
+		Op:  "Get",
+		URL: "http://google.com/",
+		Err: &timeoutTemporaryError{timeoutError{timeout: true}, temporaryError{temporary: true}},
+	},
 	timeout:   true,
 	temporary: true,
 }, {
-	err:       &base_url.Error{Op: "Get", URL: "http://google.com/", Err: &timeoutTemporaryError{timeoutError{timeout: false}, temporaryError{temporary: true}}},
+	err: &base_url.Error{
+		Op:  "Get",
+		URL: "http://google.com/",
+		Err: &timeoutTemporaryError{timeoutError{timeout: false}, temporaryError{temporary: true}},
+	},
 	timeout:   false,
 	temporary: true,
 }, {
-	err:       &base_url.Error{Op: "Get", URL: "http://google.com/", Err: &timeoutTemporaryError{timeoutError{timeout: true}, temporaryError{temporary: false}}},
+	err: &base_url.Error{
+		Op:  "Get",
+		URL: "http://google.com/",
+		Err: &timeoutTemporaryError{timeoutError{timeout: true}, temporaryError{temporary: false}},
+	},
 	timeout:   true,
 	temporary: false,
 }, {
-	err:       &base_url.Error{Op: "Get", URL: "http://google.com/", Err: &timeoutTemporaryError{timeoutError{timeout: false}, temporaryError{temporary: false}}},
+	err: &base_url.Error{
+		Op:  "Get",
+		URL: "http://google.com/",
+		Err: &timeoutTemporaryError{timeoutError{timeout: false}, temporaryError{temporary: false}},
+	},
 	timeout:   false,
 	temporary: false,
 }, {
@@ -1951,11 +1993,13 @@ var netErrorTests = []struct {
 	temporary: false,
 }}
 
-// Test that base_url.Error implements net.Error and that it forwards
+// Test that base_url.Error implements net.Error and that it forwards.
 func TestURLErrorImplementsNetError(t *testing.T) {
 	for i, tt := range netErrorTests {
 		t.Run(fmt.Sprintf("case_%d", i+1), func(t *testing.T) {
-			err, ok := tt.err.(net.Error)
+			var err net.Error
+
+			ok := errors.As(tt.err, &err)
 			assert.True(t, ok, "%d: %T should implement net.Error", i+1, tt.err)
 			assert.Equal(t, tt.timeout, err.Timeout(), "%d: err.Timeout() mismatch", i+1)
 			assert.Equal(t, tt.temporary, err.Temporary(), "%d: err.Temporary() mismatch", i+1)
@@ -2036,7 +2080,7 @@ func TestNilUser(t *testing.T) {
 
 func TestInvalidUserPassword(t *testing.T) {
 	_, err := Parse("http://user^:passwo^rd@foo.com/")
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Contains(t, fmt.Sprint(err), "net/url: invalid userinfo")
 }
 
@@ -2049,7 +2093,9 @@ func TestRejectControlCharacters(t *testing.T) {
 	for _, s := range tests {
 		t.Run(s, func(t *testing.T) {
 			_, err := Parse(s)
+
 			const wantSub = "net/url: invalid control character in URL"
+
 			got := fmt.Sprint(err)
 			assert.Contains(t, got, wantSub)
 		})
@@ -2089,8 +2135,14 @@ var escapeBenchmarks = []struct {
 
 	{
 		unescaped: strings.Repeat("padded/with+various%characters?that=need$some@escaping+paddedsowebreak/256bytes", 4),
-		query:     strings.Repeat("padded%2Fwith%2Bvarious%25characters%3Fthat%3Dneed%24some%40escaping%2Bpaddedsowebreak%2F256bytes", 4),
-		path:      strings.Repeat("padded%2Fwith+various%25characters%3Fthat=need$some@escaping+paddedsowebreak%2F256bytes", 4),
+		query: strings.Repeat(
+			"padded%2Fwith%2Bvarious%25characters%3Fthat%3Dneed%24some%40escaping%2Bpaddedsowebreak%2F256bytes",
+			4,
+		),
+		path: strings.Repeat(
+			"padded%2Fwith+various%25characters%3Fthat=need$some@escaping+paddedsowebreak%2F256bytes",
+			4,
+		),
 	},
 }
 
@@ -2098,11 +2150,14 @@ func BenchmarkQueryEscape(b *testing.B) {
 	for _, tc := range escapeBenchmarks {
 		b.Run("", func(b *testing.B) {
 			b.ReportAllocs()
+
 			var g string
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				g = QueryEscape(tc.unescaped)
 			}
+
 			b.StopTimer()
+
 			if g != tc.query {
 				b.Errorf("QueryEscape(%q) == %q, want %q", tc.unescaped, g, tc.query)
 			}
@@ -2114,11 +2169,14 @@ func BenchmarkPathEscape(b *testing.B) {
 	for _, tc := range escapeBenchmarks {
 		b.Run("", func(b *testing.B) {
 			b.ReportAllocs()
+
 			var g string
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				g = PathEscape(tc.unescaped)
 			}
+
 			b.StopTimer()
+
 			if g != tc.path {
 				b.Errorf("PathEscape(%q) == %q, want %q", tc.unescaped, g, tc.path)
 			}
@@ -2130,11 +2188,14 @@ func BenchmarkQueryUnescape(b *testing.B) {
 	for _, tc := range escapeBenchmarks {
 		b.Run("", func(b *testing.B) {
 			b.ReportAllocs()
+
 			var g string
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				g, _ = QueryUnescape(tc.query)
 			}
+
 			b.StopTimer()
+
 			if g != tc.unescaped {
 				b.Errorf("QueryUnescape(%q) == %q, want %q", tc.query, g, tc.unescaped)
 			}
@@ -2146,11 +2207,14 @@ func BenchmarkPathUnescape(b *testing.B) {
 	for _, tc := range escapeBenchmarks {
 		b.Run("", func(b *testing.B) {
 			b.ReportAllocs()
+
 			var g string
-			for i := 0; i < b.N; i++ {
+			for range b.N {
 				g, _ = PathUnescape(tc.path)
 			}
+
 			b.StopTimer()
+
 			if g != tc.unescaped {
 				b.Errorf("PathUnescape(%q) == %q, want %q", tc.path, g, tc.unescaped)
 			}
@@ -2158,7 +2222,7 @@ func BenchmarkPathUnescape(b *testing.B) {
 	}
 }
 
-func TestJoinPath(t *testing.T) { //NOSONAR
+func TestJoinPath(t *testing.T) { // NOSONAR
 	tests := []struct {
 		base string
 		elem []string
@@ -2287,9 +2351,9 @@ func TestJoinPath(t *testing.T) { //NOSONAR
 		t.Run(tt.base, func(t *testing.T) {
 			out, err := JoinPath(tt.base, tt.elem...)
 			if tt.out == "" {
-				assert.Error(t, err, "JoinPath(%q, %q) should error", tt.base, tt.elem)
+				require.Error(t, err, "JoinPath(%q, %q) should error", tt.base, tt.elem)
 			} else {
-				assert.NoError(t, err, "JoinPath(%q, %q) should not error", tt.base, tt.elem)
+				require.NoError(t, err, "JoinPath(%q, %q) should not error", tt.base, tt.elem)
 				assert.Equal(t, tt.out, out, "JoinPath(%q, %q) mismatch", tt.base, tt.elem)
 			}
 
@@ -2298,19 +2362,22 @@ func TestJoinPath(t *testing.T) { //NOSONAR
 				if tt.out != "" {
 					t.Errorf("Parse(%q) = %v", tt.base, err)
 				}
+
 				return
 			}
+
 			if tt.out == "" {
 				// URL.JoinPath doesn't return an error, so leave it unchanged
 				tt.out = tt.base
 			}
+
 			out = URL_String(URL_JoinPath(u, tt.elem...))
 			assert.Equal(t, tt.out, out, "Parse(%q).JoinPath(%q) mismatch", tt.base, tt.elem)
 		})
 	}
 }
 
-func TestClientPlaceholderInHost(t *testing.T) { //NOSONAR
+func TestClientPlaceholderInHost(t *testing.T) { // NOSONAR
 	tests := []struct {
 		name      string
 		rawURL    string

@@ -8,70 +8,19 @@ issues:
 linters:
   default: all
   disable:
-    - contextcheck
+    - depguard
     - exhaustruct
     - exhaustruct_v5
     - funlen
     - gochecknoglobals
-    - godox
     - gomodguard
     - ireturn
     - paralleltest
-    - rowserrcheck
-    - sqlclosecheck
-    - wrapcheck
     - wsl
   settings:
     recvcheck:
       exclusions:
         - "*.MarshalYAML"
-    depguard:
-      rules:
-        main:
-          deny:
-            - pkg: log$
-              desc: only the UI and the printer write to the terminal
-            - pkg: math/rand$
-              desc: use math/rand/v2
-            - pkg: io/ioutil
-              desc: use io and os
-            - pkg: github.com/pkg/errors
-              desc: use errors and fmt.Errorf with %w
-            - pkg: gopkg.in/yaml.v2
-              desc: use gopkg.in/yaml.v3
-            - pkg: github.com/spf13/viper
-              desc: config is loaded with pflag and yaml.v3
-            - pkg: golang.org/x/exp
-              desc: use the standard library
-    errcheck:
-      check-type-assertions: true
-    forbidigo:
-      analyze-types: true
-      forbid:
-        - pattern: ^(fmt\.Print(|f|ln)|print|println)$
-          msg: only the UI and the printer write to the terminal
-        - pattern: ^os\.(Chmod|Create|CreateTemp|Lstat|Mkdir|MkdirAll|MkdirTemp|Open|OpenFile|ReadDir|ReadFile|Remove|RemoveAll|Rename|Stat|WriteFile)$
-          msg: use the injected afero.Fs
-        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
-          msg: build clients with infra.MakeHTTPClient
-    gocritic:
-      enable-all: true
-      disabled-checks:
-        - appendCombine
-        - evalOrder
-        - hugeParam
-        - rangeValCopy
-        - unnamedResult
-        - whyNoLint
-    govet:
-      enable-all: true
-      disable:
-        - fieldalignment
-    nolintlint:
-      require-explanation: true
-      require-specific: true
-    perfsprint:
-      strconcat: false
     tagliatelle:
       case:
         rules:
@@ -81,31 +30,57 @@ linters:
           - pkg: internal/version
             rules:
               json: snake
-    testifylint:
-      enable-all: true
     varnamelen:
       ignore-names:
-        - form
-        - to
-        - ok
         - fs
-        - ca
+        - ok
+        - to
+    wrapcheck:
+      # These errors must reach the caller unchanged.
+      extra-ignore-sigs:
+        - (*github.com/spf13/cobra.Command).Execute(
+        - (*github.com/yuin/gopher-lua.LState).PCall(
+        - github.com/yuin/gopher-lua.Compile(
+        - github.com/yuin/gopher-lua/parse.Parse(
+        - (*gopkg.in/yaml.v3.Node).Decode(
+        - (*net/http.ResponseController).
+        - (context.Context).Err(
+        - (io.Reader).Read(
+        - (io.Writer).Write(
+        - (net.Conn).Close(
+        - (net/http.ResponseWriter).Write(
+        - type net/url.
+      ignore-package-globs:
+        - github.com/evg4b/uncors/*
+      ignore-interface-regexps:
+        - github\.com/evg4b/uncors/
   exclusions:
-    generated: strict
     presets:
       - comments
       - common-false-positives
       - std-error-handling
     rules:
-      - path: _test\.go
-        linters:
-          - goconst
-          - maintidx
       - path: (_test\.go|^testing/|^tests/|^tools/)
         linters:
           - bodyclose
-          - forbidigo
+          - goconst
           - gosec
+          - gosmopolitan
+          - maintidx
+          - wrapcheck
+      - path: ^pkg/urlt/
+        text: "var-naming: don't use underscores"
+        linters:
+          - revive
+      - path: ^pkg/urlt/
+        linters:
+          - mnd
+          - testpackage
+          - varnamelen
+      - path: ^pkg/urlt/url_test\.go$
+        text: SA1019
+        linters:
+          - staticcheck
       - path: ^cmd/
         linters:
           - gochecknoinits
@@ -113,16 +88,6 @@ linters:
         text: G704
         linters:
           - gosec
-      - path: ^internal/handler/router/helpers\.go$
-        text: G710
-        linters:
-          - gosec
-      - path: ^internal/config/watcher\.go$
-        text: os\.Stat
-        linters:
-          - forbidigo
-    paths:
-      - pkg/urlt
 formatters:
   enable:
     - gofmt

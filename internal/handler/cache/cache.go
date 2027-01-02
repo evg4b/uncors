@@ -1,6 +1,7 @@
 package cache
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/dgraph-io/ristretto/v2"
@@ -40,7 +41,7 @@ func NewRistrettoCache(maxSize int64, ttl time.Duration) (*RistrettoCache, error
 		BufferItems: bufferItems,
 	})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to create cache: %w", err)
 	}
 
 	return &RistrettoCache{

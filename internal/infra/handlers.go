@@ -4,7 +4,7 @@ import (
 	"net/http"
 
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/tracking"
+	"github.com/evg4b/uncors/internal/events"
 )
 
 type HandlerFunc func(contracts.ResponseWriter, *contracts.Request) error
@@ -14,6 +14,6 @@ func (f HandlerFunc) ServeHTTP(w contracts.ResponseWriter, r *contracts.Request)
 }
 
 func HandleError(writer contracts.ResponseWriter, request *http.Request, err error) {
-	tracking.Fail(request.Context(), err)
+	events.Fail(request.Context(), err)
 	HTTPError(writer, request, err)
 }

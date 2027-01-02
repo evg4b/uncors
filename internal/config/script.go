@@ -130,7 +130,7 @@ func (s *Script) Validate(field string, fs afero.Fs) error {
 	errs = append(errs, ValidateDuration(joinPath(field, "config", "timeout"), s.Config.Timeout, true))
 
 	if s.Config.MaxBodySize < 0 {
-		msg := fmt.Sprintf("%s must be greater than or equal to 0", joinPath(field, "config", "max-body-size"))
+		msg := joinPath(field, "config", "max-body-size") + " must be greater than or equal to 0"
 		errs = append(errs, &ValidationError{msg})
 	}
 

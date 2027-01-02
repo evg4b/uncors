@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
@@ -37,7 +36,7 @@ var ErrResponseIsNotDefined = errors.New("response is not defined")
 var defaultHandler = Handler{after: time.After}
 
 func (h *Handler) ServeHTTP(writer contracts.ResponseWriter, request *contracts.Request) error {
-	tracking.Claim(request.Context(), events.HandlerMock)
+	events.Claim(request.Context(), events.HandlerMock)
 
 	if h.waitDelay(writer, request) {
 		return nil
@@ -87,9 +86,13 @@ func (h *Handler) serveRawContent(writer http.ResponseWriter) error {
 	}
 
 	writer.WriteHeader(code)
-	_, err := fmt.Fprint(writer, response.Raw)
 
-	return err
+	_, err := fmt.Fprint(writer, response.Raw)
+	if err != nil {
+		return fmt.Errorf("failed to write mock response: %w", err)
+	}
+
+	return nil
 }
 
 func (h *Handler) serveFileContent(writer http.ResponseWriter, request *http.Request) error {

@@ -11,7 +11,6 @@ import (
 	"syscall"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
@@ -31,19 +30,19 @@ func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 	filePath := h.extractFilePath(request)
 
 	file, stat, err := h.openFile(request.Method, filePath)
-	defer helpers.CloseSafe(file)
+	defer helpers.MustClose(file)
 
 	if err != nil {
 		if errors.Is(err, errNotHandled) {
 			return next(writer, request)
 		}
 
-		tracking.Claim(request.Context(), events.HandlerStatic)
+		events.Claim(request.Context(), events.HandlerStatic)
 
 		return err
 	}
 
-	tracking.Claim(request.Context(), events.HandlerStatic)
+	events.Claim(request.Context(), events.HandlerStatic)
 	http.ServeContent(writer, request, stat.Name(), stat.ModTime(), file)
 
 	return nil

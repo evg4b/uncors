@@ -25,7 +25,6 @@ const (
 	configFlag      = "config"
 )
 
-// uncorsCmd represents the base command when called without any subcommands.
 var uncorsCmd = &cobra.Command{
 	Use:           "uncors",
 	SilenceErrors: true,
@@ -33,44 +32,21 @@ var uncorsCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, _ []string) error {
 		flags := cmd.Flags()
 
-		interactive, err := flags.GetBool(interactiveFlag)
-		if err != nil {
-			return err
-		}
+		interactive := getBool(flags, interactiveFlag)
 
-		from, err := flags.GetStringSlice(fromFlag)
-		if err != nil {
-			return err
-		}
-
-		to, err := flags.GetStringSlice(toFlag)
-		if err != nil {
-			return err
-		}
-
-		mappings, err := config.ToMappings(from, to)
-		if err != nil {
-			return err
-		}
-
-		proxy, err := flags.GetString(proxyFlag)
+		mappings, err := config.ToMappings(getStringSlice(flags, fromFlag), getStringSlice(flags, toFlag))
 		if err != nil {
 			return err
 		}
 
 		fs := afero.NewOsFs()
 
-		configPath, err := flags.GetString(configFlag)
-		if err != nil {
-			return err
-		}
-
 		configManager := new(config.NewManager(
-			config.WithConfigPath(configPath),
+			config.WithConfigPath(getString(flags, configFlag)),
 			config.WithRequiredConfig(flags.Changed(configFlag)),
 			config.WithMappings(mappings),
 			config.WithFs(fs),
-			config.WithProxy(proxy),
+			config.WithProxy(getString(flags, proxyFlag)),
 		))
 
 		defer configManager.Close()
@@ -81,7 +57,6 @@ var uncorsCmd = &cobra.Command{
 		supercsr := supervisor.NewSupervisor(
 			supervisor.WithFs(fs),
 			supervisor.WithConfigManager(configManager),
-			supervisor.WithInteractive(interactive),
 			supervisor.WithBus(bus),
 			supervisor.WithServer(server.New(certs.NewManager(fs, bus), bus)),
 			supervisor.WithFrontend(getFrontend(os.Stdout, interactive)),

@@ -109,13 +109,17 @@ func decodeZstd(data []byte) ([]byte, error) {
 		return nil, ErrDecodedBodyTooLarge
 	}
 
-	return decoded, err
+	if err != nil {
+		return nil, fmt.Errorf("cannot decode zstd body: %w", err)
+	}
+
+	return decoded, nil
 }
 
 func decodeGzip(data []byte) ([]byte, error) {
 	reader, err := gzip.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot decode gzip body: %w", err)
 	}
 
 	defer reader.Close()
@@ -139,7 +143,7 @@ func decodeDeflate(data []byte) ([]byte, error) {
 func decodeZlib(data []byte) ([]byte, error) {
 	reader, err := zlib.NewReader(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot decode zlib body: %w", err)
 	}
 
 	defer reader.Close()
@@ -150,7 +154,7 @@ func decodeZlib(data []byte) ([]byte, error) {
 func readLimited(reader io.Reader) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(reader, MaxDecodedBodySize+1))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("cannot read decoded body: %w", err)
 	}
 
 	if len(data) > MaxDecodedBodySize {

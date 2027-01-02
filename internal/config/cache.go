@@ -23,7 +23,7 @@ func (c *CacheConfig) Validate(field string) error {
 	errs = append(errs, ValidateDuration(joinPath(field, "expiration-time"), c.ExpirationTime, false))
 
 	if c.MaxSize <= 0 {
-		msg := fmt.Sprintf("%s must be greater than 0", joinPath(field, "max-size"))
+		msg := joinPath(field, "max-size") + " must be greater than 0"
 		errs = append(errs, &ValidationError{msg})
 	}
 

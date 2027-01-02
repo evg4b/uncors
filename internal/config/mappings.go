@@ -28,15 +28,15 @@ func (m Mappings) String() string {
 		lines = append(lines, fmt.Sprintf("%s => %s", mapping.From, mapping.To))
 
 		for _, mock := range mapping.Mocks {
-			lines = append(lines, fmt.Sprintf("    mock: %s", mock.String()))
+			lines = append(lines, "    mock: "+mock.String())
 		}
 
 		for _, static := range mapping.Statics {
-			lines = append(lines, fmt.Sprintf("    static: %s", static.String()))
+			lines = append(lines, "    static: "+static.String())
 		}
 
 		for _, cacheGlob := range mapping.Cache {
-			lines = append(lines, fmt.Sprintf("    cache: %s", cacheGlob))
+			lines = append(lines, "    cache: "+cacheGlob)
 		}
 	}
 
@@ -98,7 +98,12 @@ func (m Mappings) HTTPSHosts() []string {
 
 func listenPort(host urlt.Host) (int, error) {
 	if host.Port != "" {
-		return strconv.Atoi(host.Port)
+		port, err := strconv.Atoi(host.Port)
+		if err != nil {
+			return 0, fmt.Errorf("invalid port %q: %w", host.Port, err)
+		}
+
+		return port, nil
 	}
 
 	if host.Scheme == httpsScheme {

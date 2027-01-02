@@ -9,7 +9,6 @@ import (
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/server"
-	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -24,7 +23,7 @@ func TestServerPublishesRequestEvents(t *testing.T) {
 	subscription := bus.Subscribe(10)
 
 	claiming := infra.HandlerFunc(func(writer contracts.ResponseWriter, request *contracts.Request) error {
-		tracking.Claim(request.Context(), events.HandlerMock)
+		events.Claim(request.Context(), events.HandlerMock)
 
 		if request.URL.Path == "/fail" {
 			return errMockFailed

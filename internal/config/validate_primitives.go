@@ -17,7 +17,7 @@ const maxHostLength = 255
 
 func ValidateHost(field string, value urlt.Host) error {
 	if value.Hostname == "" {
-		return &ValidationError{fmt.Sprintf("%s must not be empty", field)}
+		return &ValidationError{field + " must not be empty"}
 	}
 
 	if len(value.Hostname) > maxHostLength {
@@ -27,7 +27,7 @@ func ValidateHost(field string, value urlt.Host) error {
 	}
 
 	if value.Scheme != httpScheme && value.Scheme != httpsScheme && value.Scheme != "" {
-		return &ValidationError{fmt.Sprintf("%s scheme must be http or https", field)}
+		return &ValidationError{field + " scheme must be http or https"}
 	}
 
 	return nil
@@ -35,20 +35,20 @@ func ValidateHost(field string, value urlt.Host) error {
 
 func ValidatePath(field, value string, relative bool) error {
 	if value == "" {
-		return &ValidationError{fmt.Sprintf("%s must not be empty", field)}
+		return &ValidationError{field + " must not be empty"}
 	}
 
 	if !relative && !strings.HasPrefix(value, "/") {
-		return &ValidationError{fmt.Sprintf("%s must be absolute and start with /", field)}
+		return &ValidationError{field + " must be absolute and start with /"}
 	}
 
 	uri, err := urlt.Parse("http://localhost/" + strings.TrimPrefix(value, "/"))
 	if err != nil {
-		return &ValidationError{fmt.Sprintf("%s is not a valid path", field)}
+		return &ValidationError{field + " is not a valid path"}
 	}
 
 	if uri.RawQuery != "" {
-		return &ValidationError{fmt.Sprintf("%s must not contain a query", field)}
+		return &ValidationError{field + " must not contain a query"}
 	}
 
 	return nil
@@ -76,23 +76,23 @@ func ValidateFile(field, value string, fs afero.Fs) error {
 
 func ValidateDirectory(field, value string, fs afero.Fs) error {
 	if value == "" {
-		return &ValidationError{fmt.Sprintf("%s must not be empty", field)}
+		return &ValidationError{field + " must not be empty"}
 	}
 
 	stat, err := fs.Stat(value)
 	if err != nil {
 		switch {
 		case os.IsNotExist(err):
-			return &ValidationError{fmt.Sprintf("%s directory does not exist", field)}
+			return &ValidationError{field + " directory does not exist"}
 		case os.IsPermission(err):
-			return &ValidationError{fmt.Sprintf("%s directory is not accessible", field)}
+			return &ValidationError{field + " directory is not accessible"}
 		default:
-			return &ValidationError{fmt.Sprintf("%s is not a directory", field)}
+			return &ValidationError{field + " is not a directory"}
 		}
 	}
 
 	if !stat.IsDir() {
-		return &ValidationError{fmt.Sprintf("%s is not a directory", field)}
+		return &ValidationError{field + " is not a directory"}
 	}
 
 	return nil
@@ -100,7 +100,7 @@ func ValidateDirectory(field, value string, fs afero.Fs) error {
 
 func ValidateStatus(field string, value int) error {
 	if value < 200 || value > 599 {
-		return &ValidationError{fmt.Sprintf("%s must be in range 200-599", field)}
+		return &ValidationError{field + " must be in range 200-599"}
 	}
 
 	return nil
@@ -109,11 +109,11 @@ func ValidateStatus(field string, value int) error {
 func ValidateDuration(field string, value time.Duration, allowZero bool) error {
 	if allowZero {
 		if value < 0 {
-			return &ValidationError{fmt.Sprintf("%s must be greater than or equal to 0", field)}
+			return &ValidationError{field + " must be greater than or equal to 0"}
 		}
 	} else {
 		if value <= 0 {
-			return &ValidationError{fmt.Sprintf("%s must be greater than 0", field)}
+			return &ValidationError{field + " must be greater than 0"}
 		}
 	}
 
@@ -146,7 +146,7 @@ func ValidateMethod(field, value string, allowEmpty bool) error {
 
 func ValidateGlobPattern(field, value string) error {
 	if !doublestar.ValidatePathPattern(value) {
-		return &ValidationError{fmt.Sprintf("%s is not a valid glob pattern", field)}
+		return &ValidationError{field + " is not a valid glob pattern"}
 	}
 
 	return nil

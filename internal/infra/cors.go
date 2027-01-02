@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/evg4b/uncors/internal/contracts"
+	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/headers"
-	"github.com/evg4b/uncors/internal/tracking"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 
 func WriteRequestCORSHeaders(header http.Header, request *http.Request) {
 	switch {
-	case tracking.OriginRejected(request.Context()):
+	case events.OriginRejected(request.Context()):
 		WithholdCORSHeaders(header)
 	case strings.EqualFold(request.Method, http.MethodOptions):
 		WriteCORSHeadersForOptions(header, request.Header)
@@ -153,7 +153,7 @@ func NewCORSWriter(writer contracts.ResponseWriter, request *http.Request) *CORS
 	corsWriter := &CORSWriter{
 		ResponseWriter: writer,
 		origin:         request.Header.Get(headers.Origin),
-		rejected:       tracking.OriginRejected(request.Context()),
+		rejected:       events.OriginRejected(request.Context()),
 	}
 
 	if !corsWriter.rejected {

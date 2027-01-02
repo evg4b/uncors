@@ -11,13 +11,11 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/evg4b/uncors/internal/config"
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
-	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
 	"github.com/evg4b/uncors/internal/urlreplacer"
 	"github.com/evg4b/uncors/pkg/urlt"
@@ -76,14 +74,14 @@ func (m *Middleware) serveCached(writer contracts.ResponseWriter, request *contr
 		return false
 	}
 
-	tracking.Claim(request.Context(), events.HandlerCache)
+	events.Claim(request.Context(), events.HandlerCache)
 	m.writeCachedResponse(writer, request, cachedResponse)
 
 	return true
 }
 
 func isStorable(capture contracts.ResponseCapture) bool {
-	return helpers.Is2xxCode(capture.StatusCode) &&
+	return is2xxCode(capture.StatusCode) &&
 		capture.StatusCode != http.StatusPartialContent &&
 		!capture.Truncated &&
 		len(capture.Header[headers.SetCookie]) == 0 &&
@@ -163,7 +161,7 @@ func (m *Middleware) isCacheableRequest(request *contracts.Request) (bool, error
 	for _, pattern := range m.pathGlobs {
 		ok, err := doublestar.PathMatch(pattern, request.URL.Path)
 		if err != nil {
-			return false, err
+			return false, fmt.Errorf("invalid cache glob %q: %w", pattern, err)
 		}
 
 		if ok {
@@ -208,4 +206,8 @@ func (m *Middleware) getCachedResponse(request *contracts.Request, baseKey strin
 	}
 
 	return &variant
+}
+
+func is2xxCode(code int) bool {
+	return 200 <= code && code < 300
 }

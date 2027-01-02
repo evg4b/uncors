@@ -9,7 +9,6 @@ import (
 	"github.com/evg4b/uncors/internal/events"
 	"github.com/evg4b/uncors/internal/helpers"
 	"github.com/evg4b/uncors/internal/infra"
-	"github.com/evg4b/uncors/internal/tracking"
 )
 
 var errHandlerPanicked = errors.New("handler panicked")
@@ -20,14 +19,14 @@ func (s *Server) handleRequest(route *route, writer http.ResponseWriter, request
 	rec := NewResponseRecorder(writer)
 	requestID := s.nextID.Add(1)
 
-	ctx, scope := tracking.Begin(request.Context(), s.publisher, requestID, request, rec.startedAt)
+	ctx, scope := events.Begin(request.Context(), s.publisher, requestID, request, rec.startedAt)
 	request = request.WithContext(ctx)
 
 	defer func() {
 		abort := recoverHandler(rec, request, recover())
 
 		if route.requests != nil && route.requests.interrupted.Load() {
-			tracking.Fail(ctx, events.ErrRestarted)
+			events.Fail(ctx, events.ErrRestarted)
 		}
 
 		finishRequest(scope, rec, request)
@@ -56,7 +55,7 @@ func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any)
 	err := fmt.Errorf("%w: %v", errHandlerPanicked, recovered)
 	ctx := request.Context()
 
-	tracking.Fail(ctx, err)
+	events.Fail(ctx, err)
 
 	if ctx.Err() != nil || infra.ResponseStarted(rec) {
 		return true
@@ -67,7 +66,7 @@ func recoverHandler(rec *ResponseRecorder, request *http.Request, recovered any)
 	return false
 }
 
-func finishRequest(scope *tracking.Scope, rec *ResponseRecorder, request *http.Request) {
+func finishRequest(scope *events.Scope, rec *ResponseRecorder, request *http.Request) {
 	scope.Finish(&contracts.RequestData{
 		Method:    request.Method,
 		URL:       request.URL,

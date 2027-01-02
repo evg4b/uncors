@@ -9,10 +9,10 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-func TestCloseSafe(t *testing.T) {
+func TestMustClose(t *testing.T) {
 	t.Run("should correct handle nil pointer", func(t *testing.T) {
 		assert.NotPanics(t, func() {
-			helpers.CloseSafe(nil)
+			helpers.MustClose(nil)
 		})
 	})
 
@@ -20,15 +20,15 @@ func TestCloseSafe(t *testing.T) {
 		assert.NotPanics(t, func() {
 			resource := mocks.NewCloserMock(t).CloseMock.Return(nil)
 
-			helpers.CloseSafe(resource)
+			helpers.MustClose(resource)
 		})
 	})
 
-	t.Run("does not panic when resource close returns error", func(t *testing.T) {
-		assert.NotPanics(t, func() {
+	t.Run("panics when resource close returns error", func(t *testing.T) {
+		assert.PanicsWithError(t, testconstants.ErrTest1.Error(), func() {
 			resource := mocks.NewCloserMock(t).CloseMock.Return(testconstants.ErrTest1)
 
-			helpers.CloseSafe(resource)
+			helpers.MustClose(resource)
 		})
 	})
 }

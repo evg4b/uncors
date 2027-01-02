@@ -27,14 +27,14 @@ func (h *Handler) switchProtocols(
 ) error {
 	upstream, ok := original.Body.(io.ReadWriteCloser)
 	if !ok {
-		helpers.CloseSafe(original.Body)
+		helpers.MustClose(original.Body)
 
 		return errUpstreamNotWritable
 	}
 
 	err := copyResponseHeaders(original, target, replacer)
 	if err != nil {
-		helpers.CloseSafe(upstream)
+		helpers.MustClose(upstream)
 
 		return err
 	}

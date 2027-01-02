@@ -1,4 +1,4 @@
-package tracking
+package events
 
 import (
 	"context"
@@ -8,13 +8,12 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/contracts"
-	"github.com/evg4b/uncors/internal/events"
 )
 
 type scopeKey struct{}
 
 type Scope struct {
-	publisher events.Publisher
+	publisher Publisher
 	id        uint64
 	method    string
 	url       *url.URL
@@ -25,14 +24,14 @@ type Scope struct {
 	mu       sync.Mutex
 	started  bool
 	finished bool
-	handler  events.HandlerKind
-	rewrite  *events.Rewrite
+	handler  HandlerKind
+	rewrite  *Rewrite
 	err      error
 }
 
 func Begin(
 	ctx context.Context,
-	publisher events.Publisher,
+	publisher Publisher,
 	requestID uint64,
 	request *contracts.Request,
 	startedAt time.Time,
@@ -48,7 +47,7 @@ func Begin(
 	return context.WithValue(ctx, scopeKey{}, scope), scope
 }
 
-func Claim(ctx context.Context, kind events.HandlerKind) {
+func Claim(ctx context.Context, kind HandlerKind) {
 	if scope := fromContext(ctx); scope != nil {
 		scope.claim(kind)
 	}
@@ -59,7 +58,7 @@ func Rewrote(ctx context.Context, from, to string) {
 		scope.mu.Lock()
 		defer scope.mu.Unlock()
 
-		scope.rewrite = &events.Rewrite{
+		scope.rewrite = &Rewrite{
 			From: from,
 			To:   to,
 		}
@@ -97,7 +96,7 @@ func (s *Scope) Finish(data *contracts.RequestData) {
 
 	s.finished = true
 	s.publishStarted()
-	s.publisher.Publish(events.RequestCompleted{
+	s.publisher.Publish(RequestCompleted{
 		ID:       s.id,
 		Handler:  s.handler,
 		Rewrite:  s.rewrite,
@@ -107,7 +106,7 @@ func (s *Scope) Finish(data *contracts.RequestData) {
 	})
 }
 
-func (s *Scope) claim(kind events.HandlerKind) {
+func (s *Scope) claim(kind HandlerKind) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -127,7 +126,7 @@ func (s *Scope) publishStarted() {
 	}
 
 	s.started = true
-	s.publisher.Publish(events.RequestStarted{
+	s.publisher.Publish(RequestStarted{
 		ID:      s.id,
 		Method:  s.method,
 		URL:     s.url,
