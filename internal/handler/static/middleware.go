@@ -31,7 +31,7 @@ func (h *Middleware) ServeHTTP(writer contracts.ResponseWriter, request *contrac
 	filePath := h.extractFilePath(request)
 
 	file, stat, err := h.openFile(request.Method, filePath)
-	defer helpers.CloseSafe(file)
+	defer helpers.MustClose(file)
 
 	if err != nil {
 		if errors.Is(err, errNotHandled) {

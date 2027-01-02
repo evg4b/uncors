@@ -23,7 +23,7 @@ func ReadBody(t *testing.T, recorder *httptest.ResponseRecorder) string {
 	t.Helper()
 
 	response := recorder.Result()
-	defer helpers.CloseSafe(response.Body)
+	defer helpers.MustClose(response.Body)
 
 	body, err := io.ReadAll(response.Body)
 	CheckNoError(t, err)
@@ -35,7 +35,7 @@ func ReadHeader(t *testing.T, recorder *httptest.ResponseRecorder) http.Header {
 	t.Helper()
 
 	response := recorder.Result()
-	defer helpers.CloseSafe(response.Body)
+	defer helpers.MustClose(response.Body)
 
 	return response.Header
 }

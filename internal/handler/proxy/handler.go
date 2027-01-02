@@ -49,7 +49,7 @@ func (h *Handler) handle(resp http.ResponseWriter, req *http.Request) error {
 		return h.switchProtocols(originalResponse, resp, replacers.Source, req)
 	}
 
-	defer helpers.CloseSafe(originalResponse.Body)
+	defer helpers.MustClose(originalResponse.Body)
 
 	err = h.makeUncorsResponse(originalResponse, resp, replacers.Source, req)
 	if err != nil {
