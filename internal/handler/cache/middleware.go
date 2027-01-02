@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/bmatcuk/doublestar/v4"
 	"github.com/evg4b/uncors/internal/config"
@@ -76,7 +75,7 @@ func (m *Middleware) serveCached(writer contracts.ResponseWriter, request *contr
 		return false
 	}
 
-	tracking.Claim(request.Context(), events.HandlerCache)
+	events.Claim(request.Context(), events.HandlerCache)
 	m.writeCachedResponse(writer, request, cachedResponse)
 
 	return true

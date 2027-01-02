@@ -14,7 +14,6 @@ import (
 	"github.com/evg4b/uncors/internal/handler/cache"
 	"github.com/evg4b/uncors/internal/headers"
 	"github.com/evg4b/uncors/internal/helpers"
-	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/evg4b/uncors/testing/hosts"
 	"github.com/evg4b/uncors/testing/mocks"
 	"github.com/evg4b/uncors/testing/testutils"
@@ -90,7 +89,7 @@ func serveOrigin(t *testing.T, handler contracts.Handler, method, url, origin st
 
 	helpers.NormalizeRequest(request)
 
-	ctx, scope := tracking.Begin(request.Context(), events.NoopPublisher{}, 1, request, time.Now())
+	ctx, scope := events.Begin(request.Context(), events.NoopPublisher{}, 1, request, time.Now())
 	recorder := httptest.NewRecorder()
 
 	serveHTTP(t, handler, recorder, request.WithContext(ctx))

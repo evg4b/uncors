@@ -1,4 +1,4 @@
-package tracking_test
+package events_test
 
 import (
 	"context"
@@ -10,7 +10,6 @@ import (
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,14 +35,14 @@ func (r *recorder) all() []events.Event {
 	return append([]events.Event(nil), r.events...)
 }
 
-func begin(t *testing.T) (context.Context, *tracking.Scope, *recorder) {
+func begin(t *testing.T) (context.Context, *events.Scope, *recorder) {
 	t.Helper()
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://api.local/users", http.NoBody)
 	require.NoError(t, err)
 
 	publisher := &recorder{}
-	ctx, scope := tracking.Begin(request.Context(), publisher, 42, request, time.Now())
+	ctx, scope := events.Begin(request.Context(), publisher, 42, request, time.Now())
 
 	return ctx, scope, publisher
 }
@@ -77,7 +76,7 @@ func TestScope(t *testing.T) {
 	t.Run("first claim publishes started with that handler", func(t *testing.T) {
 		ctx, _, publisher := begin(t)
 
-		tracking.Claim(ctx, events.HandlerCache)
+		events.Claim(ctx, events.HandlerCache)
 
 		published := publisher.all()
 		require.Len(t, published, 1)
@@ -92,8 +91,8 @@ func TestScope(t *testing.T) {
 	t.Run("completed reports the last claim", func(t *testing.T) {
 		ctx, scope, publisher := begin(t)
 
-		tracking.Claim(ctx, events.HandlerStatic)
-		tracking.Claim(ctx, events.HandlerProxy)
+		events.Claim(ctx, events.HandlerStatic)
+		events.Claim(ctx, events.HandlerProxy)
 		scope.Finish(data())
 
 		published := publisher.all()
@@ -120,8 +119,8 @@ func TestScope(t *testing.T) {
 	t.Run("a rewrite before the claim is reported by both events", func(t *testing.T) {
 		ctx, scope, publisher := begin(t)
 
-		tracking.Rewrote(ctx, "/users", "/v2/users")
-		tracking.Claim(ctx, events.HandlerProxy)
+		events.Rewrote(ctx, "/users", "/v2/users")
+		events.Claim(ctx, events.HandlerProxy)
 		scope.Finish(data())
 
 		published := publisher.all()
@@ -136,8 +135,8 @@ func TestScope(t *testing.T) {
 	t.Run("completed carries the handler error", func(t *testing.T) {
 		ctx, scope, publisher := begin(t)
 
-		tracking.Claim(ctx, events.HandlerScript)
-		tracking.Fail(ctx, errHandler)
+		events.Claim(ctx, events.HandlerScript)
+		events.Fail(ctx, errHandler)
 		scope.Finish(data())
 
 		assert.ErrorIs(t, completed(t, publisher.all()[1]).Err, errHandler)
@@ -148,16 +147,16 @@ func TestScope(t *testing.T) {
 
 		scope.Finish(data())
 		scope.Finish(data())
-		tracking.Claim(ctx, events.HandlerProxy)
+		events.Claim(ctx, events.HandlerProxy)
 
 		assert.Len(t, publisher.all(), 2)
 	})
 
 	t.Run("a context without a scope is ignored", func(t *testing.T) {
 		assert.NotPanics(t, func() {
-			tracking.Claim(t.Context(), events.HandlerProxy)
-			tracking.Rewrote(t.Context(), "/a", "/b")
-			tracking.Fail(t.Context(), errHandler)
+			events.Claim(t.Context(), events.HandlerProxy)
+			events.Rewrote(t.Context(), "/a", "/b")
+			events.Fail(t.Context(), errHandler)
 		})
 	})
 
@@ -167,7 +166,7 @@ func TestScope(t *testing.T) {
 		var waitGroup sync.WaitGroup
 
 		for range 16 {
-			waitGroup.Go(func() { tracking.Claim(ctx, events.HandlerProxy) })
+			waitGroup.Go(func() { events.Claim(ctx, events.HandlerProxy) })
 		}
 
 		waitGroup.Wait()
@@ -184,7 +183,7 @@ func TestOriginRejection(t *testing.T) {
 	t.Run("is not rejected by default", func(t *testing.T) {
 		ctx, _, _ := begin(t)
 
-		assert.False(t, tracking.OriginRejected(ctx))
+		assert.False(t, events.OriginRejected(ctx))
 	})
 
 	t.Run("is rejected for the whole request", func(t *testing.T) {
@@ -193,15 +192,15 @@ func TestOriginRejection(t *testing.T) {
 		childCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 
-		tracking.RejectOrigin(childCtx)
+		events.RejectOrigin(childCtx)
 
-		assert.True(t, tracking.OriginRejected(ctx))
-		assert.True(t, tracking.OriginRejected(childCtx))
+		assert.True(t, events.OriginRejected(ctx))
+		assert.True(t, events.OriginRejected(childCtx))
 	})
 
 	t.Run("is ignored without a scope", func(t *testing.T) {
-		tracking.RejectOrigin(t.Context())
+		events.RejectOrigin(t.Context())
 
-		assert.False(t, tracking.OriginRejected(t.Context()))
+		assert.False(t, events.OriginRejected(t.Context()))
 	})
 }

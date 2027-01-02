@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/helpers"
@@ -23,7 +22,7 @@ func (m *Middleware) ServeHTTP(resp contracts.ResponseWriter, req *contracts.Req
 		return next(resp, req)
 	}
 
-	tracking.Claim(req.Context(), events.HandlerOptions)
+	events.Claim(req.Context(), events.HandlerOptions)
 
 	m.handle(resp, req)
 
@@ -31,7 +30,7 @@ func (m *Middleware) ServeHTTP(resp contracts.ResponseWriter, req *contracts.Req
 }
 
 func (m *Middleware) handle(resp http.ResponseWriter, req *http.Request) {
-	if tracking.OriginRejected(req.Context()) {
+	if events.OriginRejected(req.Context()) {
 		infra.WithholdCORSHeaders(resp.Header())
 		resp.WriteHeader(http.StatusForbidden)
 

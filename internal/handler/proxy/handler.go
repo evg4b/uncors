@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	"github.com/evg4b/uncors/internal/events"
-	"github.com/evg4b/uncors/internal/tracking"
 
 	"github.com/evg4b/uncors/internal/contracts"
 	"github.com/evg4b/uncors/internal/headers"
@@ -24,7 +23,7 @@ type Handler struct {
 }
 
 func (h *Handler) ServeHTTP(response contracts.ResponseWriter, request *contracts.Request) error {
-	tracking.Claim(request.Context(), events.HandlerProxy)
+	events.Claim(request.Context(), events.HandlerProxy)
 
 	return h.handle(response, request)
 }

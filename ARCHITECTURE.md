@@ -25,8 +25,7 @@ browser accepts them.
 | `internal/server`      | Serves a `Generation` and swaps it on reload: listeners, and the per-request scope.                                                  |
 | `internal/certs`       | The local CA and the host certificates signed with it on the first TLS handshake.                                                    |
 | `internal/infra`       | HTTP client, CORS header helpers, error pages.                                                                                       |
-| `internal/events`      | Events the core publishes, commands frontends send, and the non-blocking `Bus`.                                                      |
-| `internal/tracking`    | Per-request scope: attributes each request to the component that answered it and publishes its two events.                           |
+| `internal/events`      | Events the core publishes, commands frontends send, the non-blocking `Bus`, and the per-request `Scope`.                             |
 | `internal/urlreplacer` | Matching `from` hosts (with `{name}` placeholders) and building upstream URLs.                                                       |
 | `internal/tui`         | The interactive Bubble Tea UI: the app model and its widgets.                                                                        |
 | `internal/tui/render`  | Line formatting and console output shared by both frontends and the CLI commands; no Bubble Tea.                                     |
@@ -92,8 +91,8 @@ cmd.Execute   ─► supervisor ──Apply(generation)/Shutdown──► server
               (tui app or headless printer)
 ```
 
-- The core (`server`, `generation`, `shared`, `handler`, `events`, `tracking`)
-  has no UI dependency; `TestCoreDoesNotImportTheUI` enforces it.
+- The core (`server`, `generation`, `shared`, `handler`, `events`) has no UI
+  dependency; `TestCoreDoesNotImportTheUI` enforces it.
   It reports only by publishing events, so tests can run it with a bus
   subscription and no frontend.
 - The supervisor (`internal/supervisor`) is the only component that builds generations
@@ -147,18 +146,18 @@ they are not cached or recorded, and they add CORS headers themselves. Files
 served from static directories get no CORS headers.
 
 When a mapping has `allowed-origins`, the router wraps its default handler,
-mocks, and scripts in a check that calls `tracking.RejectOrigin` for an
+mocks, and scripts in a check that calls `events.RejectOrigin` for an
 `Origin` the patterns don't match. Every place that writes CORS headers (the
 proxy, `infra.CORSWriter` for mocks and scripts, OPTIONS handling, cache hits,
-and error pages) reads `tracking.OriginRejected` and withholds them instead;
+and error pages) reads `events.OriginRejected` and withholds them instead;
 OPTIONS handling answers `403`. The flag lives on the request's scope, so it
 costs no allocation, and without `allowed-origins` there is no wrapper.
 
 ## Request events
 
 Every request produces exactly two events on the bus: `RequestStarted` and
-`RequestCompleted`. The server opens a `tracking.Scope` per request and puts it
-in the request context. A component calls `tracking.Claim` at the moment it
+`RequestCompleted`. The server opens an `events.Scope` per request and puts it
+in the request context. A component calls `events.Claim` at the moment it
 decides to produce the response; the first claim publishes `RequestStarted`,
 and `RequestCompleted` reports the last one. Only the component that answers
 claims:
@@ -168,10 +167,10 @@ claims:
 - a static directory when it serves (or fails to serve) a file,
 - mocks, scripts, and the proxy on entry.
 
-Rewrites don't claim; they call `tracking.Rewrote` so both events carry the
+Rewrites don't claim; they call `events.Rewrote` so both events carry the
 path change. HAR only observes. A request nobody claimed (an unmapped host)
 gets `HandlerNone`. Handler errors that become error pages are recorded with
-`tracking.Fail` and carried in `RequestCompleted.Err`.
+`events.Fail` and carried in `RequestCompleted.Err`.
 
 `Bus.Publish` never blocks: each subscriber has its own buffer, and events that
 don't fit are dropped and counted, so a slow UI can't slow down traffic.
@@ -229,7 +228,7 @@ certificate for the SNI host name, and caches it in memory.
 A new request handler:
 
 1. Add a package under `internal/handler/`.
-2. Implement `contracts.Handler`, and call `tracking.Claim` with a new
+2. Implement `contracts.Handler`, and call `events.Claim` with a new
    `events.HandlerKind` when it produces a response.
 3. Add a constructor to `generation.Generation` (and `router.Factory`) and
    register routes for it in `internal/handler/router`.
